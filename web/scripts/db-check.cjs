@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 // One-off DB connection check (safe to delete). Verifies anon + service role
 // access against the Supabase project configured in .env.local.
 const fs = require("fs");

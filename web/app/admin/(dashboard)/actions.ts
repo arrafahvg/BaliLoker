@@ -1,10 +1,94 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getAdmin } from "@/lib/admin-auth";
+import { requireAdmin } from "@/lib/admin-auth";
+import { requestRefundForPayment } from "@/lib/payment/webhook";
+import { revalidatePath } from "next/cache";
+
+export type ModerationResult = { error?: string; success?: string };
+
+function moderationDates(durationDays: number, featuredDays: number) {
+  const start = new Date();
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + durationDays);
+  const featuredEnd = new Date(start);
+  featuredEnd.setUTCDate(featuredEnd.getUTCDate() + featuredDays);
+  return {
+    publication_start: start.toISOString(),
+    publication_end: end.toISOString(),
+    featured_start: featuredDays > 0 ? start.toISOString() : null,
+    featured_end: featuredDays > 0 ? featuredEnd.toISOString() : null,
+  };
+}
+
+export async function approveJob(_: ModerationResult, formData: FormData): Promise<ModerationResult> {
+  const admin = await requireAdmin("moderation");
+  const jobId = String(formData.get("jobId") ?? "");
+  if (!jobId) return { error: "Missing job identifier." };
+
+  const { data: job, error: jobError } = await supabaseAdmin
+    .from("jobs")
+    .select("id, slug, status, package_id, title, job_packages(duration_days, featured_days)")
+    .eq("id", jobId)
+    .eq("status", "PENDING_REVIEW")
+    .maybeSingle();
+  if (jobError) return { error: "Unable to load this job for review." };
+  if (!job) return { error: "This job is no longer awaiting review." };
+
+  const pkgRaw = job.job_packages as { duration_days: number; featured_days: number } | { duration_days: number; featured_days: number }[] | null;
+  const pkg = Array.isArray(pkgRaw) ? pkgRaw[0] : pkgRaw;
+  if (!pkg) return { error: "The selected job package is unavailable." };
+  const dates = moderationDates(pkg.duration_days, pkg.featured_days);
+  const { data: updated, error: updateError } = await supabaseAdmin
+    .from("jobs")
+    .update({ status: "PUBLISHED", reviewed_by: admin.id, reviewed_at: new Date().toISOString(), rejection_reason: null, ...dates })
+    .eq("id", jobId)
+    .eq("status", "PENDING_REVIEW")
+    .select("id")
+    .maybeSingle();
+  if (updateError || !updated) return { error: "The job could not be approved. Please refresh and try again." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "APPROVE", entity: "job", entity_id: jobId,
+    previous_value: { status: "PENDING_REVIEW" }, new_value: { status: "PUBLISHED", ...dates },
+  });
+  revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${job.slug}`); revalidatePath("/sitemap.xml"); revalidatePath("/admin");
+  return { success: "Job approved and published." };
+}
+
+export async function rejectJob(_: ModerationResult, formData: FormData): Promise<ModerationResult> {
+  const admin = await requireAdmin("moderation");
+  const jobId = String(formData.get("jobId") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!jobId) return { error: "Missing job identifier." };
+  if (!reason) return { error: "A rejection reason is required." };
+
+  const { data: job, error: jobError } = await supabaseAdmin
+    .from("jobs").select("id, status, submission_id").eq("id", jobId).eq("status", "PENDING_REVIEW").maybeSingle();
+  if (jobError) return { error: "Unable to load this job for review." };
+  if (!job) return { error: "This job is no longer awaiting review." };
+
+  const { data: updated, error: updateError } = await supabaseAdmin
+    .from("jobs")
+    .update({ status: "REJECTED", reviewed_by: admin.id, reviewed_at: new Date().toISOString(), rejection_reason: reason })
+    .eq("id", jobId).eq("status", "PENDING_REVIEW").select("id").maybeSingle();
+  if (updateError || !updated) return { error: "The job could not be rejected. Please refresh and try again." };
+
+  let refundRequested = false;
+  if (job.submission_id) {
+    const { data: payment } = await supabaseAdmin.from("payments").select("id").eq("submission_id", job.submission_id).eq("status", "PAID").maybeSingle();
+    if (payment) refundRequested = (await requestRefundForPayment(payment.id, reason)).requested;
+  }
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "REJECT", entity: "job", entity_id: jobId,
+    previous_value: { status: "PENDING_REVIEW" }, new_value: { status: "REJECTED", reason, refund_requested: refundRequested },
+  });
+  revalidatePath("/admin");
+  return { success: refundRequested ? "Job rejected and refund requested." : "Job rejected." };
+}
 
 /** Admin logout (§46 audit). */
 export async function logout(): Promise<void> {

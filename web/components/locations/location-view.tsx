@@ -3,24 +3,13 @@
 import Link from "next/link";
 import { ArrowLeft, MapPin, Frown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
-import { getLocationBySlug, jobsByLocation } from "@/data/seed";
+import type { Job, Location } from "@/types";
 import JobCard from "@/components/jobs/job-card";
 import PageHeader from "@/components/layout/page-header";
 
-export default function LocationView({ slug }: { slug: string }) {
+export default function LocationView({ location: loc, jobs }: { location: Location; jobs: Job[] }) {
   const { t } = useLang();
-  const loc = getLocationBySlug(slug);
-  if (!loc) {
-    return (
-      <div className="container-page py-20 text-center">
-        <p className="text-lg font-semibold">{t("no_results")}</p>
-        <Link href="/" className="mt-4 inline-block text-primary hover:underline">
-          {t("nav_home")}
-        </Link>
-      </div>
-    );
-  }
-  const list = jobsByLocation(slug);
+  const list = jobs.filter((job) => job.regency === loc.name || loc.areas.includes(job.area));
 
   return (
     <>

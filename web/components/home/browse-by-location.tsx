@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
-import { locations, jobs } from "@/data/seed";
+import type { Job, Location } from "@/types";
 import { getLocationSlugForJob } from "@/lib/location";
 
-export default function BrowseByLocation() {
+export default function BrowseByLocation({ locations, jobs }: { locations: Location[]; jobs: Job[] }) {
   const { t } = useLang();
 
   return (

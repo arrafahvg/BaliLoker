@@ -2,7 +2,8 @@
 
 import { Dispatch, SetStateAction } from "react";
 import { useLang } from "@/lib/i18n/context";
-import { locations, categories, jobTypes, experienceLevels, educationLevels, workModes } from "@/data/seed";
+import { experienceLevels, educationLevels, workModes } from "@/data/seed";
+import type { Category, Location } from "@/types";
 
 export interface JobFiltersState {
   locations: string[];
@@ -70,9 +71,15 @@ function CheckboxList({
 export function FilterContent({
   filters,
   setFilters,
+  locations,
+  categories,
+  jobTypes,
 }: {
   filters: JobFiltersState;
   setFilters: Dispatch<SetStateAction<JobFiltersState>>;
+  locations: Location[];
+  categories: Category[];
+  jobTypes: string[];
 }) {
   const { t } = useLang();
   const set = (key: keyof JobFiltersState) => (val: unknown) =>

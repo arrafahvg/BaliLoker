@@ -3,25 +3,14 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
-import { getCategoryBySlug, jobsByCategory } from "@/data/seed";
+import type { Category, Job } from "@/types";
 import JobCard from "@/components/jobs/job-card";
 import PageHeader from "@/components/layout/page-header";
 import { Frown } from "lucide-react";
 
-export default function CategoryView({ slug }: { slug: string }) {
+export default function CategoryView({ category: cat, jobs }: { category: Category; jobs: Job[] }) {
   const { t } = useLang();
-  const cat = getCategoryBySlug(slug);
-  if (!cat) {
-    return (
-      <div className="container-page py-20 text-center">
-        <p className="text-lg font-semibold">{t("no_results")}</p>
-        <Link href="/categories" className="mt-4 inline-block text-primary hover:underline">
-          {t("nav_categories")}
-        </Link>
-      </div>
-    );
-  }
-  const list = jobsByCategory(slug);
+  const list = jobs.filter((job) => job.categorySlug === cat.slug);
 
   return (
     <>

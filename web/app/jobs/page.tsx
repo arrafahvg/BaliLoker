@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import JobsView from "@/components/jobs/jobs-view";
+import { getPublicCategories, getPublicJobTypes, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
 
 export const metadata: Metadata = {
   title: "Lowongan Kerja di Bali",
@@ -8,10 +9,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/jobs" },
 };
 
-export default function JobsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function JobsPage() {
+  const [jobs, locations, categories, jobTypes] = await Promise.all([getPublishedJobs(), getPublicLocations(), getPublicCategories(), getPublicJobTypes()]);
   return (
     <Suspense fallback={<div className="container-page py-16 text-center text-muted-foreground">Loading…</div>}>
-      <JobsView />
+      <JobsView jobs={jobs} locations={locations} categories={categories} jobTypes={jobTypes} />
     </Suspense>
   );
 }

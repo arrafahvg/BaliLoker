@@ -6,7 +6,7 @@ import {
   Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft,
 } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
-import { formatIDR, jobs } from "@/data/seed";
+import { formatIDR } from "@/data/seed";
 import { waLink } from "@/lib/apply";
 import { LogoImage } from "@/components/ui/logo-image";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ function Section({ title, children }: { title: string; children?: React.ReactNod
   );
 }
 
-export default function JobDetailView({ job }: { job: Job }) {
+export default function JobDetailView({ job, relatedJobs }: { job: Job; relatedJobs: Job[] }) {
   const { t, lang } = useLang();
 
   const salary =
@@ -59,7 +59,7 @@ export default function JobDetailView({ job }: { job: Job }) {
   const mailLink = job.applyMethods?.email ? `mailto:${job.applyMethods.email}?subject=${encodeURIComponent("Lamaran: " + job.title)}` : null;
   const urlLink = job.applyMethods?.url || null;
 
-  const related = jobs.filter((j) => j.categorySlug === job.categorySlug && j.id !== job.id).slice(0, 3);
+  const related = relatedJobs.filter((j) => j.id !== job.id).slice(0, 3);
   const locationLabel = job.area ? `${job.area}, ${job.regency}` : job.regency;
 
   return (

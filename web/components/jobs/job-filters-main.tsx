@@ -5,13 +5,20 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
 import { emptyFilters, FilterContent, type JobFiltersState } from "./job-filters";
+import type { Category, Location } from "@/types";
 
 export default function JobFilters({
   filters,
   setFilters,
+  locations,
+  categories,
+  jobTypes,
 }: {
   filters: JobFiltersState;
   setFilters: Dispatch<SetStateAction<JobFiltersState>>;
+  locations: Location[];
+  categories: Category[];
+  jobTypes: string[];
 }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
@@ -38,7 +45,7 @@ export default function JobFilters({
 
       <aside className="hidden md:block">
         <div className="sticky top-20 rounded-2xl border border-border bg-card p-5">
-          <FilterContent filters={filters} setFilters={setFilters} />
+          <FilterContent filters={filters} setFilters={setFilters} locations={locations} categories={categories} jobTypes={jobTypes} />
         </div>
       </aside>
 
@@ -53,7 +60,7 @@ export default function JobFilters({
               </button>
             </div>
             <div className="flex-1 overflow-y-auto px-4">
-              <FilterContent filters={filters} setFilters={setFilters} />
+              <FilterContent filters={filters} setFilters={setFilters} locations={locations} categories={categories} jobTypes={jobTypes} />
             </div>
             <div className="flex gap-2 border-t border-border p-4">
               <Button variant="outline" className="flex-1" onClick={() => setFilters(emptyFilters)}>

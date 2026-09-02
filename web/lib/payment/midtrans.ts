@@ -98,7 +98,7 @@ export const midtransProvider: PaymentProvider = {
     return { redirectUrl: data.redirect_url, providerRef: data.token };
   },
 
-  async parseWebhook(rawBody: string, headers: Headers): Promise<NormalizedWebhook> {
+  async parseWebhook(rawBody: string): Promise<NormalizedWebhook> {
     const payload = JSON.parse(rawBody) as Record<string, string>;
 
     const orderId = String(payload.order_id ?? "");

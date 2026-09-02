@@ -1,9 +1,12 @@
 import type { MetadataRoute } from "next";
-import { jobs, categories, locations } from "@/data/seed";
+import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
 
 const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [jobs, categories, locations] = await Promise.all([getPublishedJobs(), getPublicCategories(), getPublicLocations()]);
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
     { url: `${base}/jobs`, changeFrequency: "daily", priority: 0.9 },

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, MapPin, Frown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
-import { jobs, locations } from "@/data/seed";
+import type { Category, Job, Location } from "@/types";
 import { emptyFilters, type JobFiltersState } from "./job-filters";
 import JobFilters from "./job-filters-main";
 import JobCard from "./job-card";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 
 const PAGE_SIZE = 6;
 
-export default function JobsView() {
+export default function JobsView({ jobs, locations, categories, jobTypes }: { jobs: Job[]; locations: Location[]; categories: Category[]; jobTypes: string[] }) {
   const { t } = useLang();
   const params = useSearchParams();
 
@@ -61,7 +61,7 @@ export default function JobsView() {
     if (sort === "salary_low") list.sort((a, b) => (a.salaryMin || Infinity) - (b.salaryMin || Infinity));
 
     return list;
-  }, [keyword, filters, sort]);
+  }, [jobs, locations, keyword, filters, sort]);
 
   const visible = filtered.slice(0, page * PAGE_SIZE);
   const hasMore = visible.length < filtered.length;
@@ -111,7 +111,7 @@ export default function JobsView() {
 
       <div className="container-page py-6">
         <div className="grid gap-6 md:grid-cols-[260px_1fr]">
-          <JobFilters filters={filters} setFilters={setFilters} />
+          <JobFilters filters={filters} setFilters={setFilters} locations={locations} categories={categories} jobTypes={jobTypes} />
 
           <div>
             <div className="mb-4 flex items-center justify-between gap-3">

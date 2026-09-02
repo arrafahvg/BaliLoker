@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getJobBySlug } from "@/data/seed";
+import { getPublishedJobBySlug, getPublishedJobs } from "@/lib/repositories/public-jobs";
 import JobDetailView from "@/components/jobs/job-detail-view";
 
 interface PageProps {
@@ -9,7 +9,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const job = getJobBySlug(slug);
+  const job = await getPublishedJobBySlug(slug);
   if (!job) return { title: "Lowongan tidak ditemukan" };
 
   const title = `${job.title} di ${job.company} — Lowongan Kerja di Bali`;
@@ -30,8 +30,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function JobDetailPage({ params }: PageProps) {
   const { slug } = await params;
-  const job = getJobBySlug(slug);
+  const job = await getPublishedJobBySlug(slug);
   if (!job) notFound();
+  const relatedJobs = (await getPublishedJobs()).filter((item) => item.categorySlug === job.categorySlug && item.id !== job.id);
 
   const salaryVisible = job.salaryVisible && job.salaryMin;
   const jsonLd = {
@@ -74,7 +75,7 @@ export default async function JobDetailPage({ params }: PageProps) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <JobDetailView job={job} />
+      <JobDetailView job={job} relatedJobs={relatedJobs} />
     </>
   );
 }

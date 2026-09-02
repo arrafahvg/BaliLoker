@@ -4,9 +4,9 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import JobCard from "@/components/jobs/job-card";
-import { jobs } from "@/data/seed";
+import type { Job } from "@/types";
 
-export default function LatestJobs() {
+export default function LatestJobs({ jobs }: { jobs: Job[] }) {
   const { t } = useLang();
   const latest = [...jobs].sort((a, b) => a.publishedDaysAgo - b.publishedDaysAgo).slice(0, 6);
 

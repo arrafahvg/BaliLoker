@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useLang } from "@/lib/i18n/context";
-import { categories, jobs } from "@/data/seed";
+import type { Category, Job } from "@/types";
 import { categoryIcon } from "@/lib/category-icons";
 import PageHeader from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
-export default function CategoriesView() {
+export default function CategoriesView({ categories, jobs }: { categories: Category[]; jobs: Job[] }) {
   const { t } = useLang();
   const count = (slug: string) => jobs.filter((j) => j.categorySlug === slug).length;
 

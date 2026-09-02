@@ -1,0 +1,91 @@
+import "server-only";
+
+import { createClient } from "@/lib/supabase/server";
+import type { Category, Job, Location } from "@/types";
+
+type Relation<T> = T | T[] | null;
+
+type PublicJobRow = {
+  id: string; slug: string; title: string; description: string; responsibilities: string[] | null;
+  requirements: string[] | null; benefits: string[] | null; skills: string[] | null; languages: string[] | null;
+  salary_min: number | null; salary_max: number | null; salary_visible: boolean; experience: string | null;
+  education: string | null; positions: number; work_mode: Job["workMode"]; deadline: string | null;
+  area: string; apply_whatsapp: string | null; apply_email: string | null; apply_url: string | null;
+  company_name: string; company_logo_url: string | null; publication_start: string | null; created_at: string;
+  job_categories: Relation<{ slug: string; name: string }>;
+  job_types: Relation<{ name: string }>;
+  job_locations: Relation<{ slug: string; name: string; areas: string[] }>;
+  job_packages: Relation<{ tier: Job["tier"] }>;
+  companies: Relation<{ description: string; logo_url: string | null; website: string | null; instagram: string | null }>;
+};
+
+const jobSelect = `id, slug, title, description, responsibilities, requirements, benefits, skills, languages,
+  salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
+  apply_whatsapp, apply_email, apply_url, company_name, company_logo_url, publication_start, created_at,
+  job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
+  companies(description, logo_url, website, instagram)`;
+
+function one<T>(value: Relation<T>): T | null {
+  return Array.isArray(value) ? value[0] ?? null : value;
+}
+
+export function toPublicJob(row: PublicJobRow): Job {
+  const category = one(row.job_categories);
+  const type = one(row.job_types);
+  const location = one(row.job_locations);
+  const pkg = one(row.job_packages);
+  const company = one(row.companies);
+  const publishedAt = new Date(row.publication_start ?? row.created_at).getTime();
+  const publishedDaysAgo = Math.max(0, Math.floor((Date.now() - publishedAt) / 86_400_000));
+  return {
+    id: row.id, slug: row.slug, title: row.title, company: row.company_name,
+    logo: row.company_logo_url ?? company?.logo_url ?? "", categorySlug: category?.slug ?? "",
+    category: category?.name ?? "", type: type?.name ?? "", regency: location?.name ?? "", area: row.area,
+    salaryMin: row.salary_min ?? 0, salaryMax: row.salary_max ?? 0, salaryVisible: row.salary_visible,
+    experience: row.experience ?? "", education: row.education ?? "", positions: row.positions,
+    workMode: row.work_mode, tier: pkg?.tier ?? "normal", publishedDaysAgo, deadline: row.deadline ?? "",
+    description: row.description, responsibilities: row.responsibilities ?? [], requirements: row.requirements ?? [],
+    benefits: row.benefits ?? [], skills: row.skills ?? [], languages: row.languages ?? [],
+    applyMethods: { whatsapp: row.apply_whatsapp ?? "", email: row.apply_email ?? "", url: row.apply_url ?? "" },
+    companyDesc: company?.description ?? "", website: company?.website ?? "", instagram: company?.instagram ?? "",
+  };
+}
+
+async function publicClient() {
+  return createClient();
+}
+
+export async function getPublishedJobs(): Promise<Job[]> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase.from("jobs").select(jobSelect).order("publication_start", { ascending: false });
+  if (error) throw new Error(`PUBLIC_JOBS_FAILED: ${error.message}`);
+  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+}
+
+export async function getPublishedJobBySlug(slug: string): Promise<Job | null> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase.from("jobs").select(jobSelect).eq("slug", slug).maybeSingle();
+  if (error) throw new Error(`PUBLIC_JOB_FAILED: ${error.message}`);
+  return data ? toPublicJob(data as unknown as PublicJobRow) : null;
+}
+
+export async function getPublicCategories(): Promise<Category[]> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase.from("job_categories").select("slug, name, icon").order("sort_order");
+  if (error) throw new Error(`PUBLIC_CATEGORIES_FAILED: ${error.message}`);
+  return (data ?? []) as Category[];
+}
+
+export async function getPublicLocations(): Promise<Location[]> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase.from("job_locations").select("slug, name, areas").order("sort_order");
+  if (error) throw new Error(`PUBLIC_LOCATIONS_FAILED: ${error.message}`);
+  return (data ?? []) as Location[];
+}
+
+export async function getPublicJobTypes(): Promise<string[]> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase.from("job_types").select("name").order("sort_order");
+  if (error) throw new Error(`PUBLIC_JOB_TYPES_FAILED: ${error.message}`);
+  return (data ?? []).map((item) => item.name);
+}

@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useLang } from "@/lib/i18n/context";
-import { categories, jobs } from "@/data/seed";
+import type { Category, Job } from "@/types";
 import { categoryIcon } from "@/lib/category-icons";
 
-export default function BrowseByCategory() {
+export default function BrowseByCategory({ categories, jobs }: { categories: Category[]; jobs: Job[] }) {
   const { t } = useLang();
   const count = (slug: string) => jobs.filter((j) => j.categorySlug === slug).length;
 

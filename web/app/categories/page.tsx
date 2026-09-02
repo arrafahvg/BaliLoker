@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import CategoriesView from "@/components/categories/categories-view";
+import { getPublicCategories, getPublishedJobs } from "@/lib/repositories/public-jobs";
 
 export const metadata: Metadata = {
   title: "Kategori Lowongan Kerja di Bali",
@@ -7,6 +8,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/categories" },
 };
 
-export default function CategoriesPage() {
-  return <CategoriesView />;
+export const dynamic = "force-dynamic";
+
+export default async function CategoriesPage() {
+  const [categories, jobs] = await Promise.all([getPublicCategories(), getPublishedJobs()]);
+  return <CategoriesView categories={categories} jobs={jobs} />;
 }

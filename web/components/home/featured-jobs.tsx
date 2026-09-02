@@ -4,9 +4,9 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import JobCard from "@/components/jobs/job-card";
-import { jobs } from "@/data/seed";
+import type { Job } from "@/types";
 
-export default function FeaturedJobs() {
+export default function FeaturedJobs({ jobs }: { jobs: Job[] }) {
   const { t } = useLang();
   const featured = jobs
     .filter((j) => j.tier === "premium" || j.tier === "featured")

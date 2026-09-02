@@ -4,10 +4,10 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, MapPin, Sparkles, ShieldCheck } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
-import { locations } from "@/data/seed";
+import type { Location } from "@/types";
 import { Button } from "@/components/ui/button";
 
-export default function HeroSearch() {
+export default function HeroSearch({ locations }: { locations: Location[] }) {
   const { t } = useLang();
   const router = useRouter();
   const params = useSearchParams();
