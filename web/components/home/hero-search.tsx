@@ -1,0 +1,95 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Search, MapPin, Sparkles, ShieldCheck } from "lucide-react";
+import { useLang } from "@/lib/i18n/context";
+import { locations } from "@/data/seed";
+import { Button } from "@/components/ui/button";
+
+export default function HeroSearch() {
+  const { t } = useLang();
+  const router = useRouter();
+  const params = useSearchParams();
+  const [keyword, setKeyword] = useState(params.get("q") || "");
+  const [loc, setLoc] = useState(params.get("location") || "");
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const sp = new URLSearchParams();
+    if (keyword) sp.set("q", keyword);
+    if (loc) sp.set("location", loc);
+    router.push(`/jobs?${sp.toString()}`);
+  };
+
+  return (
+    <section className="relative overflow-hidden">
+      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-primary/[0.06] via-accent/[0.04] to-transparent" />
+      <div
+        className="absolute inset-0 -z-10 opacity-[0.07]"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 20% 30%, hsl(174 58% 26%) 0, transparent 40%), radial-gradient(circle at 80% 20%, hsl(32 88% 56%) 0, transparent 35%)",
+        }}
+      />
+      <div className="container-page pb-10 pt-12 sm:pb-14 sm:pt-16">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
+            <Sparkles className="h-3.5 w-3.5" /> {t("tagline")}
+          </span>
+          <h1 className="mt-5 font-heading text-4xl font-extrabold leading-[1.1] tracking-tight text-foreground sm:text-5xl">
+            {t("hero_title")}
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-base text-muted-foreground sm:text-lg">{t("hero_subtitle")}</p>
+        </div>
+
+        <form
+          onSubmit={submit}
+          className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border bg-card p-2 shadow-xl shadow-primary/5 sm:rounded-full sm:p-2"
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4" />
+              <input
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder={t("hero_search_placeholder")}
+                className="w-full rounded-xl border-0 bg-transparent py-3 pl-10 pr-3 text-sm outline-none placeholder:text-muted-foreground sm:rounded-full sm:pl-11"
+              />
+            </div>
+            <div className="relative sm:w-56">
+              <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4" />
+              <select
+                value={loc}
+                onChange={(e) => setLoc(e.target.value)}
+                className="w-full appearance-none rounded-xl border border-border bg-background py-3 pl-10 pr-8 text-sm outline-none sm:rounded-full sm:border-0 sm:pl-11"
+              >
+                <option value="">{t("hero_location")}</option>
+                {locations.map((l) => (
+                  <option key={l.slug} value={l.slug}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button type="submit" size="lg" className="rounded-xl px-6 font-semibold sm:rounded-full">
+              <Search className="mr-1.5 h-4 w-4" /> {t("hero_search_btn")}
+            </Button>
+          </div>
+        </form>
+
+        <div className="mx-auto mt-6 flex max-w-3xl flex-col items-center justify-center gap-3 text-sm text-muted-foreground sm:flex-row sm:gap-6">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-4 w-4 text-primary" /> {t("trust_reviewed")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" /> {t("trust_free")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" /> {t("trust_noreg")}
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}

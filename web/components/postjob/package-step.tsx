@@ -1,0 +1,77 @@
+"use client";
+
+import { Check } from "lucide-react";
+import { useLang } from "@/lib/i18n/context";
+import { packages, formatIDR } from "@/data/seed";
+import type { Package, Tier } from "@/types";
+import { cn } from "@/lib/utils";
+
+const tierStyle: Record<Tier, { ring: string; label: string }> = {
+  normal: { ring: "border-border", label: "" },
+  featured: { ring: "border-primary/40", label: "FEATURED" },
+  premium: { ring: "border-amber-300/60 bg-amber-50/30", label: "PREMIUM" },
+};
+
+export default function PackageStep({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) {
+  const { t } = useLang();
+
+  return (
+    <div>
+      <p className="mb-4 text-sm text-muted-foreground">{t("pkg_choose")}</p>
+      <div className="space-y-3">
+        {packages.map((p: Package) => {
+          const active = selected === p.id;
+          const style = tierStyle[p.tier];
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => onSelect(p.id)}
+              className={cn(
+                "w-full rounded-2xl border bg-card p-5 text-left transition-all",
+                style.ring,
+                active ? "ring-2 ring-primary" : "hover:border-primary/40"
+              )}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    {tierStyle[p.tier].label && (
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground",
+                          p.tier === "premium" ? "bg-gradient-to-r from-amber-400 to-orange-500" : "bg-primary"
+                        )}
+                      >
+                        {tierStyle[p.tier].label}
+                      </span>
+                    )}
+                    <h3 className="font-heading text-lg font-bold text-foreground">{t(p.key)}</h3>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{p.tagline}</p>
+                </div>
+                <div className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full border", active ? "border-primary bg-primary text-primary-foreground" : "border-border")}>
+                  {active && <Check className="h-3.5 w-3.5" />}
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-end gap-1">
+                <span className="font-heading text-2xl font-extrabold text-foreground">{formatIDR(p.price)}</span>
+                <span className="pb-1 text-xs text-muted-foreground">/ {p.durationDays} {t("per_month").replace("/", "")}</span>
+              </div>
+
+              <ul className="mt-3 space-y-1.5">
+                {p.features.map((f) => (
+                  <li key={f} className="flex items-start gap-2 text-sm text-muted-foreground">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    {f}
+                  </li>
+                ))}
+              </ul>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

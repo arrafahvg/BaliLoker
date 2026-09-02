@@ -1,0 +1,246 @@
+/**
+ * Database types generated from web/supabase/schema.sql (spec §47).
+ * Hand-maintained until `supabase gen types` is wired into CI; keep in sync
+ * with the SQL schema.
+ */
+
+export type AdminRole = "SUPER_ADMIN" | "ADMIN" | "MODERATOR" | "FINANCE";
+
+export type JobStatus =
+  | "DRAFT"
+  | "PENDING_PAYMENT"
+  | "PENDING_REVIEW"
+  | "PUBLISHED"
+  | "REJECTED"
+  | "EXPIRED"
+  | "REMOVED";
+
+export type PaymentStatus =
+  | "PENDING"
+  | "PAID"
+  | "FAILED"
+  | "EXPIRED"
+  | "CANCELLED"
+  | "REFUND_REQUESTED"
+  | "REFUNDED";
+
+export type RefundStatus = "REQUESTED" | "PROCESSING" | "COMPLETED" | "FAILED";
+export type ReportStatus = "OPEN" | "REVIEWING" | "RESOLVED" | "DISMISSED";
+export type BannerStatus = "DRAFT" | "ACTIVE" | "PAUSED" | "EXPIRED";
+export type WorkMode = "onsite" | "hybrid" | "remote";
+export type ApplyMethod = "whatsapp" | "email" | "url";
+
+export type AuditAction =
+  | "LOGIN"
+  | "LOGOUT"
+  | "APPROVE"
+  | "REJECT"
+  | "REQUEST_CHANGES"
+  | "EDIT_JOB"
+  | "DELETE_JOB"
+  | "HIDE_JOB"
+  | "REFUND"
+  | "MANUAL_REFUND"
+  | "CHANGE_PRICING"
+  | "CHANGE_SETTINGS"
+  | "CHANGE_CMS"
+  | "CREATE_ADMIN"
+  | "REMOVE_ADMIN";
+
+export interface Admin {
+  id: string;
+  email: string;
+  full_name: string;
+  role: AdminRole;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobCategory {
+  id: string;
+  slug: string;
+  name: string;
+  name_en: string;
+  icon: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface JobLocation {
+  id: string;
+  slug: string;
+  name: string;
+  name_en: string;
+  areas: string[];
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface JobType {
+  id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface JobPackage {
+  id: string;
+  code: "BASIC" | "FEATURED" | "PREMIUM" | string;
+  price_idr: number;
+  duration_days: number;
+  featured_days: number;
+  tier: "normal" | "featured" | "premium" | string;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Company {
+  id: string;
+  name: string;
+  name_normalized: string;
+  description: string;
+  logo_url: string | null;
+  website: string | null;
+  instagram: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  is_blacklisted: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Job {
+  id: string;
+  slug: string;
+  status: JobStatus;
+  title: string;
+  category_id: string;
+  type_id: string;
+  description: string;
+  responsibilities: string[];
+  requirements: string[];
+  benefits: string[];
+  skills: string[];
+  languages: string[];
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_visible: boolean;
+  experience: string | null;
+  education: string | null;
+  positions: number;
+  work_mode: WorkMode;
+  deadline: string | null;
+  location_id: string;
+  area: string;
+  apply_whatsapp: string | null;
+  apply_email: string | null;
+  apply_url: string | null;
+  company_id: string | null;
+  company_name: string;
+  company_logo_url: string | null;
+  package_id: string | null;
+  submission_id: string | null;
+  publication_start: string | null;
+  publication_end: string | null;
+  featured_start: string | null;
+  featured_end: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  rejection_reason: string | null;
+  management_token: string;
+  view_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobSubmission {
+  id: string;
+  job_id: string;
+  package_id: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  agree_terms: boolean;
+  created_at: string;
+}
+
+export interface Payment {
+  id: string;
+  submission_id: string;
+  provider: string;
+  external_id: string;
+  amount_idr: number;
+  status: PaymentStatus;
+  payment_type: string | null;
+  raw_payload: Record<string, unknown> | null;
+  paid_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Refund {
+  id: string;
+  payment_id: string;
+  provider: string;
+  external_id: string;
+  amount_idr: number;
+  reason: string;
+  status: RefundStatus;
+  raw_payload: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobReport {
+  id: string;
+  job_id: string;
+  reason: string;
+  details: string | null;
+  reporter_contact: string | null;
+  status: ReportStatus;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export interface Banner {
+  id: string;
+  title: string;
+  image_url: string;
+  link_url: string | null;
+  placement: string;
+  status: BannerStatus;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CmsPage {
+  id: string;
+  slug: string;
+  title_id: string;
+  title_en: string;
+  body_id: string;
+  body_en: string;
+  is_published: boolean;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface AuditLog {
+  id: string;
+  admin_id: string | null;
+  action: AuditAction;
+  entity: string;
+  entity_id: string | null;
+  previous_value: Record<string, unknown> | null;
+  new_value: Record<string, unknown> | null;
+  ip: string | null;
+  created_at: string;
+}

@@ -1,0 +1,71 @@
+"use client";
+
+import { Dispatch, SetStateAction, useState } from "react";
+import { SlidersHorizontal, X } from "lucide-react";
+import { useLang } from "@/lib/i18n/context";
+import { Button } from "@/components/ui/button";
+import { emptyFilters, FilterContent, type JobFiltersState } from "./job-filters";
+
+export default function JobFilters({
+  filters,
+  setFilters,
+}: {
+  filters: JobFiltersState;
+  setFilters: Dispatch<SetStateAction<JobFiltersState>>;
+}) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+
+  const activeCount =
+    filters.locations.length +
+    filters.categories.length +
+    filters.types.length +
+    filters.workModes.length +
+    filters.experience.length +
+    filters.education.length +
+    (filters.featuredOnly ? 1 : 0);
+
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)} className="w-full justify-between rounded-xl border-border md:hidden">
+        <span className="inline-flex items-center gap-2">
+          <SlidersHorizontal className="h-4 w-4" /> {t("filters")}
+        </span>
+        {activeCount > 0 && (
+          <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">{activeCount}</span>
+        )}
+      </Button>
+
+      <aside className="hidden md:block">
+        <div className="sticky top-20 rounded-2xl border border-border bg-card p-5">
+          <FilterContent filters={filters} setFilters={setFilters} />
+        </div>
+      </aside>
+
+      {open && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <div className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col bg-background shadow-xl">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <h3 className="font-heading text-base font-bold">{t("filters")}</h3>
+              <button onClick={() => setOpen(false)} className="rounded-lg p-1.5 hover:bg-secondary" aria-label="Close">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4">
+              <FilterContent filters={filters} setFilters={setFilters} />
+            </div>
+            <div className="flex gap-2 border-t border-border p-4">
+              <Button variant="outline" className="flex-1" onClick={() => setFilters(emptyFilters)}>
+                {t("clear_filters")}
+              </Button>
+              <Button className="flex-1" onClick={() => setOpen(false)}>
+                {t("apply_filters")}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

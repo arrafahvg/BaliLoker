@@ -1,0 +1,28 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { useLang } from "@/lib/i18n/context";
+import JobCard from "@/components/jobs/job-card";
+import { jobs } from "@/data/seed";
+
+export default function LatestJobs() {
+  const { t } = useLang();
+  const latest = [...jobs].sort((a, b) => a.publishedDaysAgo - b.publishedDaysAgo).slice(0, 6);
+
+  return (
+    <section className="container-page py-10 sm:py-14">
+      <div className="flex items-end justify-between">
+        <h2 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">{t("latest_jobs")}</h2>
+        <Link href="/jobs" className="inline-flex items-center gap-1 text-sm font-semibold text-primary transition-all hover:gap-1.5">
+          {t("view_all")} <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {latest.map((job) => (
+          <JobCard key={job.id} job={job} />
+        ))}
+      </div>
+    </section>
+  );
+}

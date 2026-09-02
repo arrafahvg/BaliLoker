@@ -1,0 +1,218 @@
+"use client";
+
+import Link from "next/link";
+import {
+  MapPin, Briefcase, Wallet, Clock, Calendar, GraduationCap, Users, Globe,
+  Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft,
+} from "lucide-react";
+import { useLang } from "@/lib/i18n/context";
+import { formatIDR, jobs } from "@/data/seed";
+import { waLink } from "@/lib/apply";
+import { LogoImage } from "@/components/ui/logo-image";
+import { Button } from "@/components/ui/button";
+import JobCard from "./job-card";
+import ReportJob from "./report-job";
+import type { Job } from "@/types";
+
+function DetailRow({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-primary">
+        <Icon className="h-4 w-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="truncate text-sm font-semibold text-foreground">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children?: React.ReactNode[] | null }) {
+  if (!children || children.length === 0) return null;
+  return (
+    <div>
+      <h2 className="mb-2 font-heading text-lg font-bold text-foreground">{title}</h2>
+      <ul className="space-y-1.5 text-sm text-muted-foreground">
+        {children.map((item, i) => (
+          <li key={i} className="flex gap-2">
+            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function JobDetailView({ job }: { job: Job }) {
+  const { t, lang } = useLang();
+
+  const salary =
+    job.salaryVisible && job.salaryMin
+      ? `${formatIDR(job.salaryMin)}${job.salaryMax ? " – " + formatIDR(job.salaryMax) : ""}${t("per_month")}`
+      : job.salaryMin
+        ? t("negotiable")
+        : t("not_specified");
+
+  const wa = waLink(job, lang);
+  const mailLink = job.applyMethods?.email ? `mailto:${job.applyMethods.email}?subject=${encodeURIComponent("Lamaran: " + job.title)}` : null;
+  const urlLink = job.applyMethods?.url || null;
+
+  const related = jobs.filter((j) => j.categorySlug === job.categorySlug && j.id !== job.id).slice(0, 3);
+  const locationLabel = job.area ? `${job.area}, ${job.regency}` : job.regency;
+
+  return (
+    <div className="pb-24 md:pb-0">
+      <div className="container-page pt-5">
+        <Link href="/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary">
+          <ArrowLeft className="h-4 w-4" /> {t("nav_jobs")}
+        </Link>
+      </div>
+
+      <div className="container-page py-6">
+        <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
+          <div>
+            <div className={`rounded-2xl border bg-card p-5 sm:p-6 ${job.tier === "premium" ? "border-amber-300/60" : job.tier === "featured" ? "border-primary/30" : "border-border"}`}>
+              <div className="flex items-start gap-4">
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-border bg-secondary">
+                  <LogoImage src={job.logo} alt={job.company} name={job.company} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                    {job.tier === "premium" && (
+                      <span className="rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                        PREMIUM
+                      </span>
+                    )}
+                    {job.tier === "featured" && (
+                      <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">
+                        FEATURED
+                      </span>
+                    )}
+                    <span>{job.type}</span>
+                  </div>
+                  <h1 className="mt-1.5 font-heading text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">
+                    {job.title}
+                  </h1>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <Building2 className="h-4 w-4" /> {job.company}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <DetailRow icon={MapPin} label={t("location")} value={locationLabel} />
+                <DetailRow icon={Briefcase} label={t("job_type")} value={job.type} />
+                <DetailRow icon={Wallet} label={t("salary")} value={salary} />
+                <DetailRow icon={Clock} label={t("posted_on")} value={`${job.publishedDaysAgo} ${t("days_ago")}`} />
+                <DetailRow icon={Calendar} label={t("deadline")} value={job.deadline} />
+                <DetailRow icon={Users} label={t("positions")} value={String(job.positions)} />
+                {job.experience && (
+                  <DetailRow icon={GraduationCap} label={t("experience")} value={job.experience} />
+                )}
+                {job.education && <DetailRow icon={GraduationCap} label={t("education")} value={job.education} />}
+                {job.workMode && (
+                  <DetailRow icon={Globe} label={t("work_arrangement")} value={t(job.workMode)} />
+                )}
+              </div>
+
+              <div className="mt-6 space-y-6">
+                <div>
+                  <h2 className="mb-2 font-heading text-lg font-bold text-foreground">{t("job_description")}</h2>
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{job.description}</p>
+                </div>
+                <Section title={t("responsibilities")}>{job.responsibilities}</Section>
+                <Section title={t("requirements")}>{job.requirements}</Section>
+                <Section title={t("benefits")}>{job.benefits}</Section>
+                <Section title={t("skills")}>{job.skills}</Section>
+                {job.languages.length > 0 && <Section title={t("languages")}>{job.languages}</Section>}
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-between border-t border-border pt-5">
+              <ReportJob job={job} />
+              <button
+                onClick={() => navigator.share?.({ title: job.title, url: window.location.href }).catch(() => {})}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary"
+              >
+                <Share2 className="h-4 w-4" /> {t("share")}
+              </button>
+            </div>
+          </div>
+
+          <aside className="lg:sticky lg:top-20 lg:self-start">
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{t("choose_apply")}</p>
+              <div className="mt-4 space-y-2.5">
+                {wa && (
+                  <Button asChild className="w-full bg-[#25D366] text-white hover:bg-[#1da851]">
+                    <a href={wa} target="_blank" rel="noopener noreferrer">
+                      <MessageCircle className="h-4 w-4" /> WhatsApp
+                    </a>
+                  </Button>
+                )}
+                {mailLink && (
+                  <Button asChild variant="outline" className="w-full">
+                    <a href={mailLink}>
+                      <Mail className="h-4 w-4" /> Email
+                    </a>
+                  </Button>
+                )}
+                {urlLink && (
+                  <Button asChild variant="outline" className="w-full">
+                    <a href={urlLink} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="h-4 w-4" /> {t("apply_via_web")}
+                    </a>
+                  </Button>
+                )}
+              </div>
+              <div className="mt-4 rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">
+                  {t("deadline")}: {job.deadline}
+                </p>
+                <p className="mt-1">{t("trust_reviewed")}</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        {related.length > 0 && (
+          <div className="mt-14">
+            <h2 className="mb-5 font-heading text-xl font-bold sm:text-2xl">{t("related_jobs")}</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {related.map((j) => (
+                <JobCard key={j.id} job={j} />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-border bg-background/95 p-3 backdrop-blur-md md:hidden">
+        <div className="flex items-center gap-2">
+          {wa ? (
+            <Button asChild className="flex-1 bg-[#25D366] text-white hover:bg-[#1da851]">
+              <a href={wa} target="_blank" rel="noopener noreferrer">
+                <MessageCircle className="h-4 w-4" /> {t("apply_now")}
+              </a>
+            </Button>
+          ) : mailLink ? (
+            <Button asChild className="flex-1">
+              <a href={mailLink}>
+                <Mail className="h-4 w-4" /> {t("apply_now")}
+              </a>
+            </Button>
+          ) : urlLink ? (
+            <Button asChild className="flex-1">
+              <a href={urlLink} target="_blank" rel="noopener noreferrer">
+                {t("apply_now")}
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
