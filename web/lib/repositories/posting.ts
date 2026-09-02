@@ -1,0 +1,106 @@
+import "server-only";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import type { JobPackage } from "@/types/database";
+import type { Package } from "@/types";
+
+/**
+ * Server-side data helpers for the posting flow — packages, taxonomy, slugs.
+ * (spec §3, §19–20, §39, §54). Writes use the service-role client.
+ */
+
+// ---------------------------------------------------------------------------
+// Packages (§3, §54 — CMS-configurable via job_packages table)
+// ---------------------------------------------------------------------------
+
+const FALLBACK_FEATURES: Record<string, string[]> = {
+  BASIC: ["Standard listing", "Search visibility", "Job detail page", "30 days live"],
+  FEATURED: ["Featured badge", "Priority placement", "Homepage featured section", "7 days featured, then standard"],
+  PREMIUM: ["Priority placement", "Featured badge", "Highlighted card", "Homepage premium section", "30 days featured"],
+};
+
+export function toUiPackage(row: JobPackage): Package {
+  return {
+    id: row.code,
+    key: `pkg_${row.code.toLowerCase()}`,
+    price: row.price_idr,
+    durationDays: row.duration_days,
+    featuredDays: row.featured_days,
+    tier: row.tier as Package["tier"],
+    tagline: row.tagline || "",
+    features: row.features?.length ? row.features : (FALLBACK_FEATURES[row.code] ?? []),
+  };
+}
+
+export async function getActivePackages(): Promise<Package[]> {
+  const { data, error } = await supabaseAdmin
+    .from("job_packages")
+    .select("*")
+    .eq("is_active", true)
+    .order("sort_order");
+
+  if (error || !data?.length) {
+    // Hard requirement: pricing comes from the DB (§54). An empty/erroring
+    // table must not silently show wrong prices.
+    throw new Error(`PACKAGE_LOOKUP_FAILED: ${error?.message ?? "no active packages"}`);
+  }
+  return data.map(toUiPackage);
+}
+
+export async function getPackageByCode(code: string): Promise<JobPackage | null> {
+  const { data } = await supabaseAdmin
+    .from("job_packages")
+    .select("*")
+    .eq("code", code)
+    .eq("is_active", true)
+    .single();
+  return data ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Taxonomy lookups
+// ---------------------------------------------------------------------------
+
+export async function getCategoryBySlug(slug: string) {
+  const { data } = await supabaseAdmin
+    .from("job_categories").select("id,slug,name").eq("slug", slug).eq("is_active", true).single();
+  return data;
+}
+
+export async function getJobTypeByName(name: string) {
+  const { data } = await supabaseAdmin
+    .from("job_types").select("id,name").eq("name", name).eq("is_active", true).single();
+  return data;
+}
+
+export async function getLocationBySlug(slug: string) {
+  const { data } = await supabaseAdmin
+    .from("job_locations").select("id,slug,name,areas").eq("slug", slug).eq("is_active", true).single();
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// Slug generation (§39 SEO URLs)
+// ---------------------------------------------------------------------------
+
+export function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .slice(0, 60)
+    .replace(/-$/, "");
+}
+
+export async function generateUniqueSlug(title: string, area: string): Promise<string> {
+  const base = slugify(`${title}-${area}`) || `lowongan-${Date.now()}`;
+  for (let i = 0; i < 5; i++) {
+    const candidate = i === 0 ? base : `${base}-${i + 1}`;
+    const { data } = await supabaseAdmin
+      .from("jobs").select("id").eq("slug", candidate).maybeSingle();
+    if (!data) return candidate;
+  }
+  return `${base}-${Date.now().toString(36)}`;
+}

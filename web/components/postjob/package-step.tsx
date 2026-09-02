@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
-import { packages, formatIDR } from "@/data/seed";
+import { formatIDR } from "@/data/seed";
 import type { Package, Tier } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -12,14 +12,22 @@ const tierStyle: Record<Tier, { ring: string; label: string }> = {
   premium: { ring: "border-amber-300/60 bg-amber-50/30", label: "PREMIUM" },
 };
 
-export default function PackageStep({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) {
+export default function PackageStep({
+  packages,
+  selected,
+  onSelect,
+}: {
+  packages: Package[];
+  selected: string;
+  onSelect: (id: string) => void;
+}) {
   const { t } = useLang();
 
   return (
     <div>
       <p className="mb-4 text-sm text-muted-foreground">{t("pkg_choose")}</p>
       <div className="space-y-3">
-        {packages.map((p: Package) => {
+        {packages.map((p) => {
           const active = selected === p.id;
           const style = tierStyle[p.tier];
           return (

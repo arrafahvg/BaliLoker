@@ -1,0 +1,135 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import type {
+  CreatePaymentInput,
+  CreatePaymentResult,
+  NormalizedWebhook,
+  PaymentProvider,
+  WebhookEvent,
+} from "@/lib/payment/provider";
+
+/**
+ * Midtrans Snap implementation of PaymentProvider (spec §5, §6).
+ * Docs: https://docs.midtrans.com/reference/snap-api
+ *
+ * Env:
+ *   MIDTRANS_SERVER_KEY     — server key (sandbox or production per MIDTRANS_ENVIRONMENT)
+ *   MIDTRANS_CLIENT_KEY     — client key (frontend snap.js, when used)
+ *   MIDTRANS_ENVIRONMENT    — sandbox | production (§81)
+ */
+
+const HOSTS = {
+  sandbox: "https://app.sandbox.midtrans.com",
+  production: "https://app.midtrans.com",
+} as const;
+
+function serverKey(): string {
+  const key = process.env.MIDTRANS_SERVER_KEY;
+  if (!key) throw new Error("MIDTRANS_NOT_CONFIGURED");
+  return key;
+}
+
+function host(): string {
+  const env = process.env.MIDTRANS_ENVIRONMENT === "production" ? "production" : "sandbox";
+  return HOSTS[env];
+}
+
+function authHeader(): string {
+  return `Basic ${Buffer.from(`${serverKey()}:`).toString("base64")}`;
+}
+
+/** sha512(order_id + status_code + gross_amount + server_key) — Midtrans rule. */
+function expectedSignature(orderId: string, statusCode: string, grossAmount: string): string {
+  return createHash("sha512")
+    .update(`${orderId}${statusCode}${grossAmount}${serverKey()}`)
+    .digest("hex");
+}
+
+function mapEvent(statusCode: string, transactionStatus: string, fraudStatus: string): WebhookEvent {
+  if (transactionStatus === "settlement" && fraudStatus === "accept") return "PAYMENT_PAID";
+  if (transactionStatus === "capture" && fraudStatus === "accept") return "PAYMENT_PAID";
+  if (transactionStatus === "pending") return "PAYMENT_PENDING";
+  if (transactionStatus === "deny" || transactionStatus === "failure") return "PAYMENT_FAILED";
+  if (transactionStatus === "expire") return "PAYMENT_EXPIRED";
+  if (transactionStatus === "cancel") return "PAYMENT_CANCELLED";
+  if (transactionStatus === "refund" || statusCode === "200") {
+    if (transactionStatus.startsWith("refund")) return "REFUND_COMPLETED";
+  }
+  return "UNHANDLED";
+}
+
+export const midtransProvider: PaymentProvider = {
+  name: "midtrans",
+
+  async createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult> {
+    const res = await fetch(`${host()}/snap/v1/transactions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: authHeader(),
+      },
+      body: JSON.stringify({
+        transaction_details: {
+          order_id: input.externalId,
+          gross_amount: input.amountIdr,
+        },
+        item_details: input.itemDetails,
+        customer_details: {
+          first_name: input.customer.name ?? "Poster",
+          email: input.customer.email,
+          phone: input.customer.phone || undefined,
+        },
+        callbacks: {
+          finish: input.callbacks.success,
+          error: input.callbacks.failure,
+        },
+        // Expiry: 1 day to complete payment (draft job expires with it)
+        expiry: { unit: "day", duration: 1 },
+      }),
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`MIDTRANS_CREATE_FAILED: ${res.status} ${text}`);
+    }
+
+    const data = (await res.json()) as { redirect_url: string; token: string };
+    return { redirectUrl: data.redirect_url, providerRef: data.token };
+  },
+
+  async parseWebhook(rawBody: string, headers: Headers): Promise<NormalizedWebhook> {
+    const payload = JSON.parse(rawBody) as Record<string, string>;
+
+    const orderId = String(payload.order_id ?? "");
+    const statusCode = String(payload.status_code ?? "");
+    const grossAmount = String(payload.gross_amount ?? "");
+    const signature = String(payload.signature_key ?? "");
+
+    // Signature verification (§44) — reject forgeries early.
+    if (!orderId || expectedSignature(orderId, statusCode, grossAmount) !== signature) {
+      throw new Error("MIDTRANS_INVALID_SIGNATURE");
+    }
+
+    return {
+      externalId: orderId,
+      event: mapEvent(
+        statusCode,
+        String(payload.transaction_status ?? ""),
+        String(payload.fraud_status ?? ""),
+      ),
+      raw: payload,
+      grossAmount,
+      statusEvent: String(payload.transaction_status ?? ""),
+    };
+  },
+
+  async getStatus(externalId: string): Promise<string> {
+    const res = await fetch(`${host()}/v2/${externalId}/status`, {
+      headers: { Accept: "application/json", Authorization: authHeader() },
+    });
+    if (!res.ok) throw new Error(`MIDTRANS_STATUS_FAILED: ${res.status}`);
+    const data = (await res.json()) as { transaction_status: string };
+    return data.transaction_status;
+  },
+};

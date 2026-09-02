@@ -93,6 +93,8 @@ export interface JobPackage {
   duration_days: number;
   featured_days: number;
   tier: "normal" | "featured" | "premium" | string;
+  tagline: string;
+  features: string[];
   is_active: boolean;
   sort_order: number;
   created_at: string;

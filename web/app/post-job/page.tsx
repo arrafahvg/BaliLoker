@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import PostJobView from "@/components/postjob/post-job-view";
+import { getActivePackages } from "@/lib/repositories/posting";
 
 export const metadata: Metadata = {
   title: "Pasang Lowongan Kerja di Bali",
@@ -7,6 +8,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/post-job" },
 };
 
-export default function PostJobPage() {
-  return <PostJobView />;
+export const dynamic = "force-dynamic";
+
+export default async function PostJobPage() {
+  const packages = await getActivePackages();
+  return <PostJobView packages={packages} />;
 }

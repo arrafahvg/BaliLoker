@@ -1,0 +1,152 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { headers } from "next/headers";
+import { verifyTurnstile } from "@/lib/turnstile";
+import { createJobSubmission } from "@/lib/repositories/submission";
+import { getCategoryBySlug, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
+
+/**
+ * POST /api/post-job — employer submission (spec §10–13, §44, §55).
+ * Creates company (dup-detected), job (PENDING_PAYMENT) and submission.
+ * Payment is created separately by POST /api/payments/create.
+ */
+
+// Simple in-memory rate limit (§55): 5 submissions per IP per hour.
+// Multi-instance deployments should move this to Supabase/Upstash.
+const hits = new Map<string, { count: number; resetAt: number }>();
+const MAX_PER_WINDOW = 5;
+const WINDOW_MS = 60 * 60 * 1000;
+
+function rateLimited(ip: string): boolean {
+  const now = Date.now();
+  const e = hits.get(ip);
+  if (!e || e.resetAt < now) {
+    hits.set(ip, { count: 1, resetAt: now + WINDOW_MS });
+    return false;
+  }
+  e.count += 1;
+  return e.count > MAX_PER_WINDOW;
+}
+
+function bad(message: string, status = 400) {
+  return NextResponse.json({ error: message }, { status });
+}
+
+export async function POST(request: NextRequest) {
+  const hdrs = await headers();
+  const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return bad("INVALID_JSON");
+  }
+
+  // --- Bot protection (§44) -------------------------------------------------
+  const turnstileOk = await verifyTurnstile(body.turnstileToken as string | undefined, ip);
+  if (!turnstileOk) return bad("TURNSTILE_FAILED", 403);
+
+  if (rateLimited(ip)) return bad("RATE_LIMITED", 429);
+
+  // --- Field validation (§10–12) --------------------------------------------
+  const str = (k: string) => String(body[k] ?? "").trim();
+  const title = str("title");
+  const companyName = str("company");
+  const description = str("description");
+  const categorySlug = str("categorySlug");
+  const type = str("type");
+  const locationSlug = str("regency");
+  const area = str("area");
+  const packageCode = str("packageCode");
+  const contactName = str("contactName");
+  const contactEmail = str("contactEmail");
+  const contactPhone = str("contactPhone");
+  const workMode = ["onsite", "hybrid", "remote"].includes(str("workMode")) ? str("workMode") : "onsite";
+
+  if (title.length < 5 || title.length > 120) return bad("TITLE_LENGTH");
+  if (!companyName || companyName.length > 120) return bad("COMPANY_REQUIRED");
+  if (description.length < 30) return bad("DESCRIPTION_TOO_SHORT");
+  if (!contactName) return bad("CONTACT_NAME_REQUIRED");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) return bad("CONTACT_EMAIL_INVALID");
+  if (!contactPhone) return bad("CONTACT_PHONE_REQUIRED");
+  if (body.agreeTerms !== true) return bad("TERMS_NOT_AGREED");
+  if (!packageCode) return bad("PACKAGE_REQUIRED");
+
+  const salaryMin = body.salaryMin ? Number(body.salaryMin) : null;
+  const salaryMax = body.salaryMax ? Number(body.salaryMax) : null;
+  if (salaryMin !== null && (!Number.isFinite(salaryMin) || salaryMin < 0)) return bad("SALARY_INVALID");
+  if (salaryMax !== null && (!Number.isFinite(salaryMax) || salaryMax < 0)) return bad("SALARY_INVALID");
+  if (salaryMin !== null && salaryMax !== null && salaryMax < salaryMin) return bad("SALARY_RANGE");
+
+  // Application methods (§11) — at least one valid
+  const whatsapp = str("applyWhatsapp").replace(/[^0-9+]/g, "");
+  const applyEmail = str("applyEmail");
+  const applyUrl = str("applyUrl");
+  const hasApply = Boolean(whatsapp) || Boolean(applyEmail) || Boolean(applyUrl);
+  if (!hasApply) return bad("APPLY_METHOD_REQUIRED");
+  if (applyUrl && !/^https?:\/\//.test(applyUrl)) return bad("APPLY_URL_INVALID");
+
+  const list = (k: string) =>
+    Array.isArray(body[k])
+      ? (body[k] as unknown[]).map((x) => String(x).trim()).filter(Boolean).slice(0, 20)
+      : [];
+
+  // --- Taxonomy resolution ---------------------------------------------------
+  const [category, jobType, location] = await Promise.all([
+    getCategoryBySlug(categorySlug),
+    getJobTypeByName(type),
+    getLocationBySlug(locationSlug),
+  ]);
+  if (!category) return bad("CATEGORY_INVALID");
+  if (!jobType) return bad("TYPE_INVALID");
+  if (!location) return bad("LOCATION_INVALID");
+  if (!location.areas.includes(area)) return bad("AREA_INVALID");
+
+  // --- Persist ----------------------------------------------------------------
+  try {
+    const result = await createJobSubmission({
+      title,
+      description,
+      responsibilities: list("responsibilities"),
+      requirements: list("requirements"),
+      benefits: list("benefits"),
+      skills: list("skills"),
+      languages: list("languages"),
+      salaryMin,
+      salaryMax,
+      salaryVisible: body.salaryVisible !== false,
+      experience: str("experience") || null,
+      education: str("education") || null,
+      positions: Math.min(Math.max(Number(body.positions) || 1, 1), 99),
+      workMode,
+      deadline: str("deadline") || null,
+      categoryId: category.id,
+      typeId: jobType.id,
+      locationId: location.id,
+      area,
+      applyWhatsapp: whatsapp || null,
+      applyEmail: applyEmail || null,
+      applyUrl: applyUrl || null,
+      companyName,
+      companyWebsite: str("companyWebsite"),
+      companyInstagram: str("companyInstagram"),
+      companyDescription: str("companyDescription"),
+      packageCode,
+      contactName,
+      contactEmail,
+      contactPhone,
+      agreeTerms: true,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      submissionId: result.submissionId,
+      managementToken: result.managementToken,
+      amountIdr: result.amountIdr,
+      packageCode: result.packageCode,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "UNKNOWN";
+    return bad(message, 500);
+  }
+}

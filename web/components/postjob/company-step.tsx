@@ -69,6 +69,22 @@ export default function CompanyStep({ form, set }: { form: PostForm; set: SetFn 
       <Field label={t("company_logo")}>
         <Input type="file" accept="image/*" className="py-2" />
       </Field>
+
+      <div className="border-t border-border pt-4">
+        <p className="mb-3 text-sm font-medium text-foreground">{t("contact_info") || "Kontak Anda"}</p>
+        <div className="space-y-4">
+          <Field label={`${t("name")} *`}>
+            <Input value={form.contactName} onChange={(e) => set("contactName", e.target.value)} placeholder="Nama Anda" />
+          </Field>
+          <Field label={`${t("email")} *`}>
+            <Input value={form.contactEmail} onChange={(e) => set("contactEmail", e.target.value)} type="email" placeholder="email@perusahaan.com" />
+          </Field>
+          <Field label={`${t("whatsapp")} / ${t("phone")} *`}>
+            <Input value={form.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} inputMode="tel" placeholder="6281234567890" />
+          </Field>
+          <p className="text-xs text-muted-foreground">{t("contact_note") || "Digunakan untuk status persetujuan dan tautan kelola lowongan."}</p>
+        </div>
+      </div>
     </div>
   );
 }

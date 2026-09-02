@@ -1,0 +1,89 @@
+import "server-only";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { midtransProvider } from "@/lib/payment/midtrans";
+import type { PaymentProvider } from "@/lib/payment/provider";
+
+/**
+ * Payment orchestration (spec §5–6, §77): owns the payments table and
+ * provider calls. Webhook processing lives in ./webhook.ts.
+ */
+
+export function getProvider(): PaymentProvider {
+  switch (process.env.PAYMENT_PROVIDER) {
+    case "midtrans":
+    case undefined:
+    case "":
+      return midtransProvider;
+    default:
+      // Xendit etc. added here by implementing PaymentProvider (§5).
+      throw new Error(`UNKNOWN_PAYMENT_PROVIDER: ${process.env.PAYMENT_PROVIDER}`);
+  }
+}
+
+export interface PaymentInitResult {
+  externalId: string;
+  redirectUrl: string | null;
+  configured: boolean;
+}
+
+/**
+ * Creates a provider transaction for a submission awaiting payment.
+ * When the provider is not configured (local dev), records a PENDING payment
+ * and returns redirectUrl null — the flow continues via manual moderation.
+ */
+export async function createProviderPayment(submissionId: string): Promise<PaymentInitResult> {
+  const { data: submission } = await supabaseAdmin
+    .from("job_submissions")
+    .select("id, contact_name, contact_email, contact_phone, job_packages(code, price_idr)")
+    .eq("id", submissionId)
+    .single();
+
+  if (!submission) throw new Error("SUBMISSION_NOT_FOUND");
+  const pkgRaw = submission.job_packages as { code: string; price_idr: number } | { code: string; price_idr: number }[] | undefined;
+  const pkg = Array.isArray(pkgRaw) ? pkgRaw[0] : pkgRaw;
+  if (!pkg) throw new Error("PACKAGE_NOT_FOUND");
+
+  // Already has an active payment? Return it (idempotent re-entry).
+  const { data: existing } = await supabaseAdmin
+    .from("payments")
+    .select("external_id")
+    .eq("submission_id", submissionId)
+    .in("status", ["PENDING", "PAID"])
+    .maybeSingle();
+  if (existing) {
+    return { externalId: existing.external_id, redirectUrl: null, configured: false };
+  }
+
+  const externalId = `BKJ-${submissionId.slice(0, 8)}-${Date.now().toString(36)}`;
+
+  const { error } = await supabaseAdmin.from("payments").insert({
+    submission_id: submissionId,
+    provider: getProvider().name,
+    external_id: externalId,
+    amount_idr: pkg.price_idr,
+    status: "PENDING",
+  });
+  if (error) throw new Error(`PAYMENT_RECORD_FAILED: ${error.message}`);
+
+  const configured = Boolean(process.env.MIDTRANS_SERVER_KEY);
+  if (!configured) {
+    return { externalId, redirectUrl: null, configured: false };
+  }
+
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const result = await getProvider().createPayment({
+    externalId,
+    amountIdr: pkg.price_idr,
+    customer: {
+      name: submission.contact_name ?? undefined,
+      email: submission.contact_email,
+      phone: submission.contact_phone || undefined,
+    },
+    itemDetails: [
+      { id: pkg.code, name: `Lowongan BaliKerja (${pkg.code})`, price: pkg.price_idr, quantity: 1 },
+    ],
+    callbacks: { success: `${base}/manage/job/pending`, failure: `${base}/manage/job/pending` },
+  });
+
+  return { externalId, redirectUrl: result.redirectUrl, configured: true };
+}

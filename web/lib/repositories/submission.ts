@@ -1,0 +1,170 @@
+import "server-only";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
+
+/**
+ * Writes for the employer submission journey (spec §10–14, §56):
+ * company upsert with duplicate detection, job creation (DRAFT →
+ * PENDING_PAYMENT), submission record + management token.
+ */
+
+// ---------------------------------------------------------------------------
+// Companies (§56 duplicate detection)
+// ---------------------------------------------------------------------------
+
+export async function upsertCompany(input: {
+  name: string;
+  website: string;
+  instagram: string;
+  description: string;
+  contactPhone: string;
+}): Promise<{ id: string } | null> {
+  const nameNormalized = input.name.trim().toLowerCase().replace(/\s+/g, " ");
+
+  const { data: existing } = await supabaseAdmin
+    .from("companies")
+    .select("id")
+    .eq("name_normalized", nameNormalized)
+    .limit(1)
+    .maybeSingle();
+  if (existing) return existing;
+
+  const { data: created, error } = await supabaseAdmin
+    .from("companies")
+    .insert({
+      name: input.name.trim(),
+      name_normalized: nameNormalized,
+      description: input.description || "",
+      website: input.website || null,
+      instagram: input.instagram || null,
+      contact_phone: input.contactPhone || null,
+    })
+    .select("id")
+    .single();
+  return error ? null : created;
+}
+
+// ---------------------------------------------------------------------------
+// Submission creation
+// ---------------------------------------------------------------------------
+
+export interface CreateSubmissionInput {
+  title: string;
+  description: string;
+  responsibilities: string[];
+  requirements: string[];
+  benefits: string[];
+  skills: string[];
+  languages: string[];
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryVisible: boolean;
+  experience: string | null;
+  education: string | null;
+  positions: number;
+  workMode: string;
+  deadline: string | null;
+  categoryId: string;
+  typeId: string;
+  locationId: string;
+  area: string;
+  applyWhatsapp: string | null;
+  applyEmail: string | null;
+  applyUrl: string | null;
+  companyName: string;
+  companyWebsite: string;
+  companyInstagram: string;
+  companyDescription: string;
+  packageCode: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  agreeTerms: boolean;
+}
+
+export interface CreateSubmissionResult {
+  jobId: string;
+  submissionId: string;
+  managementToken: string;
+  amountIdr: number;
+  packageCode: string;
+}
+
+export async function createJobSubmission(
+  input: CreateSubmissionInput,
+): Promise<CreateSubmissionResult> {
+  const pkg = await getPackageByCode(input.packageCode);
+  if (!pkg) throw new Error("INVALID_PACKAGE");
+
+  const company = await upsertCompany({
+    name: input.companyName,
+    website: input.companyWebsite,
+    instagram: input.companyInstagram,
+    description: input.companyDescription,
+    contactPhone: input.contactPhone,
+  });
+  if (!company) throw new Error("COMPANY_CREATE_FAILED");
+
+  const slug = await generateUniqueSlug(input.title, input.area);
+
+  const { data: job, error: jobError } = await supabaseAdmin
+    .from("jobs")
+    .insert({
+      slug,
+      status: "PENDING_PAYMENT",
+      title: input.title.trim(),
+      category_id: input.categoryId,
+      type_id: input.typeId,
+      description: input.description.trim(),
+      responsibilities: input.responsibilities,
+      requirements: input.requirements,
+      benefits: input.benefits,
+      skills: input.skills,
+      languages: input.languages,
+      salary_min: input.salaryMin,
+      salary_max: input.salaryMax,
+      salary_visible: input.salaryVisible,
+      experience: input.experience,
+      education: input.education,
+      positions: input.positions,
+      work_mode: input.workMode,
+      deadline: input.deadline,
+      location_id: input.locationId,
+      area: input.area,
+      apply_whatsapp: input.applyWhatsapp,
+      apply_email: input.applyEmail,
+      apply_url: input.applyUrl,
+      company_id: company.id,
+      company_name: input.companyName.trim(),
+      package_id: pkg.id,
+    })
+    .select("id,management_token")
+    .single();
+  if (jobError || !job) throw new Error(`JOB_CREATE_FAILED: ${jobError?.message}`);
+
+  const { data: submission, error: subError } = await supabaseAdmin
+    .from("job_submissions")
+    .insert({
+      job_id: job.id,
+      package_id: pkg.id,
+      contact_name: input.contactName.trim(),
+      contact_email: input.contactEmail.trim().toLowerCase(),
+      contact_phone: input.contactPhone.trim(),
+      agree_terms: input.agreeTerms,
+    })
+    .select("id")
+    .single();
+  if (subError || !submission) throw new Error(`SUBMISSION_CREATE_FAILED: ${subError?.message}`);
+
+  const { error: linkError } = await supabaseAdmin
+    .from("jobs").update({ submission_id: submission.id }).eq("id", job.id);
+  if (linkError) throw new Error(`JOB_LINK_FAILED: ${linkError.message}`);
+
+  return {
+    jobId: job.id,
+    submissionId: submission.id,
+    managementToken: job.management_token,
+    amountIdr: pkg.price_idr,
+    packageCode: pkg.code,
+  };
+}

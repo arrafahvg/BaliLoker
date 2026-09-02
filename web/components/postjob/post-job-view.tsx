@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, CreditCard } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
+import type { Package } from "@/types";
 import PageHeader from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,9 @@ export interface PostForm {
   whatsapp: string;
   email: string;
   applyMethods: string[];
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
   pkgId: string;
   confirmAccurate: boolean;
   agreeTerms: boolean;
@@ -71,16 +75,24 @@ const emptyForm: PostForm = {
   whatsapp: "",
   email: "",
   applyMethods: ["wa"],
-  pkgId: "basic",
+  contactName: "",
+  contactEmail: "",
+  contactPhone: "",
+  pkgId: "BASIC",
   confirmAccurate: false,
   agreeTerms: false,
 };
 
-export default function PostJobView() {
+const lines = (v: string) =>
+  v.split("\n").map((s) => s.trim().replace(/^[-•*]\s*/, "")).filter(Boolean);
+
+export default function PostJobView({ packages }: { packages: Package[] }) {
   const { t } = useLang();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<PostForm>(emptyForm);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [result, setResult] = useState<{ managementToken: string; submissionId: string } | null>(null);
 
   const set = <K extends keyof PostForm>(key: K, val: PostForm[K]) => setForm((f) => ({ ...f, [key]: val }));
 
@@ -93,15 +105,89 @@ export default function PostJobView() {
 
   const canNext = () => {
     if (step === 0) return form.title && form.company && form.categorySlug && form.type && form.regency && form.description;
-    if (step === 1) return form.applyMethods.length > 0;
+    if (step === 1) {
+      const hasApply = form.applyMethods.length > 0 &&
+        (form.applyMethods.includes("wa") ? form.whatsapp : true) &&
+        (form.applyMethods.includes("email") ? form.email : true);
+      return hasApply && form.contactName && form.contactEmail && form.contactPhone;
+    }
     if (step === 2) return !!form.pkgId;
     if (step === 3) return form.confirmAccurate && form.agreeTerms;
     return true;
   };
 
-  const submit = () => setSubmitted(true);
+  const submit = async () => {
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      // 1) Create the submission
+      const res = await fetch("/api/post-job", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: form.title,
+          company: form.company,
+          companyWebsite: form.website,
+          companyInstagram: form.instagram,
+          companyDescription: form.companyDesc,
+          description: form.description,
+          responsibilities: lines(form.responsibilities),
+          requirements: lines(form.requirements),
+          benefits: lines(form.benefits),
+          skills: lines(form.skills),
+          languages: [],
+          salaryMin: form.salaryMin ? Number(form.salaryMin) : null,
+          salaryMax: form.salaryMax ? Number(form.salaryMax) : null,
+          salaryVisible: form.salaryVisible,
+          experience: form.experience,
+          education: form.education,
+          positions: Number(form.positions) || 1,
+          deadline: form.deadline || null,
+          workMode: form.workMode,
+          categorySlug: form.categorySlug,
+          type: form.type,
+          regency: form.regency,
+          area: form.area,
+          applyMethods: form.applyMethods,
+          applyWhatsapp: form.applyMethods.includes("wa") ? form.whatsapp : "",
+          applyEmail: form.applyMethods.includes("email") ? form.email : "",
+          applyUrl: "",
+          packageCode: form.pkgId,
+          contactName: form.contactName,
+          contactEmail: form.contactEmail,
+          contactPhone: form.contactPhone,
+          agreeTerms: form.agreeTerms,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSubmitError(data.error ?? "SUBMIT_FAILED");
+        return;
+      }
 
-  if (submitted) {
+      // 2) Start payment (Midtrans Snap when configured; dev = skip)
+      const payRes = await fetch("/api/payments/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          submissionId: data.submissionId,
+          managementToken: data.managementToken,
+        }),
+      });
+      const payData = await payRes.json();
+
+      setResult({ managementToken: data.managementToken, submissionId: data.submissionId });
+
+      if (payData.redirectUrl) {
+        window.location.href = payData.redirectUrl;
+        return;
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (result) {
     return (
       <div className="container-page py-16">
         <div className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center">
@@ -114,10 +200,10 @@ export default function PostJobView() {
           </p>
           <div className="mt-5 rounded-xl bg-secondary/60 p-4 text-left text-sm">
             <p className="text-muted-foreground">{t("submission_id")}</p>
-            <p className="font-mono font-semibold text-foreground">BK-{Date.now().toString().slice(-8)}</p>
+            <p className="font-mono font-semibold text-foreground">BK-{result.submissionId.slice(0, 8).toUpperCase()}</p>
           </div>
           <Button asChild className="mt-5 w-full">
-            <Link href="/manage/job/demo-token-123">{t("manage_title")}</Link>
+            <Link href={`/manage/job/${result.managementToken}`}>{t("manage_title")}</Link>
           </Button>
         </div>
       </div>
@@ -164,8 +250,14 @@ export default function PostJobView() {
         <div className="mx-auto max-w-2xl">
           {step === 0 && <JobInfoStep form={form} set={set} />}
           {step === 1 && <CompanyStep form={form} set={set} />}
-          {step === 2 && <PackageStep selected={form.pkgId} onSelect={(id) => set("pkgId", id)} />}
-          {step === 3 && <PreviewStep form={form} pkgId={form.pkgId} set={set} />}
+          {step === 2 && <PackageStep packages={packages} selected={form.pkgId} onSelect={(id) => set("pkgId", id)} />}
+          {step === 3 && <PreviewStep form={form} packages={packages} set={set} />}
+
+          {submitError ? (
+            <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+              {submitError}
+            </p>
+          ) : null}
 
           <div className="mt-8 flex items-center justify-between border-t border-border pt-6">
             <Button variant="outline" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} className="rounded-full">
@@ -176,8 +268,8 @@ export default function PostJobView() {
                 {t("next")} <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (
-              <Button onClick={submit} disabled={!canNext()} className="rounded-full">
-                <CreditCard className="mr-1.5 h-4 w-4" /> {t("submit")}
+              <Button onClick={submit} disabled={!canNext() || submitting} className="rounded-full">
+                <CreditCard className="mr-1.5 h-4 w-4" /> {submitting ? "…" : t("submit")}
               </Button>
             )}
           </div>

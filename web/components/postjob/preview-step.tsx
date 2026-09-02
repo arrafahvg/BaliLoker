@@ -2,14 +2,23 @@
 
 import Link from "next/link";
 import { useLang } from "@/lib/i18n/context";
-import { getPackageById, formatIDR } from "@/data/seed";
+import { formatIDR } from "@/data/seed";
 import { CheckToggle } from "./form-fields";
 import type { PostForm } from "./post-job-view";
 import type { SetFn } from "./job-info-step";
+import type { Package } from "@/types";
 
-export default function PreviewStep({ form, pkgId, set }: { form: PostForm; pkgId: string; set: SetFn }) {
+export default function PreviewStep({
+  form,
+  packages,
+  set,
+}: {
+  form: PostForm;
+  packages: Package[];
+  set: SetFn;
+}) {
   const { t } = useLang();
-  const pkg = getPackageById(pkgId);
+  const pkg = packages.find((p) => p.id === form.pkgId);
   const location = form.area ? `${form.area}, ${form.regency}` : form.regency;
 
   return (

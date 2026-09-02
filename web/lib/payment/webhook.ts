@@ -1,0 +1,119 @@
+import "server-only";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import type { NormalizedWebhook } from "@/lib/payment/provider";
+
+/**
+ * Webhook application + refund requests (spec §6, §44, §77, §78).
+ * Idempotency: each webhook row is processed at most once via an atomic
+ * conditional update (second delivery sees zero claimed rows).
+ */
+
+/** Maps a normalized webhook event to payment_status. */
+function paymentStatusFor(event: NormalizedWebhook["event"]) {
+  switch (event) {
+    case "PAYMENT_PAID": return "PAID" as const;
+    case "PAYMENT_FAILED": return "FAILED" as const;
+    case "PAYMENT_EXPIRED": return "EXPIRED" as const;
+    case "PAYMENT_CANCELLED": return "CANCELLED" as const;
+    case "REFUND_COMPLETED": return "REFUNDED" as const;
+    default: return null;
+  }
+}
+
+/**
+ * Processes a verified webhook exactly once. Returns "processed" on first
+ * delivery, "duplicate" when the row was already claimed.
+ */
+export async function applyWebhook(
+  webhookRowId: string,
+  event: NormalizedWebhook,
+): Promise<"processed" | "duplicate"> {
+  const { data: claimed } = await supabaseAdmin
+    .from("payment_webhooks")
+    .update({ processed_at: new Date().toISOString() })
+    .eq("id", webhookRowId)
+    .is("processed_at", null)
+    .select("id")
+    .single();
+
+  if (!claimed) return "duplicate";
+
+  const newStatus = paymentStatusFor(event.event);
+  if (!newStatus) return "processed";
+
+  const { data: payment } = await supabaseAdmin
+    .from("payments")
+    .select("id, job_submissions(job_id)")
+    .eq("external_id", event.externalId)
+    .single();
+  if (!payment) return "processed"; // unknown order — recorded for reconciliation
+
+  await supabaseAdmin
+    .from("payments")
+    .update({
+      status: newStatus,
+      raw_payload: event.raw,
+      ...(event.event === "PAYMENT_PAID" ? { paid_at: new Date().toISOString() } : {}),
+    })
+    .eq("id", payment.id);
+
+  const jobId = (payment.job_submissions?.[0] as { job_id: string } | undefined)?.job_id;
+
+  // Job state machine (§6): PAID → moderation queue.
+  if (event.event === "PAYMENT_PAID" && jobId) {
+    await supabaseAdmin
+      .from("jobs")
+      .update({ status: "PENDING_REVIEW" })
+      .eq("id", jobId)
+      .eq("status", "PENDING_PAYMENT");
+  }
+
+  // Refund finalization (§78): status row completed; job REJECTED was already
+  // set by the admin action that requested the refund.
+  if (event.event === "REFUND_COMPLETED") {
+    await supabaseAdmin
+      .from("refunds")
+      .update({ status: "COMPLETED" })
+      .eq("external_id", String((event.raw as { refund_key?: string }).refund_key ?? event.externalId));
+  }
+
+  return "processed";
+}
+
+/** Called by admin rejection (Phase 3): request refund for a PAID payment (§6, §78). */
+export async function requestRefundForPayment(
+  paymentId: string,
+  reason = "job_rejected",
+): Promise<{ requested: boolean; externalId?: string }> {
+  const { data: payment } = await supabaseAdmin
+    .from("payments")
+    .select("id, provider, external_id, amount_idr, status")
+    .eq("id", paymentId)
+    .single();
+
+  if (!payment || payment.status !== "PAID") return { requested: false };
+
+  // Duplicate-refund guard (§78): one refund per payment.
+  const { data: existing } = await supabaseAdmin
+    .from("refunds")
+    .select("external_id")
+    .eq("payment_id", paymentId)
+    .maybeSingle();
+  if (existing) return { requested: false, externalId: existing.external_id };
+
+  const refundExternalId = `RF-${payment.external_id}`;
+
+  await supabaseAdmin.from("refunds").insert({
+    payment_id: paymentId,
+    provider: payment.provider,
+    external_id: refundExternalId,
+    amount_idr: payment.amount_idr,
+    reason,
+    status: "REQUESTED",
+  });
+  await supabaseAdmin.from("payments").update({ status: "REFUND_REQUESTED" }).eq("id", paymentId);
+
+  // Provider-side refund call (Midtrans Refund API) is issued here in Phase 3
+  // with admin moderation; the webhook finalizes the refund status.
+  return { requested: true, externalId: refundExternalId };
+}

@@ -1,15 +1,47 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Menu, X, Waves } from "lucide-react";
+import { Menu, ShieldCheck, X, Waves } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
+import { createClient } from "@/lib/supabase/client";
 import LanguageSwitcher from "./language-switcher";
 
 export default function Header() {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  // Show the admin shortcut when the visitor has an active admin session
+  // (§45: this is a convenience link only — authorization stays server-side).
+  useEffect(() => {
+    const supabase = createClient();
+    let cancelled = false;
+
+    const check = async () => {
+      const { data } = await supabase.auth.getSession();
+      const uid = data.session?.user?.id;
+      if (!uid) {
+        if (!cancelled) setIsAdmin(false);
+        return;
+      }
+      const { data: admin } = await supabase
+        .from("admins")
+        .select("id")
+        .eq("id", uid)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (!cancelled) setIsAdmin(Boolean(admin));
+    };
+
+    void check();
+    const { data: sub } = supabase.auth.onAuthStateChange(() => void check());
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
   const links = [
     { to: "/", label: t("nav_home") },
@@ -45,6 +77,13 @@ export default function Header() {
 
         <div className="flex items-center gap-2">
           <LanguageSwitcher className="hidden sm:inline-flex" />
+          {isAdmin && (
+            <Button asChild size="sm" variant="outline" className="hidden sm:inline-flex font-semibold">
+              <Link href="/admin">
+                <ShieldCheck className="mr-1 h-4 w-4" /> {t("nav_admin")}
+              </Link>
+            </Button>
+          )}
           <Button asChild size="sm" className="hidden sm:inline-flex font-semibold shadow-sm">
             <Link href="/post-job">{t("nav_post")}</Link>
           </Button>
@@ -73,9 +112,18 @@ export default function Header() {
             ))}
             <div className="flex items-center justify-between px-3 py-3">
               <LanguageSwitcher />
-              <Button asChild size="sm" className="font-semibold" onClick={() => setOpen(false)}>
-                <Link href="/post-job">{t("nav_post")}</Link>
-              </Button>
+              <div className="flex items-center gap-2">
+                {isAdmin && (
+                  <Button asChild size="sm" variant="outline" className="font-semibold" onClick={() => setOpen(false)}>
+                    <Link href="/admin">
+                      <ShieldCheck className="mr-1 h-4 w-4" /> {t("nav_admin")}
+                    </Link>
+                  </Button>
+                )}
+                <Button asChild size="sm" className="font-semibold" onClick={() => setOpen(false)}>
+                  <Link href="/post-job">{t("nav_post")}</Link>
+                </Button>
+              </div>
             </div>
           </nav>
         </div>

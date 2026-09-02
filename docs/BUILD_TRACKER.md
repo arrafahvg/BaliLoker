@@ -28,12 +28,12 @@ The spec file is the single source of truth and is never edited. This tracker re
 ## ✅ V1 Scope — Employer  (§10–14, §58)
 | # | Feature | Spec ref | Status | Owner | Notes |
 |---|---------|----------|--------|-------|-------|
-| 1 | Multi-step post job form | §10 | DONE (UI) | Claude | 4-step wizard verified at /post-job; DB write pending backend |
-| 2 | Cascading regency → area select | §10 | DONE (UI) | Claude | regency/area selects on step 1 |
-| 3 | Application methods | §11 | DONE (UI) | Claude | WhatsApp/email/URL options; validation + DB pending |
-| 4 | Company information | §12 | DONE (UI) | Claude | step 2; no employer account required |
-| 5 | Public preview before pay | §13 | DONE (UI) | Claude | step 4 preview; payment flow pending backend |
-| 6 | Private management URL | §14 | DONE (UI) | Claude | /manage/job/[token] page renders with mock data |
+| 1 | Multi-step post job form | §10 | DONE (DB) | Claude | wizard writes to Supabase via `/api/post-job`; packages now served from `job_packages` (CMS-configurable §54); e2e verified |
+| 2 | Cascading regency → area select | §10 | DONE (UI) | Claude | regency/area selects validated against `job_locations` server-side |
+| 3 | Application methods | §11 | DONE (UI) | Claude | WhatsApp/email; URL validated server-side; ≥1 required |
+| 4 | Company information | §12 | DONE (UI) | Claude | contact name/email/phone captured; company upsert with duplicate detection (§56) |
+| 5 | Public preview before pay | §13 | DONE (UI) | Claude | step 4 preview; payment via Midtrans Snap redirect when configured |
+| 6 | Private management URL | §14 | DONE | Claude | crypto-random token; `GET /api/manage/[token]` status incl. payment state; e2e verified |
 
 ## ✅ V1 Scope — Admin  (§27–32, §45–46)
 | # | Feature | Spec ref | Status | Owner | Notes |
@@ -49,10 +49,19 @@ The spec file is the single source of truth and is never edited. This tracker re
 ## ✅ V1 Scope — Infrastructure  (§5, §47, §53, §80)
 | # | Feature | Spec ref | Status | Owner | Notes |
 |---|---------|----------|--------|-------|-------|
-| 1 | Payment provider abstraction | §5 | NOT_STARTED | — | PaymentProvider: createPayment/getPaymentStatus/refundPayment/cancelPayment/verifyWebhook/getRefundStatus; Midtrans first, Xendit addable later |
-| 2 | PostgreSQL schema (§47 tables) | §47 | DONE (SQL) | Claude | `web/supabase/schema.sql`: all 26 tables, enums, FKs, indexes (status/dates/category/location/package/company/slug/payment-status), gin full-text on jobs, RLS policies + `is_admin()`, storage buckets, seed (packages/categories/locations/types/settings). Awaiting run against a Supabase project |
+| 1 | Payment provider abstraction | §5 | DONE | Claude | `PaymentProvider` interface + `MidtransProvider` (Snap API, sha512 signature verify, sandbox/prod via env) in `web/lib/payment/*`; `service.ts` (payment records, idempotent re-entry) + `webhook.ts` (atomic once-only processing, refund requests). Xendit = add another provider impl |
+| 2 | PostgreSQL schema (§47 tables) | §47 | DONE (SQL) | Claude | `web/supabase/schema.sql`: all tables, enums, FKs, indexes, gin full-text, RLS + `is_admin()`, buckets, seed. `migrations/002_package_copy.sql` adds tagline/features to job_packages — **run it on the live project** |
 | 3 | Image/file storage | §53 | DONE (lib) | Claude | `web/lib/upload.ts`: bucket whitelist, MIME + magic-byte validation, size caps (logo 1MB / banner 3MB), sanitized path; requires `logos`/`banners` buckets from schema.sql |
-| 4 | Env + deployment | §80 | DONE (live) | Claude | `.env.local` configured with real Supabase project; DB verified: 3 packages / 22 categories / 9 regencies readable via anon (RLS OK), buckets `logos`+`banners` exist, SUPER_ADMIN admin row active. `scripts/db-check.cjs` is the re-usable connection test |
+| 4 | Env + deployment | §80 | DONE (live) | Claude | `.env.local` configured with real Supabase project; DB verified via `scripts/db-check.cjs` |
+| 5 | Employer submission API | §10–13, §44, §55 | DONE | Claude | `POST /api/post-job`: field validation, Turnstile (skips when unconfigured), IP rate limit 5/h, taxonomy resolution, company dup-detection (§56), job PENDING_PAYMENT + submission + management token. E2E verified |
+| 6 | Payment creation API | §5–6, §13 | DONE | Claude | `POST /api/payments/create` with management-token ownership check; creates payments row + Midtrans Snap redirect when keys set (dev: PENDING, no redirect). E2E verified |
+| 7 | Midtrans webhook | §6, §77 | DONE | Claude | `POST /api/payments/midtrans/webhook`: signature verify, raw payload stored for reconciliation, atomic once-only processing; PAID → job PENDING_REVIEW. Needs Midtrans sandbox keys + dashboard URL config to test live |
+
+> **⏰ PENDING (user action): Midtrans sandbox setup.** User will do it later — remind them:
+> 1. Create free account at dashboard.sandbox.midtrans.com → copy Server Key + Client Key into `web/.env.local`
+> 2. Set Payment Notification URL to `<public-url>/api/payments/midtrans/webhook` (ngrok/cloudflared tunnel for local testing)
+> 3. Then run a sandbox payment to verify: payment PAID → job PENDING_REVIEW appears in the moderation queue
+| 8 | Management status API | §14 | DONE | Claude | `GET /api/manage/[token]` returns job + payment status by private token. E2E verified |
 
 ## ✅ Acceptance Criteria (#1–#30)  (§83)
 | # | Criterion | Status | How verified |
