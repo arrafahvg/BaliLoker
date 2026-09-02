@@ -36,7 +36,9 @@ export default function Header() {
     };
 
     void check();
-    const { data: sub } = supabase.auth.onAuthStateChange(() => void check());
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      if (!cancelled) check();
+    });
     return () => {
       cancelled = true;
       sub.subscription.unsubscribe();
