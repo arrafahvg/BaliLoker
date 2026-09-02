@@ -5,22 +5,26 @@
 
 The spec file is the single source of truth and is never edited. This tracker records progress, decisions, and verification.
 
+## Recent verification
+
+- `e3b0871` — live public catalog and core moderation: `npm run lint`, `npm run build`, and the read-only Supabase connectivity check passed on 2026-09-02. Real Midtrans sandbox payment/moderation verification remains pending.
+
 ## ✅ V1 Scope — Public  (§1, §15–23, §39–42, §58)
 | # | Feature | Spec ref | Status | Owner | Notes |
 |---|---------|----------|--------|-------|-------|
 | 1 | Homepage hero + search | §15 | DONE | Claude | Next.js RSC + mock seed (`web/data/seed.ts`); verified HTTP 200 |
 | 2 | Homepage section order | §16 | DONE | Claude | hero→featured→latest→location→category→cta→trust→banner→footer; verified |
-| 3 | Featured/premium priority | §17, §21 | DONE (mock) | Claude | Premium > Featured > Normal in seed; wire to DB later |
-| 4 | Latest jobs (newest published) | §18 | DONE (mock) | Claude | sorted by publishedDaysAgo in seed |
-| 5 | Locations taxonomy | §19 | DONE (mock) | Claude | 9 regencies + areas in seed; CMS-managed pending backend |
-| 6 | Job categories taxonomy | §20 | DONE (mock) | Claude | 22 categories in seed |
-| 7 | /jobs listing + filters | §21 | DONE (mock) | Claude | client-side search/filters on seed data; server-side DB search pending backend |
+| 3 | Featured/premium priority | §17, §21 | DONE (DB) | Codex | Published Supabase jobs are ordered Premium → Featured → Normal; commit `e3b0871`. |
+| 4 | Latest jobs (newest published) | §18 | DONE (DB) | Codex | Homepage reads published Supabase jobs ordered by publication date; commit `e3b0871`. |
+| 5 | Locations taxonomy | §19 | DONE (DB) | Codex | Public location taxonomy and counts read from Supabase; CMS management remains separate; commit `e3b0871`. |
+| 6 | Job categories taxonomy | §20 | DONE (DB) | Codex | Public category taxonomy and counts read from Supabase; CMS management remains separate; commit `e3b0871`. |
+| 7 | /jobs listing + filters | §21 | DONE (DB) | Codex | Client filters now operate on published Supabase jobs only; server-side full-text search (§72) remains separate; commit `e3b0871`. |
 | 8 | Job card + quick WhatsApp apply | §22 | DONE | Claude | verified on all listings |
-| 9 | Job detail /jobs/[slug] | §23 | DONE | Claude | verified `/jobs/housekeeping-kuta`; apply/report/share + related jobs |
+| 9 | Job detail /jobs/[slug] | §23 | DONE (DB) | Codex | Published Supabase job detail and related jobs; unpublished/rejected/expired records are excluded by public policy; commit `e3b0871`. |
 | 10 | Job reporting | §24 | DONE (UI) | Claude | report dialog present; submission to DB pending backend |
 | 11 | SEO URLs + canonical/hreflang | §39 | PARTIAL | Claude | clean slugs + generateMetadata done; id/en prefix routes pending |
 | 12 | JobPosting JSON-LD + OGP | §40 | DONE (UI) | Claude | schema in job detail page; validate with rich-results later |
-| 13 | Dynamic sitemap | §41 | DONE | Claude | `/sitemap.xml` verified incl. all jobs/categories/locations |
+| 13 | Dynamic sitemap | §41 | DONE (DB) | Codex | Sitemap reads published Supabase jobs plus live categories and locations; commit `e3b0871`. |
 | 14 | Performance (Lighthouse 90+) | §42 | NOT MEASURED | — | run Lighthouse against production build |
 | 15 | Mobile UX + bottom nav | §58 | DONE | Claude | sticky bottom nav rendered |
 | 16 | Accessibility | §60 | NOT MEASURED | — | a11y audit pending |
@@ -40,11 +44,11 @@ The spec file is the single source of truth and is never edited. This tracker re
 |---|---------|----------|--------|-------|-------|
 | 1 | Secure admin login | §45 | DONE (scaffold) | Claude | `/admin/login` + middleware gate + `(dashboard)` layout re-check; `requireAdmin(capability)` role matrix (SUPER_ADMIN/ADMIN/MODERATOR/FINANCE); login throttle 5/10min; LOGIN/LOGOUT audit. Needs Supabase env to activate |
 | 2 | Dashboard + alerts | §27, §79 | DONE (mock) | Claude | overview cards + moderation queue render with seed data |
-| 3 | Moderation queue | §29 | NOT STARTED | — | approve / reject / request changes / flag |
+| 3 | Moderation queue | §29 | IN PROGRESS | Codex | Real Supabase PENDING_REVIEW queue with role-protected approve/reject, package-derived publication dates, audit records, and idempotent refund requests; `e3b0871`. Remaining: request changes, flagging, risk flags, payment amount/contact detail display, and full review metadata. |
 | 4 | Job management | §30 | NOT STARTED | — | search/edit/extend/expire/delete; log every change |
 | 5 | Company management | §31 | NOT STARTED | — | repeat-offender / suspicious detection |
 | 6 | Full CMS | §32 | NOT_STARTED | — | pages, SEO, translations editable; no code changes |
-| 7 | Audit log | §46 | DONE (schema) | Claude | `audit_logs` table + indexes in schema; writes wired for LOGIN/LOGOUT |
+| 7 | Audit log | §46 | DONE (core actions) | Codex | Schema plus LOGIN/LOGOUT and moderation APPROVE/REJECT audit events; `e3b0871`. Full admin-change coverage follows each management feature. |
 
 ## ✅ V1 Scope — Infrastructure  (§5, §47, §53, §80)
 | # | Feature | Spec ref | Status | Owner | Notes |
@@ -73,11 +77,11 @@ The spec file is the single source of truth and is never edited. This tracker re
 | 5 | Employer selects package | NOT_STARTED | UI + internal order created |
 | 6 | Employer pays | NOT_STARTED | real/sandbox checkout |
 | 7 | Payment verified server-side | NOT_STARTED | webhook + idempotency (dup webhook) test |
-| 8 | Paid job enters moderation | NOT_STARTED | status = PAID_PENDING_REVIEW |
-| 9 | Admin approves | NOT_STARTED | status→APPROVED→PUBLISHED |
-| 10 | Approved job public | NOT_STARTED | appears in /jobs + sitemap |
-| 11 | Admin rejects | NOT_STARTED | status→REJECTED |
-| 12 | Rejection triggers refund | NOT_STARTED | refund record created + attempted |
+| 8 | Paid job enters moderation | IN PROGRESS | Webhook implementation exists; real Midtrans sandbox flow still required. |
+| 9 | Admin approves | IN PROGRESS | Role-protected action publishes a pending-review job with package dates; sandbox test pending (`e3b0871`). |
+| 10 | Approved job public | IN PROGRESS | Published jobs feed public listings, detail pages, and sitemap; real moderation E2E pending (`e3b0871`). |
+| 11 | Admin rejects | IN PROGRESS | Role-protected rejection requires a reason; sandbox test pending (`e3b0871`). |
+| 12 | Rejection triggers refund | IN PROGRESS | Idempotent refund-request record is created for a paid job; provider/sandbox test pending (`e3b0871`). |
 | 13 | Refund status tracked | NOT_STARTED | refund state machine updates |
 | 14 | Admin manages packages | NOT_STARTED | CMS pricing edit |
 | 15 | Admin changes prices w/o code | NOT_STARTED | config UI, live immediately |
@@ -86,7 +90,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 | 18 | Admin views revenue | NOT_STARTED | §36 revenue dashboard |
 | 19 | Admin views refunds | NOT_STARTED | §9 refund states listed |
 | 20 | Admin views reports | NOT_STARTED | §35 analytics/reports |
-| 21 | Admin actions logged | NOT_STARTED | §46 audit entries exist |
+| 21 | Admin actions logged | IN PROGRESS | LOGIN/LOGOUT and APPROVE/REJECT audit events are implemented; full management coverage pending (`e3b0871`). |
 | 22 | Site works on mobile | NOT_STARTED | Lighthouse mobile 90+ |
 | 23 | Indonesian supported | NOT_STARTED | lang=id default |
 | 24 | English supported | NOT_STARTED | EN toggle works |
