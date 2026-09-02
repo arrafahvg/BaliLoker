@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default async function AdminPage() {
   const { data, error } = await supabaseAdmin
     .from("jobs")
-    .select("id, title, company_name, area, job_categories(name), job_locations(name), job_packages(code), job_submissions(payments(paid_at, status))")
+    .select("id, title, company_name, area, job_categories(name), job_locations(name), job_packages(code), job_submissions!job_submissions_job_id_fkey(payments(paid_at, status))")
     .eq("status", "PENDING_REVIEW")
     .order("updated_at", { ascending: true });
   if (error) throw new Error(`MODERATION_QUEUE_FAILED: ${error.message}`);
