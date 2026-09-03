@@ -33,12 +33,14 @@ end;
 $$;
 
 -- pg_cron schedule (hourly). Guards tolerate missing/unavailable pg_cron:
+-- the inner command uses $cmd$...$cmd$ so it does not collide with the
+-- outer do $$ ... $$ block.
 do $$ begin
   if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
     perform cron.schedule(
       'balikerja-expiry',
       '0 * * * *',
-      $$select public.expire_due_jobs();$$
+      $cmd$select public.expire_due_jobs();$cmd$
     );
   end if;
 exception
