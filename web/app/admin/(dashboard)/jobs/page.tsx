@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import AdminDashboardLayout from "../admin-shell";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import JobsList from "./JobsList";
+
+export const metadata: Metadata = {
+  title: "Job Management — BaliKerja Admin",
+  robots: { index: false, follow: false },
+};
+
+interface JobsPageProps {
+  searchParams: Promise<{
+    status?: string;
+    search?: string;
+    page?: string;
+  }>;
+}
+
+const PAGE_SIZE = 20;
+const VALID_STATUSES = ["DRAFT", "PENDING_PAYMENT", "PENDING_REVIEW", "PUBLISHED", "REJECTED", "EXPIRED", "REMOVED"];
+
+export default async function JobsPage({ searchParams }: JobsPageProps) {
+  const { status, search, page } = await searchParams;
+  const currentPage = Math.max(1, parseInt(page || "1", 10) || 1);
+  const offset = (currentPage - 1) * PAGE_SIZE;
+
+  let query = supabaseAdmin
+    .from("jobs")
+    .select(
+      "id, title, slug, company_name, area, status, created_at, updated_at, publication_start, publication_end, featured_end, package_id, job_categories(name), job_locations(name), job_packages(code, tier)",
+      { count: "exact" }
+    )
+    .order("updated_at", { ascending: false })
+    .range(offset, offset + PAGE_SIZE - 1);
+
+  if (status && VALID_STATUSES.includes(status)) {
+    query = query.eq("status", status);
+  }
+
+  if (search && search.trim()) {
+    query = query.or(`title.ilike.%${search.trim()}%,company_name.ilike.%${search.trim()}%`);
+  }
+
+  const { data, error, count } = await query;
+
+  if (error) throw new Error(`JOBS_LOAD_FAILED: ${error.message}`);
+
+  const jobs = (data ?? []).map((job) => {
+    const category = Array.isArray(job.job_categories) ? job.job_categories[0] : job.job_categories;
+    const location = Array.isArray(job.job_locations) ? job.job_locations[0] : job.job_locations;
+    const pkg = Array.isArray(job.job_packages) ? job.job_packages[0] : job.job_packages;
+    return {
+      id: job.id,
+      title: job.title,
+      slug: job.slug,
+      company: job.company_name,
+      category: category?.name ?? "Uncategorized",
+      location: [job.area, location?.name].filter(Boolean).join(", "),
+      status: job.status,
+      packageCode: pkg?.code ?? "Unknown",
+      tier: pkg?.tier ?? "normal",
+      createdAt: job.created_at,
+      updatedAt: job.updated_at,
+      publishedAt: job.publication_start,
+      expiresAt: job.publication_end,
+      featuredEnd: job.featured_end,
+    };
+  });
+
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
+
+  return (
+    <AdminDashboardLayout>
+      <JobsList
+        jobs={jobs}
+        totalCount={count ?? 0}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        currentStatus={status ?? ""}
+        currentSearch={search ?? ""}
+        validStatuses={VALID_STATUSES}
+      />
+    </AdminDashboardLayout>
+  );
+}

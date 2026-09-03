@@ -6,22 +6,18 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
   Briefcase,
-  ClipboardList,
   Building2,
   CreditCard,
   RotateCcw,
   BarChart3,
-  Package,
-  Tag,
-  MapPin,
-  Image,
   Megaphone,
   Bell,
   Users,
   Settings,
   FileText,
-  ChevronLeft,
   ChevronRight,
+  ExternalLink,
+  ArrowLeft,
 } from "lucide-react";
 
 const navigation = [
@@ -134,7 +130,16 @@ export default function AdminSidebar() {
           })}
         </nav>
 
-        <div className="border-t border-border p-3">
+        <div className="border-t border-border p-3 space-y-2">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+          >
+            <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+            Back to Website
+          </a>
           <p className="text-xs text-center text-muted-foreground">
             BaliKerja Admin v1.0
           </p>

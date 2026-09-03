@@ -1,0 +1,214 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import PageHeader from "@/components/layout/page-header";
+import { removeJob, extendJobExpiration, type JobManagementResult } from "../actions";
+
+interface Job {
+  id: string;
+  title: string;
+  slug: string;
+  company: string;
+  category: string;
+  location: string;
+  status: string;
+  packageCode: string;
+  tier: "normal" | "featured" | "premium";
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+  expiresAt: string | null;
+  featuredEnd: string | null;
+}
+
+interface JobsListProps {
+  jobs: Job[];
+  totalCount: number;
+  currentPage: number;
+  totalPages: number;
+  currentStatus: string;
+  currentSearch: string;
+  validStatuses: string[];
+}
+
+const statusColors: Record<string, string> = {
+  DRAFT: "bg-gray-100 text-gray-800",
+  PENDING_PAYMENT: "bg-yellow-100 text-yellow-800",
+  PENDING_REVIEW: "bg-blue-100 text-blue-800",
+  PUBLISHED: "bg-green-100 text-green-800",
+  REJECTED: "bg-red-100 text-red-800",
+  EXPIRED: "bg-orange-100 text-orange-800",
+  REMOVED: "bg-gray-100 text-gray-600",
+};
+
+const statusLabels: Record<string, string> = {
+  DRAFT: "Draft",
+  PENDING_PAYMENT: "Pending Payment",
+  PENDING_REVIEW: "Pending Review",
+  PUBLISHED: "Published",
+  REJECTED: "Rejected",
+  EXPIRED: "Expired",
+  REMOVED: "Removed",
+};
+
+export default function JobsList({
+  jobs,
+  totalCount,
+  currentPage,
+  totalPages,
+  currentStatus,
+  currentSearch,
+  validStatuses,
+}: JobsListProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [searchInput, setSearchInput] = useState(currentSearch);
+  const [actionResult, setActionResult] = useState<JobManagementResult>({});
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+
+  const updateFilters = (params: URLSearchParams) => {
+    const query = params.toString();
+    router.push(`/admin/jobs${query ? `?${query}` : ""}`);
+  };
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const params = new URLSearchParams(searchParams.toString());
+    if (searchInput.trim()) {
+      params.set("search", searchInput.trim());
+    } else {
+      params.delete("search");
+    }
+    params.delete("page");
+    updateFilters(params);
+  };
+
+  const handleStatusFilter = (status: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (status) {
+      params.set("status", status);
+    } else {
+      params.delete("status");
+    }
+    params.delete("page");
+    updateFilters(params);
+  };
+
+  const handlePageChange = (page: number) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("page", String(page));
+    updateFilters(params);
+  };
+
+  const handleRemove = async (jobId: string) => {
+    if (!confirm("Remove this job? This cannot be undone.")) return;
+    const formData = new FormData();
+    formData.append("jobId", jobId);
+    formData.append("reason", "Removed by admin");
+    const result = await removeJob({}, formData);
+    setActionResult(result);
+    if (!result.error) router.refresh();
+  };
+
+  const handleExtend = async (jobId: string) => {
+    const formData = new FormData();
+    formData.append("jobId", jobId);
+    formData.append("days", "30");
+    const result = await extendJobExpiration({}, formData);
+    setActionResult(result);
+    if (!result.error) router.refresh();
+  };
+  return (
+    <>
+      <PageHeader title="Job Management" subtitle={`Total: ${totalCount} jobs`}>
+        <form onSubmit={handleSearch} className="flex items-center gap-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input type="search" placeholder="Search title or company..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)} className="pl-9 w-64" />
+          </div>
+          <Button type="submit" variant="outline" size="sm">Search</Button>
+        </form>
+      </PageHeader>
+      <main className="container-page py-8">
+        <div className="flex flex-wrap gap-2 mb-6">
+          <Button variant={currentStatus === "" ? "default" : "outline"} size="sm" onClick={() => handleStatusFilter("")}>All ({totalCount})</Button>
+          {validStatuses.map((status) => (
+            <Button key={status} variant={currentStatus === status ? "default" : "outline"} size="sm" onClick={() => handleStatusFilter(status)}>{statusLabels[status] ?? status}</Button>
+          ))}
+        </div>
+        {actionResult.error && <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">{actionResult.error}</div>}
+        {actionResult.success && <div className="mb-4 p-3 rounded-lg bg-green-50 border border-green-200 text-green-700 text-sm">{actionResult.success}</div>}
+        <Card><CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead><tr className="border-b border-border">
+                <th className="text-left p-4 font-semibold text-sm text-muted-foreground">Job</th>
+                <th className="text-left p-4 font-semibold text-sm text-muted-foreground hidden md:table-cell">Category</th>
+                <th className="text-left p-4 font-semibold text-sm text-muted-foreground hidden lg:table-cell">Location</th>
+                <th className="text-center p-4 font-semibold text-sm text-muted-foreground">Status</th>
+                <th className="text-center p-4 font-semibold text-sm text-muted-foreground hidden sm:table-cell">Package</th>
+                <th className="text-left p-4 font-semibold text-sm text-muted-foreground hidden xl:table-cell">Expires</th>
+                <th className="text-right p-4 font-semibold text-sm text-muted-foreground">Actions</th>
+              </tr></thead>
+              <tbody className="divide-y divide-border">
+                {jobs.length === 0 ? (
+                  <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">No jobs found.</td></tr>
+                ) : jobs.map((job) => (
+                  <tr key={job.id} className="hover:bg-secondary/50">
+                    <td className="p-4"><div className="max-w-xs"><p className="font-medium text-sm truncate">{job.title}</p><p className="text-xs text-muted-foreground truncate">{job.company}</p></div></td>
+                    <td className="p-4 text-sm hidden md:table-cell">{job.category}</td>
+                    <td className="p-4 text-sm text-muted-foreground hidden lg:table-cell">{job.location || "—"}</td>
+                    <td className="p-4 text-center"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[job.status] ?? "bg-gray-100 text-gray-800"}`}>{statusLabels[job.status] ?? job.status}</span></td>
+                    <td className="p-4 text-center hidden sm:table-cell"><Badge variant={job.tier === "premium" ? "default" : job.tier === "featured" ? "secondary" : "outline"}>{job.packageCode}</Badge></td>
+                    <td className="p-4 text-sm text-muted-foreground hidden xl:table-cell">{job.expiresAt ? new Date(job.expiresAt).toLocaleDateString("id-ID") : "—"}</td>
+                    <td className="p-4 text-right relative">
+                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => setOpenDropdown(openDropdown === job.id ? null : job.id)}>
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                      {openDropdown === job.id && (
+                        <div className="absolute right-4 top-full mt-1 w-44 rounded-lg border border-border bg-background shadow-lg z-10 py-1">
+                          {job.slug && (
+                            <Link href={`/jobs/${job.slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center px-3 py-2 text-sm text-foreground hover:bg-secondary" onClick={() => setOpenDropdown(null)}>
+                              <Eye className="h-4 w-4 mr-2" />
+                              View
+                            </Link>
+                          )}
+                          {job.status === "PUBLISHED" && (
+                            <button onClick={() => { handleExtend(job.id); setOpenDropdown(null); }} className="flex w-full items-center px-3 py-2 text-sm text-foreground hover:bg-secondary">
+                              <ExternalLink className="h-4 w-4 mr-2" />
+                              Extend 30 Days
+                            </button>
+                          )}
+                          <button onClick={() => { handleRemove(job.id); setOpenDropdown(null); }} className="flex w-full items-center px-3 py-2 text-sm text-destructive hover:bg-secondary">
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Remove
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent></Card>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between mt-6">
+            <p className="text-sm text-muted-foreground">Page {currentPage} of {totalPages}</p>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => handlePageChange(currentPage - 1)} disabled={currentPage <= 1}><ChevronLeft className="h-4 w-4" />Previous</Button>
+              <Button variant="outline" size="sm" onClick={() => handlePageChange(currentPage + 1)} disabled={currentPage >= totalPages}>Next<ChevronRight className="h-4 w-4" /></Button>
+            </div>
+          </div>
+        )}
+      </main>
+    </>
+  );
+}

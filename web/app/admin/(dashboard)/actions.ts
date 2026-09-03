@@ -9,6 +9,7 @@ import { requestRefundForPayment } from "@/lib/payment/webhook";
 import { revalidatePath } from "next/cache";
 
 export type ModerationResult = { error?: string; success?: string };
+export type JobManagementResult = { error?: string; success?: string };
 
 function moderationDates(durationDays: number, featuredDays: number) {
   const start = new Date();
@@ -253,3 +254,94 @@ export async function toggleCmsPagePublish(_: CmsPageResult, formData: FormData)
   revalidatePath(`/${slug}`);
   return { success: is_published ? "Page published." : "Page unpublished." };
 }
+
+
+export async function removeJob(_: JobManagementResult, formData: FormData): Promise<JobManagementResult> {
+  const admin = await requireAdmin("jobs");
+  const jobId = String(formData.get("jobId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!jobId) return { error: "Missing job identifier." };
+
+  const { data: job, error: jobError } = await supabaseAdmin
+    .from("jobs")
+    .select("id, status, slug")
+    .eq("id", jobId)
+    .maybeSingle();
+  if (jobError) return { error: "Unable to load this job." };
+  if (!job) return { error: "Job not found." };
+
+  const { error: updateError } = await supabaseAdmin
+    .from("jobs")
+    .update({ status: "REMOVED", updated_at: new Date().toISOString() })
+    .eq("id", jobId);
+  if (updateError) return { error: "Failed to remove job." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "REMOVE",
+    entity: "job",
+    entity_id: jobId,
+    previous_value: { status: job.status },
+    new_value: { status: "REMOVED", reason },
+  });
+  revalidatePath("/");
+  revalidatePath("/jobs");
+  if (job.slug) revalidatePath(`/jobs/${job.slug}`);
+  revalidatePath("/admin/jobs");
+  return { success: "Job removed." };
+}
+
+export async function extendJobExpiration(_: JobManagementResult, formData: FormData): Promise<JobManagementResult> {
+  const admin = await requireAdmin("jobs");
+  const jobId = String(formData.get("jobId") ?? "").trim();
+  const days = parseInt(String(formData.get("days") ?? "30"), 10);
+  if (!jobId) return { error: "Missing job identifier." };
+  if (isNaN(days) || days <= 0) return { error: "Invalid number of days." };
+
+  const { data: job, error: jobError } = await supabaseAdmin
+    .from("jobs")
+    .select("id, status, publication_end, featured_end")
+    .eq("id", jobId)
+    .eq("status", "PUBLISHED")
+    .maybeSingle();
+  if (jobError) return { error: "Unable to load this job." };
+  if (!job) return { error: "Only published jobs can be extended." };
+
+  const currentEnd = job.publication_end ? new Date(job.publication_end) : new Date();
+  const newEnd = new Date(currentEnd);
+  newEnd.setUTCDate(newEnd.getUTCDate() + days);
+
+  let newFeaturedEnd = job.featured_end;
+  if (job.featured_end) {
+    const currentFeaturedEnd = new Date(job.featured_end);
+    if (currentFeaturedEnd > new Date()) {
+      const extendedFeatured = new Date(currentFeaturedEnd);
+      extendedFeatured.setUTCDate(extendedFeatured.getUTCDate() + days);
+      newFeaturedEnd = extendedFeatured.toISOString();
+    }
+  }
+
+  const { error: updateError } = await supabaseAdmin
+    .from("jobs")
+    .update({
+      publication_end: newEnd.toISOString(),
+      featured_end: newFeaturedEnd,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", jobId);
+  if (updateError) return { error: "Failed to extend job expiration." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "EXTEND",
+    entity: "job",
+    entity_id: jobId,
+    previous_value: { publication_end: job.publication_end, featured_end: job.featured_end },
+    new_value: { publication_end: newEnd.toISOString(), featured_end: newFeaturedEnd },
+  });
+  revalidatePath("/");
+  revalidatePath("/jobs");
+  revalidatePath("/admin/jobs");
+  return { success: `Job extended by ${days} days.` };
+}
+
