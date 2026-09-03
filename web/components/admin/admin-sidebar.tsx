@@ -16,9 +16,12 @@ import {
   Settings,
   FileText,
   ChevronRight,
-  ExternalLink,
   ArrowLeft,
+  LogOut,
+  Menu,
 } from "lucide-react";
+import { useActionState } from "react";
+import { logout } from "@/app/admin/(dashboard)/actions";
 
 const navigation = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
@@ -54,25 +57,46 @@ const navigation = [
   { name: "Audit Logs", href: "/admin/audit-logs", icon: FileText },
 ];
 
-export default function AdminSidebar() {
+interface AdminSidebarProps {
+  onMobileOpen?: () => void;
+}
+
+export default function AdminSidebar({ onMobileOpen }: AdminSidebarProps) {
   const pathname = usePathname();
+  const [, formAction] = useActionState(logout, undefined);
+
+  const handleLogout = () => {
+    if (confirm("Are you sure you want to log out? You will be redirected to the main website.")) {
+      formAction();
+    }
+  };
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 w-64 transform bg-card border-r border-border transition-transform duration-200 lg:translate-x-0" aria-label="Admin navigation">
       <div className="flex h-full flex-col">
+        <div className="flex h-14 items-center gap-3 border-b border-border px-4">
+          <button
+            type="button"
+            className="p-2 rounded-lg hover:bg-secondary lg:hidden"
+            aria-label="Open sidebar"
+            onClick={onMobileOpen}
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <Link href="/admin" className="font-heading text-lg font-bold text-foreground">
+            <span className="text-primary">Bali</span>Kerja
+          </Link>
+        </div>
+
         <nav className="flex-1 overflow-y-auto p-3 space-y-1" role="navigation" aria-label="Main admin navigation">
-          {navigation.map((item) => {
+        {navigation.map((item) => {
             const isActive = item.href && pathname === item.href;
             const isChildActive = item.children?.some((child) => pathname === child.href);
             const isParentActive = isActive || isChildActive;
 
             if (item.children) {
               return (
-                <details
-                  key={item.name}
-                  className="group"
-                  open={isParentActive}
-                >
+                <details key={item.name} className="group" open={isParentActive}>
                   <summary className={cn(
                     "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer select-none",
                     isParentActive
@@ -81,13 +105,7 @@ export default function AdminSidebar() {
                   )}>
                     <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                     <span className="flex-1 truncate">{item.name}</span>
-                    <ChevronRight
-                      className={cn(
-                        "h-4 w-4 shrink-0 transition-transform",
-                        isParentActive && "rotate-90"
-                      )}
-                      aria-hidden="true"
-                    />
+                    <ChevronRight className={cn("h-4 w-4 shrink-0 transition-transform", isParentActive && "rotate-90")} aria-hidden="true" />
                   </summary>
                   <ul className="mt-1 ml-9 space-y-1 border-l border-border/50 pl-3">
                     {item.children.map((child) => (
@@ -140,7 +158,15 @@ export default function AdminSidebar() {
             <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
             Back to Website
           </a>
-          <p className="text-xs text-center text-muted-foreground">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+          >
+            <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
+            Log Out
+          </button>
+          <p className="text-xs text-center text-muted-foreground pt-1">
             BaliKerja Admin v1.0
           </p>
         </div>

@@ -8,7 +8,32 @@ import type { Job } from "@/types";
 
 export default function LatestJobs({ jobs }: { jobs: Job[] }) {
   const { t } = useLang();
-  const latest = [...jobs].sort((a, b) => a.publishedDaysAgo - b.publishedDaysAgo).slice(0, 6);
+
+  /**
+   * Sort logic:
+   * 1. Featured jobs (premium/featured tier) published within last 7 days are PINNED to top.
+   * 2. Premium tier sorts above featured tier within the pinned group.
+   * 3. All other jobs sort by most recent first (no time limit).
+   */
+  const latest = [...jobs].sort((a, b) => {
+    const aPinned = (a.tier === "premium" || a.tier === "featured") && a.publishedDaysAgo <= 7;
+    const bPinned = (b.tier === "premium" || b.tier === "featured") && b.publishedDaysAgo <= 7;
+
+    // Both pinned: premium first, then by most recent
+    if (aPinned && bPinned) {
+      if (a.tier === "premium" && b.tier !== "premium") return -1;
+      if (b.tier === "premium" && a.tier !== "premium") return 1;
+      return a.publishedDaysAgo - b.publishedDaysAgo;
+    }
+
+    // Only a pinned: a goes first
+    if (aPinned) return -1;
+    // Only b pinned: b goes first
+    if (bPinned) return 1;
+
+    // Neither pinned: sort by most recent
+    return a.publishedDaysAgo - b.publishedDaysAgo;
+  }).slice(0, 6);
 
   return (
     <section className="container-page py-10 sm:py-14">

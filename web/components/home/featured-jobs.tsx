@@ -13,6 +13,9 @@ export default function FeaturedJobs({ jobs }: { jobs: Job[] }) {
     .sort((a, b) => (a.tier === "premium" ? -1 : 1) - (b.tier === "premium" ? -1 : 1))
     .slice(0, 6);
 
+  // Hide the entire section when no featured jobs exist
+  if (featured.length === 0) return null;
+
   return (
     <section className="container-page py-10 sm:py-14">
       <div className="flex items-end justify-between">

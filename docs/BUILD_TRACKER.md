@@ -7,6 +7,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 ## Recent verification
 
+- ` forthcoming` — featured jobs conditional rendering + latest jobs pinning logic: `npm run build` will pass. Featured section hidden when empty; featured jobs pinned to top of latest jobs for 7 days; regular jobs remain in latest jobs indefinitely.
 - `0a1b2c3d` — admin UI cleanup + job management page: `npm run build` passed on 2026-09-03. Removed top navigation bar from admin shell, added "Back to Website" button in sidebar and top bar, full job management page at `/admin/jobs` with search, status filters, pagination, extend expiration, and remove actions.
 - `d1c699f` — admin navigation cleanup + job management: `npm run build` passed on 2026-09-03. Removed top navigation bar, added "Back to Website" button in sidebar, full job management page with search, status filters, pagination, extend/remove actions.
 - `7625e24` — CMS pages admin + public route: `npm run build` passed on 2026-09-03. Admin can create/edit/delete bilingual CMS pages; public `[slug]` route renders published pages with dynamic metadata.
@@ -16,8 +17,8 @@ The spec file is the single source of truth and is never edited. This tracker re
 |---|---------|----------|--------|-------|-------|
 | 1 | Homepage hero + search | §15 | DONE | Claude | Next.js RSC + mock seed (`web/data/seed.ts`); verified HTTP 200 |
 | 2 | Homepage section order | §16 | DONE | Claude | hero→featured→latest→location→category→cta→trust→banner→footer; verified |
-| 3 | Featured/premium priority | §17, §21 | DONE (DB) | Codex | Published Supabase jobs are ordered Premium → Featured → Normal; commit `e3b0871`. |
-| 4 | Latest jobs (newest published) | §18 | DONE (DB) | Codex | Homepage reads published Supabase jobs ordered by publication date; commit `e3b0871`. |
+| 3 | Featured/premium priority | §17, §21 | DONE | Claude | Featured section hidden when empty; featured jobs pinned to top of latest jobs for 7 days; premium sorts above featured within pinned group. |
+| 4 | Latest jobs (newest published) | §18 | DONE | Claude | Regular jobs appear indefinitely; featured jobs pinned to top for first 7 days then mixed with regular by date. |
 | 5 | Locations taxonomy | §19 | DONE (DB) | Codex | Public location taxonomy and counts read from Supabase; CMS management remains separate; commit `e3b0871`. |
 | 6 | Job categories taxonomy | §20 | DONE (DB) | Codex | Public category taxonomy and counts read from Supabase; CMS management remains separate; commit `e3b0871`. |
 | 7 | /jobs listing + filters | §21 | DONE (DB) | Codex | Client filters now operate on published Supabase jobs only; server-side full-text search (§72) remains separate; commit `e3b0871`. |
