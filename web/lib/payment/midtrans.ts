@@ -132,4 +132,29 @@ export const midtransProvider: PaymentProvider = {
     const data = (await res.json()) as { transaction_status: string };
     return data.transaction_status;
   },
+
+  async refundPayment(externalId: string, refundId: string, amountIdr: number, reason: string): Promise<boolean> {
+    // Midtrans Refund API — full refund (§9): POST /v2/{order_id}/refund.
+    // refund_key makes the refund idempotent on the provider side (§78).
+    const res = await fetch(`${host()}/v2/${externalId}/refund`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: authHeader(),
+      },
+      body: JSON.stringify({ refund_key: refundId, amount: String(amountIdr), reason }),
+    });
+
+    // 402/403 etc. → provider refuses (e.g. settlement not yet finalized):
+    // surface as manual handling rather than retrying blindly.
+    if (!res.ok) throw new Error(`MIDTRANS_REFUND_FAILED: ${res.status} ${await res.text()}`);
+
+    const data = (await res.json()) as { status_code?: string; refund_status?: string; transaction_status?: string };
+    // 200 + refund accepted ("success" | "pending" | "challenge").
+    if (data.status_code !== "200") throw new Error(`MIDTRANS_REFUND_REJECTED: ${data.status_code}`);
+    // "challenge" needs manual approval in the Midtrans dashboard → keep as
+    // PROCESSING so reconciliation (§78) surfaces it, never auto-marked done.
+    return data.refund_status !== "challenge";
+  },
 };

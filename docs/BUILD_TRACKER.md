@@ -6,7 +6,7 @@
 The spec file is the single source of truth and is never edited. This tracker records progress, decisions, and verification.
 
 ## Recent verification
-## Recent verification
+- `pending commit` — job expiration automation (§48/§49) + refund state machine (§9): `web/lib/jobs/expiration.ts` flips PUBLISHED→EXPIRED past `publication_end` and PENDING payments >24h→EXPIRED; secret-protected `GET /api/cron/maintenance` (Vercel Cron, `web/vercel.json` hourly, `CRON_SECRET` env) + optional pg_cron migration `003_automation.sql` (run on the live project). Refunds now call the provider (Midtrans Refund API in `midtransProvider.refundPayment`), advancing REQUESTED→PROCESSING with webhook finalization COMPLETED/FAILED; unconfigured/refused refunds stay REQUESTED for manual reconciliation. `npm run build` passed; `/api/cron/maintenance` verified live on localhost (2 idempotent runs, 0 due records).
 
 - `pending commit` — i18n hydration-mismatch fix (`web/lib/i18n/context.tsx`, `web/app/layout.tsx`, `web/components/providers.tsx`): language is now persisted in a `balikerja_lang` cookie read server-side via `next/headers` and passed as `initialLang`, so the first client render always matches server HTML; browser-locale detection is deferred to a `setTimeout(0)` after hydration so it can no longer race the suspended `<Suspense>` boundary around `HeroSearch` (root cause of the "server rendered text didn't match the client" error in mobile/device mode). `npm run build` passed; prod server verified HTTP 200 with `<html lang="id">`/"Lowongan kerja di Bali" without cookie and `<html lang="en">`/"Jobs in Bali" with `balikerja_lang=en` cookie.
 
@@ -88,7 +88,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 | 10 | Approved job public | IN PROGRESS | Published jobs feed public listings, detail pages, and sitemap; real moderation E2E pending (`e3b0871`). |
 | 11 | Admin rejects | IN PROGRESS | Role-protected rejection requires a reason; sandbox test pending (`e3b0871`). |
 | 12 | Rejection triggers refund | IN PROGRESS | Idempotent refund-request record is created for a paid job; provider/sandbox test pending (`e3b0871`). |
-| 13 | Refund status tracked | NOT_STARTED | refund state machine updates |
+| 13 | Refund status tracked | IN PROGRESS | refund state machine updates |
 | 14 | Admin manages packages | NOT_STARTED | CMS pricing edit |
 | 15 | Admin changes prices w/o code | NOT_STARTED | config UI, live immediately |
 | 16 | Admin manages banners | NOT_STARTED | §33 CMS CRUD + scheduling |
@@ -103,7 +103,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 | 25 | Language detection works | NOT_STARTED | browser lang→cookie |
 | 26 | Job pages SEO optimized | NOT_STARTED | Lighthouse SEO |
 | 27 | JobPosting structured data | NOT_STARTED | Rich Results Test passes |
-| 28 | Expired jobs leave listings | NOT_STARTED | §48 cron/automated |
+| 28 | Expired jobs leave listings | IN PROGRESS | §48 cron/automated |
 | 29 | Payment secrets not exposed | NOT_STARTED | audit /api + env surfaces |
 | 30 | No fake production functionality | NOT_STARTED | code review |
 

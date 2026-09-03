@@ -67,4 +67,11 @@ export interface PaymentProvider {
   parseWebhook(rawBody: string, headers: Headers): Promise<NormalizedWebhook>;
   /** Optional: provider-side status lookup for reconciliation (§77). */
   getStatus?(externalId: string): Promise<string>;
+  /**
+   * Provider-side refund for a settled payment (§6, §9, §78).
+   * Returns true when the provider accepted the refund request (it will then
+   * finalize asynchronously — the webhook marks the refund COMPLETED/FAILED).
+   * Throw or return false when the refund must be handled manually.
+   */
+  refundPayment?(externalId: string, refundId: string, amountIdr: number, reason: string): Promise<boolean>;
 }

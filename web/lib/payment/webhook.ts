@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getProvider } from "@/lib/payment/service";
 import type { NormalizedWebhook } from "@/lib/payment/provider";
 
 /**
@@ -77,10 +78,19 @@ export async function applyWebhook(
       .eq("external_id", String((event.raw as { refund_key?: string }).refund_key ?? event.externalId));
   }
 
+  // Refund failed at the provider (§9): keep the payment in REFUND_REQUESTED
+  // so the reconciliation view surfaces it for manual handling.
+  if (event.event === "REFUND_FAILED") {
+    await supabaseAdmin
+      .from("refunds")
+      .update({ status: "FAILED" })
+      .eq("external_id", String((event.raw as { refund_key?: string }).refund_key ?? event.externalId));
+  }
+
   return "processed";
 }
 
-/** Called by admin rejection (Phase 3): request refund for a PAID payment (§6, §78). */
+/** Called by admin rejection: request refund for a PAID payment (§6, §9, §78). */
 export async function requestRefundForPayment(
   paymentId: string,
   reason = "job_rejected",
@@ -96,13 +106,17 @@ export async function requestRefundForPayment(
   // Duplicate-refund guard (§78): one refund per payment.
   const { data: existing } = await supabaseAdmin
     .from("refunds")
-    .select("external_id")
+    .select("external_id, status")
     .eq("payment_id", paymentId)
     .maybeSingle();
   if (existing) return { requested: false, externalId: existing.external_id };
 
   const refundExternalId = `RF-${payment.external_id}`;
 
+  // §9 state machine: REFUND_PENDING (REQUESTED) → PROCESSING → REFUNDED
+  // (COMPLETED via webhook) | FAILED. When the provider is not configured or
+  // refuses, the row stays REQUESTED so the reconciliation view (§78) can
+  // surface it for manual handling — never silently "completed".
   await supabaseAdmin.from("refunds").insert({
     payment_id: paymentId,
     provider: payment.provider,
@@ -113,7 +127,27 @@ export async function requestRefundForPayment(
   });
   await supabaseAdmin.from("payments").update({ status: "REFUND_REQUESTED" }).eq("id", paymentId);
 
-  // Provider-side refund call (Midtrans Refund API) is issued here in Phase 3
-  // with admin moderation; the webhook finalizes the refund status.
+  const provider = getProvider();
+  if (!provider.refundPayment) return { requested: true, externalId: refundExternalId };
+
+  try {
+    const accepted = await provider.refundPayment(
+      payment.external_id,
+      refundExternalId,
+      payment.amount_idr,
+      reason,
+    );
+    if (accepted) {
+      await supabaseAdmin
+        .from("refunds")
+        .update({ status: "PROCESSING" })
+        .eq("external_id", refundExternalId)
+        .eq("status", "REQUESTED");
+    }
+    // Not accepted (challenge/manual approval): stays REQUESTED for reconciliation.
+  } catch (err) {
+    console.error(`REFUND_PROVIDER_FAILED ${refundExternalId}:`, err);
+  }
+
   return { requested: true, externalId: refundExternalId };
 }
