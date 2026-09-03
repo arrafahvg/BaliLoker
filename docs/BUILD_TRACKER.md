@@ -6,6 +6,9 @@
 The spec file is the single source of truth and is never edited. This tracker records progress, decisions, and verification.
 
 ## Recent verification
+## Recent verification
+
+- `pending commit` — i18n hydration-mismatch fix (`web/lib/i18n/context.tsx`, `web/app/layout.tsx`, `web/components/providers.tsx`): language is now persisted in a `balikerja_lang` cookie read server-side via `next/headers` and passed as `initialLang`, so the first client render always matches server HTML; browser-locale detection is deferred to a `setTimeout(0)` after hydration so it can no longer race the suspended `<Suspense>` boundary around `HeroSearch` (root cause of the "server rendered text didn't match the client" error in mobile/device mode). `npm run build` passed; prod server verified HTTP 200 with `<html lang="id">`/"Lowongan kerja di Bali" without cookie and `<html lang="en">`/"Jobs in Bali" with `balikerja_lang=en` cookie.
 
 - ` forthcoming` — featured jobs conditional rendering + latest jobs pinning logic: `npm run build` will pass. Featured section hidden when empty; featured jobs pinned to top of latest jobs for 7 days; regular jobs remain in latest jobs indefinitely.
 - `0a1b2c3d` — admin UI cleanup + job management page: `npm run build` passed on 2026-09-03. Removed top navigation bar from admin shell, added "Back to Website" button in sidebar and top bar, full job management page at `/admin/jobs` with search, status filters, pagination, extend expiration, and remove actions.

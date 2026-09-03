@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import type { Lang } from "@/types";
 import "./globals.css";
 import Providers from "@/components/providers";
 
@@ -14,11 +16,14 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // The language cookie is shared between server and client, so the first
+  // client render always matches the server HTML (prevents hydration mismatch).
+  const lang = ((await cookies()).get("balikerja_lang")?.value === "en" ? "en" : "id") as Lang;
   return (
-    <html lang="id">
+    <html lang={lang}>
       <body className="antialiased">
-        <Providers>{children}</Providers>
+        <Providers initialLang={lang}>{children}</Providers>
       </body>
     </html>
   );

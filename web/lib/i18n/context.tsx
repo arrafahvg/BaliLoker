@@ -12,25 +12,43 @@ interface LanguageContextValue {
 
 const LanguageContext = createContext<LanguageContextValue>({ lang: "id", setLang: () => {}, t: (k) => k });
 
-function detectInitial(): Lang {
-  if (typeof window === "undefined") return "id";
-  const saved = localStorage.getItem("balikerja_lang");
-  if (saved === "id" || saved === "en") return saved as Lang;
-  const nav = (navigator.language || "id").toLowerCase();
-  if (nav.startsWith("en")) return "en";
-  return "id";
+/**
+ * The language cookie is the single source of truth and is shared with the
+ * server: `web/app/layout.tsx` reads it via `next/headers` and passes it back
+ * as `initialLang`, so the first client render always matches the server HTML
+ * (no hydration mismatch).
+ */
+function readLangCookie(): Lang | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|; )balikerja_lang=(id|en)(?:;|$)/);
+  return match ? (match[1] as Lang) : null;
 }
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("id");
+export function LanguageProvider({
+  children,
+  initialLang = "id",
+}: {
+  children: React.ReactNode;
+  initialLang?: Lang;
+}) {
+  const [lang, setLangState] = useState<Lang>(initialLang);
 
   useEffect(() => {
-    setLangState(detectInitial());
+    // First visit with no cookie yet: detect from the browser locale.
+    // Deferred to a macrotask so it can never race the hydration of
+    // suspended <Suspense> boundaries (which caused hydration mismatches).
+    const timer = setTimeout(() => {
+      if (!readLangCookie()) {
+        const nav = (navigator.language || "id").toLowerCase();
+        setLangState(nav.startsWith("en") ? "en" : "id");
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("balikerja_lang", lang);
     document.documentElement.lang = lang;
+    document.cookie = `balikerja_lang=${lang};path=/;max-age=31536000;samesite=lax`;
   }, [lang]);
 
   const setLang = (l: Lang) => setLangState(l);
