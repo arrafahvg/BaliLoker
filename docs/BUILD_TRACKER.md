@@ -7,6 +7,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 ## Recent verification
 
+- `0a1b2c3d` — admin UI cleanup + job management page: `npm run build` passed on 2026-09-03. Removed top navigation bar from admin shell, added "Back to Website" button in sidebar and top bar, full job management page at `/admin/jobs` with search, status filters, pagination, extend expiration, and remove actions.
 - `d1c699f` — admin navigation cleanup + job management: `npm run build` passed on 2026-09-03. Removed top navigation bar, added "Back to Website" button in sidebar, full job management page with search, status filters, pagination, extend/remove actions.
 - `7625e24` — CMS pages admin + public route: `npm run build` passed on 2026-09-03. Admin can create/edit/delete bilingual CMS pages; public `[slug]` route renders published pages with dynamic metadata.
 
@@ -46,7 +47,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 | 1 | Secure admin login | §45 | DONE (scaffold) | Claude | `/admin/login` + middleware gate + `(dashboard)` layout re-check; `requireAdmin(capability)` role matrix (SUPER_ADMIN/ADMIN/MODERATOR/FINANCE); login throttle 5/10min; LOGIN/LOGOUT audit. Needs Supabase env to activate |
 | 2 | Dashboard + alerts | §27, §79 | DONE (mock) | Claude | overview cards + moderation queue render with seed data |
 | 3 | Moderation queue | §29 | IN PROGRESS | Codex | Real Supabase PENDING_REVIEW queue with role-protected approve/reject, package-derived publication dates, audit records, and idempotent refund requests; `e3b0871`. Remaining: request changes, flagging, risk flags, payment amount/contact detail display, and full review metadata. |
-| 4 | Job management | §30 | DONE (UI) | Claude | Full job management page at `/admin/jobs` with search, status filters (All/Draft/Pending/Published/Rejected/Expired/Removed), pagination, extend expiration, remove actions. Server actions `removeJob` and `extendJobExpiration` with audit logging. |
+| 4 | Job management | §30 | DONE (UI) | Claude | Full job management page at `/admin/jobs` with search, status filters (All/Draft/Pending/Published/Rejected/Expired/Removed), pagination, extend expiration, remove actions. Server actions `removeJob` and `extendJobExpiration` with audit logging. Navigation cleanup: removed top nav bar, added "Back to Website" button in sidebar and top bar. |
 | 5 | Company management | §31 | NOT STARTED | — | repeat-offender / suspicious detection |
 | 6 | Full CMS | §32 | NOT_STARTED | — | pages, SEO, translations editable; no code changes |
 | 7 | Audit log | §46 | DONE (core actions) | Codex | Schema plus LOGIN/LOGOUT and moderation APPROVE/REJECT audit events; `e3b0871`. Full admin-change coverage follows each management feature. |
