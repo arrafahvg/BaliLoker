@@ -7,6 +7,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 ## Recent verification
 
+- `7625e24` — CMS pages admin + public route: `npm run build` passed on 2026-09-03. Admin can create/edit/delete bilingual CMS pages; public `[slug]` route renders published pages with dynamic metadata.
 - `e3b0871` — live public catalog and core moderation: `npm run lint`, `npm run build`, and the read-only Supabase connectivity check passed on 2026-09-02. Real Midtrans sandbox payment/moderation verification remains pending.
 
 ## ✅ V1 Scope — Public  (§1, §15–23, §39–42, §58)
@@ -217,7 +218,7 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 | §29 | Moderation Queue | ☐ |
 | §30 | Admin Job Management | ☐ |
 | §31 | Company Management | ☐ |
-| §32 | CMS | ☐ |
+| §32 | CMS | ☑ |
 | §33 | Banner System | ☐ |
 | §34 | Promotional Products | ☐ |
 | §35 | Analytics | ☐ |

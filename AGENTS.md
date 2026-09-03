@@ -28,6 +28,8 @@ npx skills add base44/skills
 
 ## Working Notes
 
+- **Build tracker is mandatory:** Every AI agent that makes a substantive repository change must update `docs/BUILD_TRACKER.md` before finishing. Record the affected feature or acceptance criterion, its accurate status, a concise implementation note, and relevant validation. Do not mark work `DONE` until its required verification has actually passed; use `IN PROGRESS` when implementation exists but end-to-end or external validation is pending.
+- When committing substantive implementation work, commit the tracker update with it when practical. If the tracker needs to cite the resulting implementation commit hash, create an immediate tracker-only follow-up commit that cites that hash, then push both commits.
 - Use `base44 dev` as the default local development command when you need the local Base44 backend. It can run the backend and frontend together.
 - When docs or code mention the frontend being started automatically, that usually means the Base44 project config includes `site.serveCommand`, for example `"serveCommand": "npm run dev"` in `base44/config.jsonc`.
 - Use `npm run dev` only for frontend-only work against the hosted Base44 backend.

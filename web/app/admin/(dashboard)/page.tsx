@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AdminView from "@/components/admin/admin-view";
+import AdminDashboardLayout from "./admin-shell";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = {
@@ -23,5 +24,9 @@ export default async function AdminPage() {
     const payment = payments.find((item) => item.status === "PAID");
     return { id: job.id, title: job.title, company: job.company_name, category: category?.name ?? "Uncategorized", location: [job.area, location?.name].filter(Boolean).join(", "), packageName: pkg?.code ?? "Unknown", paidAt: payment?.paid_at ?? null };
   });
-  return <AdminView pendingJobs={pendingJobs} />;
+  return (
+    <AdminDashboardLayout>
+      <AdminView pendingJobs={pendingJobs} />
+    </AdminDashboardLayout>
+  );
 }

@@ -3,14 +3,13 @@ import { redirect } from "next/navigation";
 import { getAdmin } from "@/lib/admin-auth";
 
 /**
- * Protected admin shell (spec §45). Middleware already redirects anonymous
- * visitors; this layout additionally verifies the active-admin row so an
+ * Server-side admin guard (spec §45). Verifies the active-admin row so an
  * authenticated non-admin user cannot render admin pages.
  *
  * Lives in the `(dashboard)` route group so /admin/login is NOT wrapped
  * by this guard (avoids a redirect loop).
  */
-export default async function AdminDashboardLayout({
+export default async function AdminDashboardGuard({
   children,
 }: {
   children: ReactNode;

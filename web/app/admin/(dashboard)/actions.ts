@@ -107,3 +107,149 @@ export async function logout(): Promise<void> {
   await supabase.auth.signOut();
   redirect("/admin/login");
 }
+
+/* ──────────────────────────────────────────────────────────────
+   CMS Pages — spec §32
+   ────────────────────────────────────────────────────────────── */
+
+export interface CmsPageData {
+  slug: string;
+  title_id: string;
+  title_en: string;
+  body_id: string;
+  body_en: string;
+  is_published: boolean;
+}
+
+export interface CmsPageResult { error?: string; success?: string; page?: CmsPageData; }
+
+export async function createCmsPage(_: CmsPageResult, formData: FormData): Promise<CmsPageResult> {
+  const admin = await requireAdmin("cms");
+  const slug = String(formData.get("slug") ?? "").trim().toLowerCase();
+  const title_id = String(formData.get("title_id") ?? "").trim();
+  const title_en = String(formData.get("title_en") ?? "").trim();
+  const body_id = String(formData.get("body_id") ?? "");
+  const body_en = String(formData.get("body_en") ?? "");
+  const is_published = formData.get("is_published") === "on";
+
+  if (!slug || !title_id) {
+    return { error: "Slug and Indonesian title are required." };
+  }
+  if (!/^[a-z0-9-]+$/.test(slug)) {
+    return { error: "Slug may only contain lowercase letters, numbers, and hyphens." };
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("cms_pages")
+    .insert({
+      slug,
+      title_id,
+      title_en,
+      body_id,
+      body_en,
+      is_published,
+      updated_by: admin.id,
+    })
+    .select("slug, title_id, title_en, body_id, body_en, is_published")
+    .single();
+
+  if (error) {
+    if (error.code === "23505") return { error: "A page with this slug already exists." };
+    return { error: "Failed to create page." };
+  }
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CHANGE_CMS",
+    entity: "cms_page",
+    entity_id: data.slug,
+    new_value: data,
+  });
+  revalidatePath("/admin/cms/pages");
+  return { success: "Page created.", page: data };
+}
+
+export async function updateCmsPage(_: CmsPageResult, formData: FormData): Promise<CmsPageResult> {
+  const admin = await requireAdmin("cms");
+  const slug = String(formData.get("slug") ?? "").trim();
+  const title_id = String(formData.get("title_id") ?? "").trim();
+  const title_en = String(formData.get("title_en") ?? "").trim();
+  const body_id = String(formData.get("body_id") ?? "");
+  const body_en = String(formData.get("body_en") ?? "");
+  const is_published = formData.get("is_published") === "on";
+
+  if (!slug || !title_id) {
+    return { error: "Slug and Indonesian title are required." };
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("cms_pages")
+    .update({
+      title_id,
+      title_en,
+      body_id,
+      body_en,
+      is_published,
+      updated_by: admin.id,
+    })
+    .eq("slug", slug)
+    .select("slug, title_id, title_en, body_id, body_en, is_published")
+    .single();
+
+  if (error) return { error: "Failed to update page." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CHANGE_CMS",
+    entity: "cms_page",
+    entity_id: slug,
+    new_value: data,
+  });
+  revalidatePath("/admin/cms/pages");
+  revalidatePath(`/${slug}`);
+  return { success: "Page updated.", page: data };
+}
+
+export async function deleteCmsPage(_: CmsPageResult, formData: FormData): Promise<CmsPageResult> {
+  const admin = await requireAdmin("cms");
+  const slug = String(formData.get("slug") ?? "").trim();
+
+  const { error } = await supabaseAdmin.from("cms_pages").delete().eq("slug", slug);
+  if (error) return { error: "Failed to delete page." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CHANGE_CMS",
+    entity: "cms_page",
+    entity_id: slug,
+    previous_value: { slug },
+  });
+  revalidatePath("/admin/cms/pages");
+  return { success: "Page deleted." };
+}
+
+export async function toggleCmsPagePublish(_: CmsPageResult, formData: FormData): Promise<CmsPageResult> {
+  const admin = await requireAdmin("cms");
+  const slug = String(formData.get("slug") ?? "").trim();
+  const is_published = formData.get("is_published") === "on";
+
+  const { data, error } = await supabaseAdmin
+    .from("cms_pages")
+    .update({ is_published, updated_by: admin.id })
+    .eq("slug", slug)
+    .select("slug, is_published")
+    .single();
+
+  if (error) return { error: "Failed to update page status." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CHANGE_CMS",
+    entity: "cms_page",
+    entity_id: slug,
+    new_value: { is_published },
+  });
+  revalidatePath("/admin/cms/pages");
+  revalidatePath(`/${slug}`);
+  return { success: is_published ? "Page published." : "Page unpublished." };
+}
