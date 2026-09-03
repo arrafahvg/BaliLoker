@@ -19,10 +19,31 @@ export default function ReportJob({ job }: { job: Job }) {
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
   const [done, setDone] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setDone(true);
+    if (submitting) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId: job.id, reason, details: details.trim() || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "REPORT_FAILED");
+        return;
+      }
+      setDone(true);
+    } catch {
+      setError("REPORT_FAILED");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const close = () => {
@@ -30,6 +51,7 @@ export default function ReportJob({ job }: { job: Job }) {
     setDone(false);
     setReason("");
     setDetails("");
+    setError("");
   };
 
   return (
@@ -66,7 +88,7 @@ export default function ReportJob({ job }: { job: Job }) {
                     <button
                       key={r}
                       type="button"
-                      onClick={() => setReason(r)}
+                      onClick={() => { setReason(r); setError(""); }}
                       className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                         reason === r ? "border-primary bg-primary/5 text-primary" : "border-border text-foreground hover:bg-secondary"
                       }`}
@@ -80,13 +102,22 @@ export default function ReportJob({ job }: { job: Job }) {
                 <p className="mb-1.5 block text-sm font-medium text-foreground">{t("report_details")}</p>
                 <Textarea value={details} onChange={(e) => setDetails(e.target.value)} rows={3} />
               </div>
+              {error ? (
+                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {t("report_error")}
+                </p>
+              ) : null}
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={close}>
                 {t("cancel")}
               </Button>
-              <Button type="submit" disabled={!reason} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                {t("report_submit")}
+              <Button
+                type="submit"
+                disabled={!reason || submitting}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {submitting ? "…" : t("report_submit")}
               </Button>
             </DialogFooter>
           </form>

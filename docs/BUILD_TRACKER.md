@@ -24,7 +24,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 | 7 | /jobs listing + filters | §21 | DONE (DB) | Codex | Client filters now operate on published Supabase jobs only; server-side full-text search (§72) remains separate; commit `e3b0871`. |
 | 8 | Job card + quick WhatsApp apply | §22 | DONE | Claude | verified on all listings |
 | 9 | Job detail /jobs/[slug] | §23 | DONE (DB) | Codex | Published Supabase job detail and related jobs; unpublished/rejected/expired records are excluded by public policy; commit `e3b0871`. |
-| 10 | Job reporting | §24 | DONE (UI) | Claude | report dialog present; submission to DB pending backend |
+| 10 | Job reporting | §24 | DONE | Claude | Visitor report dialog now persists to `job_reports` via `POST /api/reports` (`web/lib/repositories/reports.ts`): service-role insert with job-exists check, canonical id/en reason codes, duplicate-OPEN guard (§25), Turnstile + 5/h IP rate limit. `npm run build` passed + route validation (400/404) verified live on localhost. |
 | 11 | SEO URLs + canonical/hreflang | §39 | PARTIAL | Claude | clean slugs + generateMetadata done; id/en prefix routes pending |
 | 12 | JobPosting JSON-LD + OGP | §40 | DONE (UI) | Claude | schema in job detail page; validate with rich-results later |
 | 13 | Dynamic sitemap | §41 | DONE (DB) | Codex | Sitemap reads published Supabase jobs plus live categories and locations; commit `e3b0871`. |
