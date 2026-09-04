@@ -27,6 +27,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 | 4 | Latest jobs (newest published) | §18 | DONE | Claude | Regular jobs appear indefinitely; featured jobs pinned to top for first 7 days then mixed with regular by date. |
 | 5 | Locations taxonomy | §19 | DONE (DB) | Codex | Public location taxonomy and counts read from Supabase; CMS management remains separate; commit `e3b0871`. |
 | 6 | Job categories taxonomy | §20 | DONE (DB) | Codex | Public category taxonomy and counts read from Supabase; CMS management remains separate; commit `e3b0871`. |
+- `913d7b9` — **public job leak fix** (`web/lib/repositories/public-jobs.ts`): `getPublishedJobs()` and `getPublishedJobBySlug()` had no status filter, so REMOVED/REJECTED/PENDING_REVIEW jobs leaked to the homepage and `/jobs` listing. Added `.eq("status", "PUBLISHED")` to both queries. Verified on production: rejected job "Sandbox Payment Test - Barista" no longer appears on homepage (HTTP 200, content clean).
 | 7 | /jobs listing + filters | §21 | DONE (DB) | Codex | Client filters now operate on published Supabase jobs only; server-side full-text search (§72) remains separate; commit `e3b0871`. |
 | 8 | Job card + quick WhatsApp apply | §22 | DONE | Claude | verified on all listings |
 | 9 | Job detail /jobs/[slug] | §23 | DONE (DB) | Codex | Published Supabase job detail and related jobs; unpublished/rejected/expired records are excluded by public policy; commit `e3b0871`. |
