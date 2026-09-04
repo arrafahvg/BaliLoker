@@ -9,6 +9,7 @@ import {
   Check,
   Eye,
   RefreshCw,
+  RotateCcw,
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
@@ -450,6 +451,16 @@ export default function RefundsList({
                         </Button>
                         {(r.status === "REQUESTED" || r.status === "FAILED") && (
                           <>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleRetry(r.id)}
+                              disabled={busyId === r.id || isPending}
+                              title="Re-send the refund request to the payment gateway"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              Retry
+                            </Button>
                             <Button
                               variant="outline"
                               size="sm"

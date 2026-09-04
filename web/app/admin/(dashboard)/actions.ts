@@ -767,7 +767,13 @@ export async function reconcileRefundAction(
 
   if (refundError || !refund) return { error: "Refund record not found." };
 
-  const rawPayment = refund.payments as { id: string; external_id: string; status: string; provider: string } | null;
+  // The embedded payments join can come back as an object or a 1-element array
+  // depending on PostgREST's relationship inference — normalise before use.
+  const rawPaymentJoin = refund.payments as unknown as
+    | { id: string; external_id: string; status: string; provider: string }
+    | { id: string; external_id: string; status: string; provider: string }[]
+    | null;
+  const rawPayment = Array.isArray(rawPaymentJoin) ? rawPaymentJoin[0] : rawPaymentJoin;
   if (!rawPayment) return { error: "Associated payment record not found." };
 
   try {
@@ -925,7 +931,12 @@ export async function retryRefundAction(
   if (refundError || !refund) return { error: "Refund record not found." };
   if (refund.status === "COMPLETED") return { error: "Refund is already completed." };
 
-  const rawPayment = refund.payments as { id: string; external_id: string; status: string; provider: string } | null;
+  // Normalise the embedded payments join (object or 1-element array).
+  const rawPaymentJoin = refund.payments as unknown as
+    | { id: string; external_id: string; status: string; provider: string }
+    | { id: string; external_id: string; status: string; provider: string }[]
+    | null;
+  const rawPayment = Array.isArray(rawPaymentJoin) ? rawPaymentJoin[0] : rawPaymentJoin;
   if (!rawPayment) return { error: "Associated payment record not found." };
 
   const provider = getProvider();

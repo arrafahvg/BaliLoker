@@ -184,7 +184,7 @@ export default function PaymentsList({
     <div className="space-y-6">
       <PageHeader
         title="Payment Ledger & Reconciliation"
-        description="Monitor transactions, gateway fee economics, and synchronize internal state with Midtrans (spec §4, §6, §77)."
+        subtitle="Monitor transactions, gateway fee economics, and synchronize internal state with Midtrans (spec §4, §6, §77)."
       />
 
       {/* Action Notification */}

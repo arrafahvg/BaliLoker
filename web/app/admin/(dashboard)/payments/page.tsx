@@ -120,10 +120,21 @@ export default async function PaymentsPage({ searchParams }: PaymentsPageProps) 
     throw new Error(`PAYMENTS_LOAD_FAILED: ${error.message}`);
   }
 
+  type JoinedSubmission = {
+    id: string;
+    contact_name: string;
+    contact_email: string;
+    contact_phone: string;
+    jobs: { id: string; title: string; slug: string; company_name: string; status: string }[];
+    job_packages: { code: string; name: string; price_idr: number }[];
+  };
+
   const formattedPayments = (paymentsData ?? []).map((p) => {
-    const sub = Array.isArray(p.job_submissions) ? p.job_submissions[0] : p.job_submissions;
-    const job = sub && Array.isArray(sub.jobs) ? sub.jobs[0] : sub?.jobs;
-    const pkg = sub && Array.isArray(sub.job_packages) ? sub.job_packages[0] : sub?.job_packages;
+    const sub = (Array.isArray(p.job_submissions)
+      ? p.job_submissions[0]
+      : p.job_submissions) as JoinedSubmission | null;
+    const job = sub?.jobs?.[0] ?? null;
+    const pkg = sub?.job_packages?.[0] ?? null;
 
     return {
       id: p.id,
