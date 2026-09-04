@@ -31,8 +31,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 ## Recent verification
 
-
-- pending commit — sandbox payment end-to-end live on production: posted a job via /api/post-job, paid through Midtrans Snap sandbox (order BKJ-8992b792-mtm9ynn7), webhook verified (signature_valid=true, processed). Found + fixed two production bugs: (1) getLocationBySlug only matched DB slug while the wizard submits the regency name -> now falls back to case-insensitive name match and allows empty area (spec 10); (2) applyWebhook read payment.job_submissions as an array ([0]) but Supabase returns a one-to-one object, so paid jobs never left PENDING_PAYMENT -> handle both shapes. Payment PAID and job PENDING_REVIEW verified in DB. Commits c3862f6, d0a9dfd.
+- `pending commit` — **reports management admin page** (§24/§35): built complete report moderation interface at `/admin/reports` with status tabs (Open, In Review, Resolved, Dismissed, All) showing live badge counts, reason filter dropdown, search by job title or company, reporter details and contact view, linked job card with direct public/admin links, employer direct contact shortcuts (WhatsApp `wa.me` and mailto), and server actions (`dismissReport`, `markReportReviewing`, `resolveReport`, `removeJobFromReport`). All actions record `audit_logs` entries and revalidate public/admin cache. Added `/admin/moderation` redirect to `/admin` to fix sidebar navigation. `npm run build` passed.
 
 - `pending commit` — job expiration automation (§48/§49) + refund state machine (§9): `web/lib/jobs/expiration.ts` flips PUBLISHED→EXPIRED past `publication_end` and PENDING payments >24h→EXPIRED; secret-protected `GET /api/cron/maintenance` (Vercel Cron, `web/vercel.json` hourly, `CRON_SECRET` env) + optional pg_cron migration `003_automation.sql` (run on the live project). Refunds now call the provider (Midtrans Refund API in `midtransProvider.refundPayment`), advancing REQUESTED→PROCESSING with webhook finalization COMPLETED/FAILED; unconfigured/refused refunds stay REQUESTED for manual reconciliation. `npm run build` passed; `/api/cron/maintenance` verified live on localhost (2 idempotent runs, 0 due records).
 
@@ -214,7 +213,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 | 19 | Admin views refunds | NOT_STARTED | §9 refund states listed |
 
-| 20 | Admin views reports | NOT_STARTED | §35 analytics/reports |
+| 20 | Admin views reports | DONE | §24, §35; /admin/reports management page with filters, employer contact shortcuts, and moderation actions. |
 
 | 21 | Admin actions logged | IN PROGRESS | LOGIN/LOGOUT and APPROVE/REJECT audit events are implemented; full management coverage pending (`e3b0871`). |
 
@@ -454,7 +453,7 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 
 | §23 | Job Detail | ☐ |
 
-| §24 | Job Reporting | ☐ |
+| §24 | Job Reporting | ✓ |
 
 | §25 | Anti-Spam | ☐ |
 

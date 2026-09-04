@@ -18,7 +18,7 @@ export interface AdminIdentity {
 /** Role permission matrix (§45). */
 const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
   SUPER_ADMIN: ["*"],
-  ADMIN: ["jobs", "cms", "analytics", "settings", "moderation"],
+  ADMIN: ["jobs", "cms", "analytics", "settings", "moderation", "reports"],
   MODERATOR: ["moderation", "reports"],
   FINANCE: ["payments", "refunds"],
 };

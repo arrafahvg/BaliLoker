@@ -410,3 +410,188 @@ export async function extendJobExpiration(_: JobManagementResult, formData: Form
   return { success: `Job extended by ${days} days.` };
 }
 
+/* ──────────────────────────────────────────────────────────────
+   Reports Management — spec §24, §25, §35
+   ────────────────────────────────────────────────────────────── */
+
+export type ReportManagementResult = { error?: string; success?: string };
+
+export async function dismissReport(
+  _: ReportManagementResult,
+  formData: FormData
+): Promise<ReportManagementResult> {
+  const admin = await requireAdmin("reports");
+  const reportId = String(formData.get("reportId") ?? "").trim();
+  if (!reportId) return { error: "Missing report identifier." };
+
+  const { data: report, error: loadError } = await supabaseAdmin
+    .from("job_reports")
+    .select("id, status, job_id")
+    .eq("id", reportId)
+    .maybeSingle();
+
+  if (loadError || !report) return { error: "Report not found." };
+
+  const { error: updateError } = await supabaseAdmin
+    .from("job_reports")
+    .update({
+      status: "DISMISSED",
+      resolved_by: admin.id,
+      resolved_at: new Date().toISOString(),
+    })
+    .eq("id", reportId);
+
+  if (updateError) return { error: "Failed to dismiss report." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "RESOLVE_REPORT",
+    entity: "job_report",
+    entity_id: reportId,
+    previous_value: { status: report.status },
+    new_value: { status: "DISMISSED" },
+  });
+
+  revalidatePath("/admin/reports");
+  return { success: "Report dismissed." };
+}
+
+export async function markReportReviewing(
+  _: ReportManagementResult,
+  formData: FormData
+): Promise<ReportManagementResult> {
+  const admin = await requireAdmin("reports");
+  const reportId = String(formData.get("reportId") ?? "").trim();
+  if (!reportId) return { error: "Missing report identifier." };
+
+  const { data: report, error: loadError } = await supabaseAdmin
+    .from("job_reports")
+    .select("id, status")
+    .eq("id", reportId)
+    .maybeSingle();
+
+  if (loadError || !report) return { error: "Report not found." };
+
+  const { error: updateError } = await supabaseAdmin
+    .from("job_reports")
+    .update({ status: "REVIEWING" })
+    .eq("id", reportId);
+
+  if (updateError) return { error: "Failed to update report status." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "REVIEW_REPORT",
+    entity: "job_report",
+    entity_id: reportId,
+    previous_value: { status: report.status },
+    new_value: { status: "REVIEWING" },
+  });
+
+  revalidatePath("/admin/reports");
+  return { success: "Report marked as in review." };
+}
+
+export async function resolveReport(
+  _: ReportManagementResult,
+  formData: FormData
+): Promise<ReportManagementResult> {
+  const admin = await requireAdmin("reports");
+  const reportId = String(formData.get("reportId") ?? "").trim();
+  if (!reportId) return { error: "Missing report identifier." };
+
+  const { data: report, error: loadError } = await supabaseAdmin
+    .from("job_reports")
+    .select("id, status")
+    .eq("id", reportId)
+    .maybeSingle();
+
+  if (loadError || !report) return { error: "Report not found." };
+
+  const { error: updateError } = await supabaseAdmin
+    .from("job_reports")
+    .update({
+      status: "RESOLVED",
+      resolved_by: admin.id,
+      resolved_at: new Date().toISOString(),
+    })
+    .eq("id", reportId);
+
+  if (updateError) return { error: "Failed to resolve report." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "RESOLVE_REPORT",
+    entity: "job_report",
+    entity_id: reportId,
+    previous_value: { status: report.status },
+    new_value: { status: "RESOLVED" },
+  });
+
+  revalidatePath("/admin/reports");
+  return { success: "Report marked as resolved." };
+}
+
+export async function removeJobFromReport(
+  _: ReportManagementResult,
+  formData: FormData
+): Promise<ReportManagementResult> {
+  const admin = await requireAdmin("reports");
+  const reportId = String(formData.get("reportId") ?? "").trim();
+  const jobId = String(formData.get("jobId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim() || "Violation reported by users";
+
+  if (!reportId || !jobId) return { error: "Missing report or job identifier." };
+
+  const { data: job, error: jobError } = await supabaseAdmin
+    .from("jobs")
+    .select("id, status, slug")
+    .eq("id", jobId)
+    .maybeSingle();
+
+  if (jobError || !job) return { error: "Associated job not found." };
+
+  // Remove the job
+  const { error: updateJobError } = await supabaseAdmin
+    .from("jobs")
+    .update({ status: "REMOVED", updated_at: new Date().toISOString() })
+    .eq("id", jobId);
+
+  if (updateJobError) return { error: "Failed to remove job." };
+
+  // Mark report as resolved
+  await supabaseAdmin
+    .from("job_reports")
+    .update({
+      status: "RESOLVED",
+      resolved_by: admin.id,
+      resolved_at: new Date().toISOString(),
+    })
+    .eq("id", reportId);
+
+  // Audit logs
+  await supabaseAdmin.from("audit_logs").insert([
+    {
+      admin_id: admin.id,
+      action: "REMOVE",
+      entity: "job",
+      entity_id: jobId,
+      previous_value: { status: job.status },
+      new_value: { status: "REMOVED", reason: `Removed from report: ${reason}` },
+    },
+    {
+      admin_id: admin.id,
+      action: "RESOLVE_REPORT",
+      entity: "job_report",
+      entity_id: reportId,
+      new_value: { status: "RESOLVED", action_taken: "JOB_REMOVED", job_id: jobId },
+    },
+  ]);
+
+  revalidatePath("/");
+  revalidatePath("/jobs");
+  if (job.slug) revalidatePath(`/jobs/${job.slug}`);
+  revalidatePath("/admin/jobs");
+  revalidatePath("/admin/reports");
+  return { success: "Job removed and report marked as resolved." };
+}
