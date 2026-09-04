@@ -1,5 +1,7 @@
 # BaliKerja Build Tracker
 
+- `43c7895` — Remove AGENTS.md injected code from source files: The AGENTS.md content line was injected into the first line of 11 files including index.html, source files, and AGENTS.md itself. This caused visible code to appear on the deployed page. Removed the injected line and following blank line from all affected files.
+
 - `477588d` — Fix Base44 SDK integration and SPA routing:
   - `src/api/base44Client.js`: Replaced mock implementation with real `createClient()` from `@base44/sdk` (fixes fallback code appearing on main page)
   - `vercel.json`: Added rewrite rule `/(.*) → /index.html` for client-side routing (fixes admin page 404)
