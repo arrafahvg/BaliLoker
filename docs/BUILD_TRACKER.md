@@ -1,5 +1,9 @@
 # BaliKerja Build Tracker
 
+- `477588d` — Fix Base44 SDK integration and SPA routing:
+  - `src/api/base44Client.js`: Replaced mock implementation with real `createClient()` from `@base44/sdk` (fixes fallback code appearing on main page)
+  - `vercel.json`: Added rewrite rule `/(.*) → /index.html` for client-side routing (fixes admin page 404)
+
 - `8fac397` — Vite config fix: added missing `import base44 from '@base44/vite-plugin'` to vite.config.js. The plugin was used but never imported, causing "ReferenceError: base44 is not defined" during build.
 
 - `a6be01f` — Vercel deployment fix: added `vercel.json` with `"framework": "vite"` to prevent Vercel from auto-detecting the project as Next.js (which caused "No Next.js version detected" build failures). Build command `npm run build`, output directory `dist`.
