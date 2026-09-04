@@ -1,5 +1,11 @@
 # BaliKerja Build Tracker
 
+- `a9e9d2e` — Vercel deployment target changed from `src/` (Vite) to `web/` (Next.js):
+  - `vercel.json`: Updated to build from `web/` directory using Next.js framework
+  - Build command: `cd web && npm install && npm run build`
+  - Output directory: `web/.next`
+  - This deploys the production-ready app with Midtrans payments, admin sidebar, and Supabase data
+
 - `43c7895` — Remove AGENTS.md injected code from source files: The AGENTS.md content line was injected into the first line of 11 files including index.html, source files, and AGENTS.md itself. This caused visible code to appear on the deployed page. Removed the injected line and following blank line from all affected files.
 
 - `477588d` — Fix Base44 SDK integration and SPA routing:
