@@ -34,7 +34,7 @@ export default async function ManageJobView({ token }: ManageJobPageProps) {
       work_mode, deadline, area,
       apply_whatsapp, apply_email, apply_url,
       category_id, type_id, location_id,
-      job_submissions(id, contact_name, contact_email, contact_phone, payments(status, external_id, amount_idr))
+      job_submissions!job_submissions_job_id_fkey(id, contact_name, contact_email, contact_phone, payments(status, external_id, amount_idr))
     `)
     .eq("management_token", token)
     .maybeSingle();
@@ -128,3 +128,4 @@ export default async function ManageJobView({ token }: ManageJobPageProps) {
     </>
   );
 }
+
