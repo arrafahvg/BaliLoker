@@ -974,3 +974,303 @@ export async function retryRefundAction(
   }
 }
 
+
+/* ──────────────────────────────────────────────────────────────
+   CMS Banners — spec §33
+   ────────────────────────────────────────────────────────────── */
+
+export type BannerResult = { error?: string; success?: string };
+
+const BANNER_PLACEMENTS = ["home_top", "home_middle", "home_bottom", "jobs_sidebar"];
+const BANNER_STATUSES = ["DRAFT", "ACTIVE", "PAUSED", "EXPIRED"];
+
+function parseDateInput(raw: string): string | null {
+  const t = raw.trim();
+  if (!t) return null;
+  const d = new Date(t);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+export async function createBannerAction(_: BannerResult, formData: FormData): Promise<BannerResult> {
+  const admin = await requireAdmin("cms");
+  const title = String(formData.get("title") ?? "").trim();
+  const imageUrl = String(formData.get("imageUrl") ?? "").trim();
+  const linkUrl = String(formData.get("linkUrl") ?? "").trim();
+  const placement = String(formData.get("placement") ?? "home_top").trim();
+  const status = String(formData.get("status") ?? "DRAFT").trim().toUpperCase();
+  const startsAt = parseDateInput(String(formData.get("startsAt") ?? ""));
+  const endsAt = parseDateInput(String(formData.get("endsAt") ?? ""));
+
+  if (!title) return { error: "Title is required." };
+  if (!imageUrl) return { error: "Image URL is required." };
+  if (!BANNER_PLACEMENTS.includes(placement)) return { error: "Invalid banner placement." };
+  if (!BANNER_STATUSES.includes(status)) return { error: "Invalid banner status." };
+  if (startsAt && endsAt && endsAt < startsAt) return { error: "End date must be after the start date." };
+
+  const { data: banner, error } = await supabaseAdmin
+    .from("banners")
+    .insert({
+      title,
+      image_url: imageUrl,
+      link_url: linkUrl || null,
+      placement,
+      status,
+      starts_at: startsAt,
+      ends_at: endsAt,
+    })
+    .select("id")
+    .single();
+  if (error) return { error: `Failed to create banner: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "BANNER_CREATE",
+    entity: "banner",
+    entity_id: banner.id,
+    new_value: { title, placement, status },
+  });
+  revalidatePath("/");
+  revalidatePath("/admin/cms/banners");
+  return { success: `Banner "${title}" created.` };
+}
+
+export async function updateBannerAction(_: BannerResult, formData: FormData): Promise<BannerResult> {
+  const admin = await requireAdmin("cms");
+  const id = String(formData.get("id") ?? "").trim();
+  const title = String(formData.get("title") ?? "").trim();
+  const imageUrl = String(formData.get("imageUrl") ?? "").trim();
+  const linkUrl = String(formData.get("linkUrl") ?? "").trim();
+  const placement = String(formData.get("placement") ?? "home_top").trim();
+  const status = String(formData.get("status") ?? "DRAFT").trim().toUpperCase();
+  const startsAt = parseDateInput(String(formData.get("startsAt") ?? ""));
+  const endsAt = parseDateInput(String(formData.get("endsAt") ?? ""));
+
+  if (!id) return { error: "Missing banner identifier." };
+  if (!title) return { error: "Title is required." };
+  if (!imageUrl) return { error: "Image URL is required." };
+  if (!BANNER_PLACEMENTS.includes(placement)) return { error: "Invalid banner placement." };
+  if (!BANNER_STATUSES.includes(status)) return { error: "Invalid banner status." };
+  if (startsAt && endsAt && endsAt < startsAt) return { error: "End date must be after the start date." };
+
+  const { data: prev } = await supabaseAdmin
+    .from("banners")
+    .select("title, image_url, link_url, placement, status, starts_at, ends_at")
+    .eq("id", id)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin
+    .from("banners")
+    .update({
+      title,
+      image_url: imageUrl,
+      link_url: linkUrl || null,
+      placement,
+      status,
+      starts_at: startsAt,
+      ends_at: endsAt,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (error) return { error: `Failed to update banner: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "BANNER_UPDATE",
+    entity: "banner",
+    entity_id: id,
+    previous_value: prev ?? null,
+    new_value: { title, placement, status },
+  });
+  revalidatePath("/");
+  revalidatePath("/admin/cms/banners");
+  return { success: `Banner "${title}" updated.` };
+}
+
+export async function deleteBannerAction(_: BannerResult, formData: FormData): Promise<BannerResult> {
+  const admin = await requireAdmin("cms");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Missing banner identifier." };
+
+  const { data: prev } = await supabaseAdmin
+    .from("banners")
+    .select("title, placement, status")
+    .eq("id", id)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin.from("banners").delete().eq("id", id);
+  if (error) return { error: `Failed to delete banner: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "BANNER_DELETE",
+    entity: "banner",
+    entity_id: id,
+    previous_value: prev ?? null,
+  });
+  revalidatePath("/");
+  revalidatePath("/admin/cms/banners");
+  return { success: `Banner "${prev?.title ?? id}" deleted.` };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   CMS Translations — spec §38
+   ────────────────────────────────────────────────────────────── */
+
+export type TranslationResult = { error?: string; success?: string };
+
+export async function upsertTranslationAction(_: TranslationResult, formData: FormData): Promise<TranslationResult> {
+  const admin = await requireAdmin("cms");
+  const id = String(formData.get("id") ?? "").trim();
+  const namespace = String(formData.get("namespace") ?? "").trim().toLowerCase();
+  const key = String(formData.get("key") ?? "").trim();
+  const valueId = String(formData.get("valueId") ?? "").trim();
+  const valueEn = String(formData.get("valueEn") ?? "").trim();
+
+  if (!namespace || !key || !valueId || !valueEn) {
+    return { error: "Namespace, key, and both language values are required." };
+  }
+
+  if (id) {
+    const { data: prev } = await supabaseAdmin
+      .from("translations")
+      .select("namespace, key, value_id, value_en")
+      .eq("id", id)
+      .maybeSingle();
+
+    const { error } = await supabaseAdmin
+      .from("translations")
+      .update({ namespace, key, value_id: valueId, value_en: valueEn })
+      .eq("id", id);
+    if (error) return { error: `Failed to update translation: ${error.message}` };
+
+    await supabaseAdmin.from("audit_logs").insert({
+      admin_id: admin.id,
+      action: "TRANSLATION_UPDATE",
+      entity: "translation",
+      entity_id: id,
+      previous_value: prev ?? null,
+      new_value: { namespace, key, value_id: valueId, value_en: valueEn },
+    });
+    revalidatePath("/");
+    revalidatePath("/jobs");
+    return { success: `Translation "${namespace}.${key}" updated.` };
+  }
+
+  const { error } = await supabaseAdmin
+    .from("translations")
+    .insert({ namespace, key, value_id: valueId, value_en: valueEn });
+  if (error) {
+    return {
+      error: error.code === "23505"
+        ? `A translation for "${namespace}.${key}" already exists.`
+        : `Failed to create translation: ${error.message}`,
+    };
+  }
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "TRANSLATION_CREATE",
+    entity: "translation",
+    entity_id: `${namespace}.${key}`,
+    new_value: { namespace, key, value_id: valueId, value_en: valueEn },
+  });
+  revalidatePath("/");
+  revalidatePath("/jobs");
+  return { success: `Translation "${namespace}.${key}" created.` };
+}
+
+export async function deleteTranslationAction(_: TranslationResult, formData: FormData): Promise<TranslationResult> {
+  const admin = await requireAdmin("cms");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Missing translation identifier." };
+
+  const { data: prev } = await supabaseAdmin
+    .from("translations")
+    .select("namespace, key, value_id, value_en")
+    .eq("id", id)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin.from("translations").delete().eq("id", id);
+  if (error) return { error: `Failed to delete translation: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "TRANSLATION_DELETE",
+    entity: "translation",
+    entity_id: id,
+    previous_value: prev ?? null,
+  });
+  revalidatePath("/");
+  revalidatePath("/jobs");
+  return { success: `Translation "${prev?.namespace ?? ""}.${prev?.key ?? id}" deleted.` };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   CMS Settings — spec §54
+   ────────────────────────────────────────────────────────────── */
+
+export type CmsSettingResult = { error?: string; success?: string };
+
+export async function updateCmsSettingAction(_: CmsSettingResult, formData: FormData): Promise<CmsSettingResult> {
+  const admin = await requireAdmin("cms");
+  const key = String(formData.get("key") ?? "").trim();
+  const rawValue = String(formData.get("value") ?? "").trim();
+  if (!key) return { error: "Setting key is required." };
+
+  // Values are stored as JSONB; accept raw JSON or fall back to a plain string.
+  let value: unknown;
+  try {
+    value = JSON.parse(rawValue);
+  } catch {
+    value = rawValue;
+  }
+
+  const { data: prev } = await supabaseAdmin
+    .from("cms_settings")
+    .select("value")
+    .eq("key", key)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin
+    .from("cms_settings")
+    .upsert({ key, value, updated_by: admin.id, updated_at: new Date().toISOString() });
+  if (error) return { error: `Failed to save setting: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CMS_SETTING_UPDATE",
+    entity: "cms_setting",
+    entity_id: key,
+    previous_value: prev ?? null,
+    new_value: { value },
+  });
+  revalidatePath("/");
+  revalidatePath("/admin/cms/settings");
+  return { success: `Setting "${key}" saved.` };
+}
+
+export async function deleteCmsSettingAction(_: CmsSettingResult, formData: FormData): Promise<CmsSettingResult> {
+  const admin = await requireAdmin("cms");
+  const key = String(formData.get("key") ?? "").trim();
+  if (!key) return { error: "Missing setting key." };
+
+  const { data: prev } = await supabaseAdmin
+    .from("cms_settings")
+    .select("value")
+    .eq("key", key)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin.from("cms_settings").delete().eq("key", key);
+  if (error) return { error: `Failed to delete setting: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CMS_SETTING_DELETE",
+    entity: "cms_setting",
+    entity_id: key,
+    previous_value: prev ?? null,
+  });
+  revalidatePath("/");
+  revalidatePath("/admin/cms/settings");
+  return { success: `Setting "${key}" deleted.` };
+}
