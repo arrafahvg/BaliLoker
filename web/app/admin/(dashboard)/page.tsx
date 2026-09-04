@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 export default async function AdminPage() {
   const { data, error } = await supabaseAdmin
     .from("jobs")
-    .select("id, title, company_name, area, job_categories(name), job_locations(name), job_packages(code), job_submissions!job_submissions_job_id_fkey(payments(paid_at, status))")
+    .select("id, title, company_name, description, area, job_categories(name), job_locations(name), job_packages(code), job_submissions!job_submissions_job_id_fkey(contact_name, contact_email, contact_phone, payments(paid_at, status, amount_idr))")
     .eq("status", "PENDING_REVIEW")
     .order("updated_at", { ascending: true });
-  if (error) throw new Error(`MODERATION_QUEUE_FAILED: ${error.message}`);
+  if (error) throw new Error("MODERATION_QUEUE_FAILED: " + error.message);
   const pendingJobs = (data ?? []).map((job) => {
     const category = Array.isArray(job.job_categories) ? job.job_categories[0] : job.job_categories;
     const location = Array.isArray(job.job_locations) ? job.job_locations[0] : job.job_locations;
@@ -22,7 +22,17 @@ export default async function AdminPage() {
     const submission = Array.isArray(job.job_submissions) ? job.job_submissions[0] : job.job_submissions;
     const payments = submission && Array.isArray(submission.payments) ? submission.payments : [];
     const payment = payments.find((item) => item.status === "PAID");
-    return { id: job.id, title: job.title, company: job.company_name, category: category?.name ?? "Uncategorized", location: [job.area, location?.name].filter(Boolean).join(", "), packageName: pkg?.code ?? "Unknown", paidAt: payment?.paid_at ?? null };
+    return {
+      id: job.id, title: job.title, company: job.company_name, category: category?.name ?? "Uncategorized",
+      location: [job.area, location?.name].filter(Boolean).join(", "),
+      packageName: pkg?.code ?? "Unknown",
+      paidAt: payment?.paid_at ?? null,
+      paidAmount: payment?.amount_idr ?? null,
+      contactName: submission?.contact_name ?? "",
+      contactEmail: submission?.contact_email ?? "",
+      contactPhone: submission?.contact_phone ?? "",
+      description: job.description ?? "",
+    };
   });
   return (
     <AdminDashboardLayout>

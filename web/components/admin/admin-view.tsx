@@ -1,11 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
-import { ClipboardCheck, Check, X } from "lucide-react";
+import { ClipboardCheck, Check, X, PencilLine } from "lucide-react";
 import PageHeader from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { approveJob, rejectJob, type ModerationResult } from "@/app/admin/(dashboard)/actions";
+import { approveJob, rejectJob, requestChanges, type ModerationResult } from "@/app/admin/(dashboard)/actions";
 
 export interface AdminReviewJob {
   id: string;
@@ -15,14 +15,23 @@ export interface AdminReviewJob {
   location: string;
   packageName: string;
   paidAt: string | null;
+  paidAmount: number | null;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  description: string;
 }
 
 const initialResult: ModerationResult = {};
 
+const formatIDR = (n: number) =>
+  new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
+
 function ModerationForm({ job }: { job: AdminReviewJob }) {
   const [approveState, approveAction, approving] = useActionState(approveJob, initialResult);
   const [rejectState, rejectAction, rejecting] = useActionState(rejectJob, initialResult);
-  const busy = approving || rejecting;
+  const [changesState, changesAction, requesting] = useActionState(requestChanges, initialResult);
+  const busy = approving || rejecting || requesting;
 
   return (
     <article className="rounded-2xl border border-border bg-card p-5">
@@ -33,10 +42,20 @@ function ModerationForm({ job }: { job: AdminReviewJob }) {
         </div>
         <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Awaiting review</span>
       </div>
+
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-lg bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">
         <span>Package: {job.packageName}</span>
+        {job.paidAmount != null && <span>Amount: {formatIDR(job.paidAmount)}</span>}
         {job.paidAt && <span>Paid: {new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(new Date(job.paidAt))}</span>}
+        {job.contactName && <span>Contact: {job.contactName}</span>}
+        {job.contactPhone && <span>Tel: {job.contactPhone}</span>}
+        {job.contactEmail && <span>{job.contactEmail}</span>}
       </div>
+
+      {job.description && (
+        <p className="mt-3 rounded-lg border border-border bg-card/50 px-3 py-2 text-sm text-muted-foreground">{job.description}</p>
+      )}
+
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         <form action={approveAction} className="flex gap-2">
           <input type="hidden" name="jobId" value={job.id} />
@@ -44,12 +63,23 @@ function ModerationForm({ job }: { job: AdminReviewJob }) {
         </form>
         <form action={rejectAction} className="flex gap-2">
           <input type="hidden" name="jobId" value={job.id} />
-          <Input required name="reason" disabled={busy} placeholder="Rejection reason" aria-label={`Rejection reason for ${job.title}`} />
+          <Input required name="reason" disabled={busy} placeholder="Rejection reason" aria-label={"Rejection reason for " + job.title} />
           <Button type="submit" disabled={busy} variant="outline" className="border-destructive text-destructive hover:bg-destructive/5"><X className="h-4 w-4" /> Reject</Button>
         </form>
       </div>
-      {(approveState.error || rejectState.error) && <p role="alert" className="mt-3 text-sm text-destructive">{approveState.error ?? rejectState.error}</p>}
-      {(approveState.success || rejectState.success) && <p role="status" className="mt-3 text-sm text-emerald-700">{approveState.success ?? rejectState.success}</p>}
+
+      <form action={changesAction} className="mt-2 flex gap-2">
+        <input type="hidden" name="jobId" value={job.id} />
+        <Input name="note" disabled={busy} placeholder="Request changes… e.g. add salary range" aria-label={"Changes request for " + job.title} />
+        <Button type="submit" disabled={busy} variant="outline" className="shrink-0"><PencilLine className="h-4 w-4" /> Request changes</Button>
+      </form>
+
+      {(approveState.error || rejectState.error || changesState.error) && (
+        <p role="alert" className="mt-3 text-sm text-destructive">{approveState.error ?? rejectState.error ?? changesState.error}</p>
+      )}
+      {(approveState.success || rejectState.success || changesState.success) && (
+        <p role="status" className="mt-3 text-sm text-emerald-700">{approveState.success ?? rejectState.success ?? changesState.success}</p>
+      )}
     </article>
   );
 }

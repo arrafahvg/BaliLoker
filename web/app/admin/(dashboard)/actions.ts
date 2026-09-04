@@ -91,6 +91,33 @@ export async function rejectJob(_: ModerationResult, formData: FormData): Promis
   return { success: refundRequested ? "Job rejected and refund requested." : "Job rejected." };
 }
 
+
+export async function requestChanges(_: ModerationResult, formData: FormData): Promise<ModerationResult> {
+  const admin = await requireAdmin("moderation");
+  const jobId = String(formData.get("jobId") ?? "");
+  const note = String(formData.get("note") ?? "").trim();
+  if (!jobId) return { error: "Missing job identifier." };
+  if (!note) return { error: "A note describing the requested changes is required." };
+
+  const { data: job, error: jobError } = await supabaseAdmin
+    .from("jobs").select("id, status, slug").eq("id", jobId).eq("status", "PENDING_REVIEW").maybeSingle();
+  if (jobError) return { error: "Unable to load this job for review." };
+  if (!job) return { error: "This job is no longer awaiting review." };
+
+  const { data: updated, error: updateError } = await supabaseAdmin
+    .from("jobs")
+    .update({ status: "CHANGES_REQUESTED", reviewed_by: admin.id, reviewed_at: new Date().toISOString(), rejection_reason: note })
+    .eq("id", jobId).eq("status", "PENDING_REVIEW").select("id").maybeSingle();
+  if (updateError || !updated) return { error: "The job could not be updated. Please refresh and try again." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "REQUEST_CHANGES", entity: "job", entity_id: jobId,
+    previous_value: { status: "PENDING_REVIEW" }, new_value: { status: "CHANGES_REQUESTED", note },
+  });
+  revalidatePath("/admin");
+  return { success: "Changes requested from the employer." };
+}
+
 /** Admin logout (§46 audit). */
 export async function logout(): Promise<void> {
   const admin = await getAdmin();
