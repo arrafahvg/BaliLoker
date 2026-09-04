@@ -58,7 +58,12 @@ export async function applyWebhook(
     })
     .eq("id", payment.id);
 
-  const jobId = (payment.job_submissions?.[0] as { job_id: string } | undefined)?.job_id;
+  const rawSub = payment.job_submissions as
+    | { job_id: string }
+    | { job_id: string }[]
+    | undefined;
+  // job_submissions is one-to-one, so Supabase returns an object not an array.
+  const jobId = Array.isArray(rawSub) ? rawSub[0]?.job_id : rawSub?.job_id;
 
   // Job state machine (§6): PAID → moderation queue.
   if (event.event === "PAYMENT_PAID" && jobId) {
