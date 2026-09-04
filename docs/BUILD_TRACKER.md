@@ -1,5 +1,8 @@
 # BaliKerja Build Tracker
 
+- `pending commit` — Vercel deployment fix: added `vercel.json` with `"framework": "vite"` to prevent Vercel from auto-detecting the project as Next.js (which caused "No Next.js version detected" build failures). Build command `npm run build`, output directory `dist`.
+
+
 > Living status matrix tied 1:1 to `BALI_KERJA_BUILD_SPEC.md` (the canonical, **unmodified** spec).
 > Update the `Status` columns as work progresses. Statuses: `NOT STARTED` · `IN PROGRESS` · `DONE` · `BLOCKED` · `DEFERRED (future phase)`.
 
