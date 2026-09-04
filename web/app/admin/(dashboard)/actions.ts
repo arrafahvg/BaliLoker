@@ -1589,3 +1589,179 @@ export async function toggleCompanyBlacklistAction(_: CompanyResult, formData: F
   revalidatePath("/admin/companies"); revalidatePath("/jobs");
   return { success: blacklist ? "Company blacklisted." : "Company removed from blacklist." };
 }
+
+/* ──────────────────────────────────────────────────────────────
+   System Settings — spec §81 / platform config
+   ────────────────────────────────────────────────────────────── */
+
+export type SystemSettingResult = { error?: string; success?: string };
+
+export async function updateSystemSettingAction(_: SystemSettingResult, formData: FormData): Promise<SystemSettingResult> {
+  const admin = await requireAdmin("settings");
+  const key = String(formData.get("key") ?? "").trim();
+  const rawValue = String(formData.get("value") ?? "").trim();
+  if (!key) return { error: "Setting key is required." };
+
+  let value: unknown;
+  try {
+    value = JSON.parse(rawValue);
+  } catch {
+    value = rawValue;
+  }
+
+  const { data: prev } = await supabaseAdmin.from("system_settings").select("value").eq("key", key).maybeSingle();
+  const { error } = await supabaseAdmin
+    .from("system_settings")
+    .upsert({ key, value, updated_by: admin.id, updated_at: new Date().toISOString() });
+  if (error) return { error: `Failed to save setting: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "SYSTEM_SETTING_UPDATE", entity: "system_setting", entity_id: key,
+    previous_value: prev ?? null, new_value: { value },
+  });
+  revalidatePath("/"); revalidatePath("/admin/settings");
+  return { success: `System setting "${key}" saved.` };
+}
+
+export async function deleteSystemSettingAction(_: SystemSettingResult, formData: FormData): Promise<SystemSettingResult> {
+  const admin = await requireAdmin("settings");
+  const key = String(formData.get("key") ?? "").trim();
+  if (!key) return { error: "Missing setting key." };
+
+  const { data: prev } = await supabaseAdmin.from("system_settings").select("value").eq("key", key).maybeSingle();
+  const { error } = await supabaseAdmin.from("system_settings").delete().eq("key", key);
+  if (error) return { error: `Failed to delete setting: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "SYSTEM_SETTING_DELETE", entity: "system_setting", entity_id: key,
+    previous_value: prev ?? null,
+  });
+  revalidatePath("/"); revalidatePath("/admin/settings");
+  return { success: `System setting "${key}" deleted.` };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Notifications — ops view (spec §37)
+   ────────────────────────────────────────────────────────────── */
+
+export type NotificationResult = { error?: string; success?: string };
+
+export async function retryNotificationAction(_: NotificationResult, formData: FormData): Promise<NotificationResult> {
+  const admin = await requireAdmin("notifications");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Missing notification identifier." };
+
+  // Reset the row back to QUEUED so the sender worker / cron will retry it.
+  const { data: prev } = await supabaseAdmin.from("notifications").select("channel, recipient, template_key, status").eq("id", id).maybeSingle();
+  if (!prev) return { error: "Notification not found." };
+  if (prev.status === "SENT") return { error: "This notification was already sent." };
+
+  const { error } = await supabaseAdmin
+    .from("notifications")
+    .update({ status: "QUEUED", error: null, sent_at: null, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) return { error: `Failed to requeue notification: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "NOTIFICATION_RETRY", entity: "notification", entity_id: id,
+    previous_value: prev ?? null, new_value: { status: "QUEUED" },
+  });
+  revalidatePath("/admin/notifications");
+  return { success: "Notification re-queued for sending." };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Admin Users — spec §45 (SUPER_ADMIN only)
+   ────────────────────────────────────────────────────────────── */
+
+export type AdminUserResult = { error?: string; success?: string };
+
+const ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN", "MODERATOR", "FINANCE"];
+
+export async function createAdminAction(_: AdminUserResult, formData: FormData): Promise<AdminUserResult> {
+  const admin = await requireAdmin("admins");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const fullName = String(formData.get("fullName") ?? "").trim();
+  const role = String(formData.get("role") ?? "MODERATOR").trim().toUpperCase();
+  const password = String(formData.get("password") ?? "");
+
+  if (!email || !email.includes("@")) return { error: "A valid email is required." };
+  if (!fullName) return { error: "Full name is required." };
+  if (!ADMIN_ROLES.includes(role)) return { error: "Invalid role." };
+  if (password.length < 8) return { error: "Password must be at least 8 characters." };
+
+  // Create the auth user (service-role bypasses RLS).
+  const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  if (authError || !authUser.user) {
+    const msg = authError?.message ?? "Unable to create auth user.";
+    if (msg.toLowerCase().includes("already been registered")) return { error: "An account with this email already exists." };
+    return { error: `Failed to create admin: ${msg}` };
+  }
+
+  const { error } = await supabaseAdmin.from("admins").insert({
+    id: authUser.user.id,
+    email,
+    full_name: fullName,
+    role,
+    is_active: true,
+  });
+  if (error) return { error: `Failed to create admin record: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "ADMIN_CREATE", entity: "admin", entity_id: authUser.user.id,
+    new_value: { email, full_name: fullName, role },
+  });
+  revalidatePath("/admin/admins");
+  return { success: `Admin "${email}" created.` };
+}
+
+export async function updateAdminRoleAction(_: AdminUserResult, formData: FormData): Promise<AdminUserResult> {
+  const admin = await requireAdmin("admins");
+  const id = String(formData.get("id") ?? "").trim();
+  const role = String(formData.get("role") ?? "").trim().toUpperCase();
+  if (!id) return { error: "Missing admin identifier." };
+  if (!ADMIN_ROLES.includes(role)) return { error: "Invalid role." };
+
+  const { data: prev } = await supabaseAdmin.from("admins").select("email, role").eq("id", id).maybeSingle();
+  if (!prev) return { error: "Admin not found." };
+
+  const { error } = await supabaseAdmin
+    .from("admins")
+    .update({ role, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) return { error: `Failed to update role: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "ADMIN_ROLE_CHANGE", entity: "admin", entity_id: id,
+    previous_value: { role: prev.role }, new_value: { role },
+  });
+  revalidatePath("/admin/admins");
+  return { success: `Role for ${prev.role} updated to ${role}.` };
+}
+
+export async function toggleAdminActiveAction(_: AdminUserResult, formData: FormData): Promise<AdminUserResult> {
+  const admin = await requireAdmin("admins");
+  const id = String(formData.get("id") ?? "").trim();
+  const active = String(formData.get("active") ?? "") === "true";
+  if (!id) return { error: "Missing admin identifier." };
+
+  const { data: prev } = await supabaseAdmin.from("admins").select("email, is_active").eq("id", id).maybeSingle();
+  if (!prev) return { error: "Admin not found." };
+
+  const { error } = await supabaseAdmin
+    .from("admins")
+    .update({ is_active: active, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) return { error: `Failed to update activation status: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: active ? "ADMIN_ACTIVATE" : "ADMIN_DEACTIVATE", entity: "admin", entity_id: id,
+    previous_value: prev ?? null, new_value: { is_active: active },
+  });
+  revalidatePath("/admin/admins");
+  return { success: active ? "Admin activated." : "Admin deactivated (cannot sign in)." };
+}
