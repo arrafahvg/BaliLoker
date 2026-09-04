@@ -1274,3 +1274,318 @@ export async function deleteCmsSettingAction(_: CmsSettingResult, formData: Form
   revalidatePath("/admin/cms/settings");
   return { success: `Setting "${key}" deleted.` };
 }
+
+/* ──────────────────────────────────────────────────────────────
+   Job Packages — pricing CRUD (spec §3, §55)
+   ────────────────────────────────────────────────────────────── */
+
+export type PackageResult = { error?: string; success?: string };
+
+const PACKAGE_TIERS = ["normal", "featured", "premium"];
+
+function parseLines(raw: string): string[] {
+  return raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+export async function upsertPackageAction(_: PackageResult, formData: FormData): Promise<PackageResult> {
+  const admin = await requireAdmin("jobs");
+  const id = String(formData.get("id") ?? "").trim();
+  const code = String(formData.get("code") ?? "").trim().toUpperCase();
+  const priceIdr = parseInt(String(formData.get("priceIdr") ?? ""), 10);
+  const durationDays = parseInt(String(formData.get("durationDays") ?? ""), 10);
+  const featuredDays = parseInt(String(formData.get("featuredDays") ?? "0"), 10);
+  const tier = String(formData.get("tier") ?? "normal").trim().toLowerCase();
+  const tagline = String(formData.get("tagline") ?? "").trim();
+  const features = parseLines(String(formData.get("features") ?? ""));
+  const sortOrder = parseInt(String(formData.get("sortOrder") ?? "0"), 10);
+  const isActive = String(formData.get("isActive") ?? "") === "on";
+
+  if (!code) return { error: "Package code is required (e.g. BASIC)." };
+  if (isNaN(priceIdr) || priceIdr < 0) return { error: "Price must be a non-negative number." };
+  if (isNaN(durationDays) || durationDays <= 0) return { error: "Duration must be at least 1 day." };
+  if (isNaN(featuredDays) || featuredDays < 0) return { error: "Featured days must be zero or more." };
+  if (!PACKAGE_TIERS.includes(tier)) return { error: "Invalid tier." };
+
+  const values = {
+    code,
+    price_idr: priceIdr,
+    duration_days: durationDays,
+    featured_days: featuredDays,
+    tier,
+    tagline,
+    features,
+    is_active: isActive,
+    sort_order: isNaN(sortOrder) ? 0 : sortOrder,
+  };
+
+  if (id) {
+    const { data: prev } = await supabaseAdmin.from("job_packages").select("*").eq("id", id).maybeSingle();
+    const { error } = await supabaseAdmin
+      .from("job_packages")
+      .update({ ...values, updated_at: new Date().toISOString() })
+      .eq("id", id);
+    if (error) return { error: `Failed to update package: ${error.message}` };
+    await supabaseAdmin.from("audit_logs").insert({
+      admin_id: admin.id, action: "PACKAGE_UPDATE", entity: "job_package", entity_id: id,
+      previous_value: prev ?? null, new_value: values,
+    });
+    revalidatePath("/"); revalidatePath("/post-job"); revalidatePath("/admin/packages");
+    return { success: `Package "${code}" updated.` };
+  }
+
+  const { data: created, error } = await supabaseAdmin
+    .from("job_packages")
+    .insert(values)
+    .select("id")
+    .single();
+  if (error) {
+    return { error: error.code === "23505" ? `Package code "${code}" already exists.` : `Failed to create package: ${error.message}` };
+  }
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "PACKAGE_CREATE", entity: "job_package", entity_id: created.id,
+    new_value: values,
+  });
+  revalidatePath("/"); revalidatePath("/post-job"); revalidatePath("/admin/packages");
+  return { success: `Package "${code}" created.` };
+}
+
+export async function deletePackageAction(_: PackageResult, formData: FormData): Promise<PackageResult> {
+  const admin = await requireAdmin("jobs");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Missing package identifier." };
+
+  const { data: prev } = await supabaseAdmin.from("job_packages").select("code").eq("id", id).maybeSingle();
+  const { error } = await supabaseAdmin.from("job_packages").delete().eq("id", id);
+  if (error) return { error: `Failed to delete package: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "PACKAGE_DELETE", entity: "job_package", entity_id: id,
+    previous_value: prev ?? null,
+  });
+  revalidatePath("/"); revalidatePath("/post-job"); revalidatePath("/admin/packages");
+  return { success: `Package "${prev?.code ?? id}" deleted.` };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Job Categories — taxonomy CRUD (spec §20)
+   ────────────────────────────────────────────────────────────── */
+
+export type CategoryResult = { error?: string; success?: string };
+
+function slugify(raw: string): string {
+  return raw.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+export async function upsertCategoryAction(_: CategoryResult, formData: FormData): Promise<CategoryResult> {
+  const admin = await requireAdmin("jobs");
+  const id = String(formData.get("id") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const slugInput = String(formData.get("slug") ?? "").trim();
+  const nameEn = String(formData.get("nameEn") ?? "").trim();
+  const icon = String(formData.get("icon") ?? "Briefcase").trim() || "Briefcase";
+  const sortOrder = parseInt(String(formData.get("sortOrder") ?? "0"), 10);
+  const isActive = String(formData.get("isActive") ?? "") === "on";
+
+  if (!name) return { error: "Category name is required." };
+  const slug = slugify(slugInput || name);
+  if (!slug) return { error: "Could not derive a valid slug." };
+
+  const values = {
+    slug,
+    name,
+    name_en: nameEn,
+    icon,
+    sort_order: isNaN(sortOrder) ? 0 : sortOrder,
+    is_active: isActive,
+  };
+
+  if (id) {
+    const { data: prev } = await supabaseAdmin.from("job_categories").select("*").eq("id", id).maybeSingle();
+    const { error } = await supabaseAdmin.from("job_categories").update(values).eq("id", id);
+    if (error) return { error: `Failed to update category: ${error.message}` };
+    await supabaseAdmin.from("audit_logs").insert({
+      admin_id: admin.id, action: "CATEGORY_UPDATE", entity: "job_category", entity_id: id,
+      previous_value: prev ?? null, new_value: values,
+    });
+    revalidatePath("/"); revalidatePath("/jobs"); revalidatePath("/categories"); revalidatePath("/admin/categories");
+    return { success: `Category "${name}" updated.` };
+  }
+
+  const { data: created, error } = await supabaseAdmin
+    .from("job_categories").insert(values).select("id").single();
+  if (error) {
+    return { error: error.code === "23505" ? `Slug "${slug}" already exists.` : `Failed to create category: ${error.message}` };
+  }
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "CATEGORY_CREATE", entity: "job_category", entity_id: created.id,
+    new_value: values,
+  });
+  revalidatePath("/"); revalidatePath("/jobs"); revalidatePath("/categories"); revalidatePath("/admin/categories");
+  return { success: `Category "${name}" created.` };
+}
+
+export async function deleteCategoryAction(_: CategoryResult, formData: FormData): Promise<CategoryResult> {
+  const admin = await requireAdmin("jobs");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Missing category identifier." };
+
+  const { data: prev } = await supabaseAdmin.from("job_categories").select("name, slug").eq("id", id).maybeSingle();
+  const { error } = await supabaseAdmin.from("job_categories").delete().eq("id", id);
+  if (error) return { error: `Failed to delete category: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "CATEGORY_DELETE", entity: "job_category", entity_id: id,
+    previous_value: prev ?? null,
+  });
+  revalidatePath("/"); revalidatePath("/jobs"); revalidatePath("/categories"); revalidatePath("/admin/categories");
+  return { success: `Category "${prev?.name ?? id}" deleted.` };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Job Locations — taxonomy CRUD (spec §19)
+   ────────────────────────────────────────────────────────────── */
+
+export type LocationResult = { error?: string; success?: string };
+
+export async function upsertLocationAction(_: LocationResult, formData: FormData): Promise<LocationResult> {
+  const admin = await requireAdmin("jobs");
+  const id = String(formData.get("id") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const slugInput = String(formData.get("slug") ?? "").trim();
+  const nameEn = String(formData.get("nameEn") ?? "").trim();
+  const areas = parseLines(String(formData.get("areas") ?? ""));
+  const sortOrder = parseInt(String(formData.get("sortOrder") ?? "0"), 10);
+  const isActive = String(formData.get("isActive") ?? "") === "on";
+
+  if (!name) return { error: "Location name (regency) is required." };
+  const slug = slugify(slugInput || name);
+  if (!slug) return { error: "Could not derive a valid slug." };
+
+  const values = {
+    slug,
+    name,
+    name_en: nameEn,
+    areas,
+    sort_order: isNaN(sortOrder) ? 0 : sortOrder,
+    is_active: isActive,
+  };
+
+  if (id) {
+    const { data: prev } = await supabaseAdmin.from("job_locations").select("*").eq("id", id).maybeSingle();
+    const { error } = await supabaseAdmin.from("job_locations").update(values).eq("id", id);
+    if (error) return { error: `Failed to update location: ${error.message}` };
+    await supabaseAdmin.from("audit_logs").insert({
+      admin_id: admin.id, action: "LOCATION_UPDATE", entity: "job_location", entity_id: id,
+      previous_value: prev ?? null, new_value: values,
+    });
+    revalidatePath("/"); revalidatePath("/jobs"); revalidatePath("/admin/locations");
+    return { success: `Location "${name}" updated.` };
+  }
+
+  const { data: created, error } = await supabaseAdmin
+    .from("job_locations").insert(values).select("id").single();
+  if (error) {
+    return { error: error.code === "23505" ? `Slug "${slug}" already exists.` : `Failed to create location: ${error.message}` };
+  }
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "LOCATION_CREATE", entity: "job_location", entity_id: created.id,
+    new_value: values,
+  });
+  revalidatePath("/"); revalidatePath("/jobs"); revalidatePath("/admin/locations");
+  return { success: `Location "${name}" created.` };
+}
+
+export async function deleteLocationAction(_: LocationResult, formData: FormData): Promise<LocationResult> {
+  const admin = await requireAdmin("jobs");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Missing location identifier." };
+
+  const { data: prev } = await supabaseAdmin.from("job_locations").select("name, slug").eq("id", id).maybeSingle();
+  const { error } = await supabaseAdmin.from("job_locations").delete().eq("id", id);
+  if (error) return { error: `Failed to delete location: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "LOCATION_DELETE", entity: "job_location", entity_id: id,
+    previous_value: prev ?? null,
+  });
+  revalidatePath("/"); revalidatePath("/jobs"); revalidatePath("/admin/locations");
+  return { success: `Location "${prev?.name ?? id}" deleted.` };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Companies — management & blacklist (spec §31, §56)
+   ────────────────────────────────────────────────────────────── */
+
+export type CompanyResult = { error?: string; success?: string };
+
+export async function updateCompanyAction(_: CompanyResult, formData: FormData): Promise<CompanyResult> {
+  const admin = await requireAdmin("jobs");
+  const id = String(formData.get("id") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const logoUrl = String(formData.get("logoUrl") ?? "").trim();
+  const website = String(formData.get("website") ?? "").trim();
+  const instagram = String(formData.get("instagram") ?? "").trim();
+  const contactEmail = String(formData.get("contactEmail") ?? "").trim();
+  const contactPhone = String(formData.get("contactPhone") ?? "").trim();
+
+  if (!id) return { error: "Missing company identifier." };
+  if (!name) return { error: "Company name is required." };
+
+  const { data: prev } = await supabaseAdmin.from("companies").select("*").eq("id", id).maybeSingle();
+
+  const { error } = await supabaseAdmin
+    .from("companies")
+    .update({
+      name,
+      // keep dup-detection in sync with the name (§56)
+      name_normalized: name.toLowerCase().replace(/\s+/g, " ").trim(),
+      description,
+      logo_url: logoUrl || null,
+      website: website || null,
+      instagram: instagram || null,
+      contact_email: contactEmail || null,
+      contact_phone: contactPhone || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (error) {
+    return { error: error.code === "23505" ? "Another company already uses this name + contact phone combination." : `Failed to update company: ${error.message}` };
+  }
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "COMPANY_UPDATE", entity: "company", entity_id: id,
+    previous_value: prev ?? null, new_value: { name, contact_email: contactEmail || null },
+  });
+  revalidatePath("/admin/companies"); revalidatePath("/jobs"); revalidatePath("/");
+  return { success: `Company "${name}" updated.` };
+}
+
+export async function toggleCompanyBlacklistAction(_: CompanyResult, formData: FormData): Promise<CompanyResult> {
+  const admin = await requireAdmin("jobs");
+  const id = String(formData.get("id") ?? "").trim();
+  const blacklist = String(formData.get("blacklist") ?? "") === "true";
+  if (!id) return { error: "Missing company identifier." };
+
+  const { data: prev } = await supabaseAdmin.from("companies").select("name, is_blacklisted").eq("id", id).maybeSingle();
+
+  const { error } = await supabaseAdmin
+    .from("companies")
+    .update({ is_blacklisted: blacklist, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) return { error: `Failed to update blacklist status: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: blacklist ? "COMPANY_BLACKLIST" : "COMPANY_UNBLACKLIST",
+    entity: "company",
+    entity_id: id,
+    previous_value: prev ?? null,
+    new_value: { is_blacklisted: blacklist },
+  });
+  revalidatePath("/admin/companies"); revalidatePath("/jobs");
+  return { success: blacklist ? "Company blacklisted." : "Company removed from blacklist." };
+}
