@@ -6,11 +6,14 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getAdmin } from "@/lib/admin-auth";
 import { requireAdmin } from "@/lib/admin-auth";
 import { requestRefundForPayment } from "@/lib/payment/webhook";
+import { getProvider } from "@/lib/payment/service";
 import { flagJob, resolveFlag } from "@/lib/risk";
 import { revalidatePath } from "next/cache";
 
 export type ModerationResult = { error?: string; success?: string };
 export type JobManagementResult = { error?: string; success?: string };
+export type PaymentManagementResult = { error?: string; success?: string; details?: Record<string, unknown> };
+export type RefundManagementResult = { error?: string; success?: string; details?: Record<string, unknown> };
 
 function moderationDates(durationDays: number, featuredDays: number) {
   const start = new Date();
@@ -595,3 +598,368 @@ export async function removeJobFromReport(
   revalidatePath("/admin/reports");
   return { success: "Job removed and report marked as resolved." };
 }
+
+/**
+ * Reconcile Payment Action (spec §6, §7, §77, AC #18).
+ * Compares internal payment state vs gateway transaction status.
+ * If settled on gateway but PENDING internally, synchronizes to PAID and moves job to PENDING_REVIEW.
+ */
+export async function reconcilePaymentAction(
+  _: PaymentManagementResult,
+  formData: FormData
+): Promise<PaymentManagementResult> {
+  const admin = await requireAdmin("payments");
+  const paymentId = String(formData.get("paymentId") ?? "").trim();
+  if (!paymentId) return { error: "Missing payment identifier." };
+
+  const { data: payment, error: paymentError } = await supabaseAdmin
+    .from("payments")
+    .select("id, external_id, status, provider, amount_idr, paid_at, job_submissions(id, job_id)")
+    .eq("id", paymentId)
+    .maybeSingle();
+
+  if (paymentError || !payment) return { error: "Payment record not found." };
+
+  try {
+    const provider = getProvider();
+    if (!provider.getStatus) {
+      return { error: `Provider ${provider.name} does not support live status lookup.` };
+    }
+
+    const gateway = await provider.getStatus(payment.external_id);
+    const rawSub = payment.job_submissions as { id: string; job_id: string } | { id: string; job_id: string }[] | null;
+    const jobId = Array.isArray(rawSub) ? rawSub[0]?.job_id : rawSub?.job_id;
+
+    if (gateway.transactionStatus === "unconfigured") {
+      return {
+        success: `Provider keys not configured in environment. Internal status remains "${payment.status}".`,
+        details: { internalStatus: payment.status, gatewayStatus: "unconfigured" },
+      };
+    }
+
+    if (gateway.transactionStatus === "not_found") {
+      await supabaseAdmin.from("audit_logs").insert({
+        admin_id: admin.id,
+        action: "RECONCILE_PAYMENT",
+        entity: "payment",
+        entity_id: paymentId,
+        previous_value: { status: payment.status },
+        new_value: { status: payment.status, discrepancy: "ORDER_NOT_FOUND_ON_GATEWAY" },
+      });
+      return {
+        error: `Order ${payment.external_id} not found on gateway. Please verify if payment was initiated.`,
+        details: { internalStatus: payment.status, gatewayStatus: "not_found" },
+      };
+    }
+
+    // Settled on gateway (settlement or capture)
+    const isGatewayPaid = gateway.transactionStatus === "settlement" || gateway.transactionStatus === "capture";
+
+    if (isGatewayPaid && payment.status !== "PAID") {
+      const paidAt = gateway.settlementTime || new Date().toISOString();
+      await supabaseAdmin
+        .from("payments")
+        .update({
+          status: "PAID",
+          paid_at: paidAt,
+          payment_type: gateway.paymentType ?? undefined,
+          raw_payload: (gateway.raw ?? {}) as Record<string, unknown>,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", payment.id);
+
+      if (jobId) {
+        await supabaseAdmin
+          .from("jobs")
+          .update({ status: "PENDING_REVIEW", updated_at: new Date().toISOString() })
+          .eq("id", jobId)
+          .eq("status", "PENDING_PAYMENT");
+      }
+
+      await supabaseAdmin.from("audit_logs").insert({
+        admin_id: admin.id,
+        action: "RECONCILE_PAYMENT",
+        entity: "payment",
+        entity_id: paymentId,
+        previous_value: { status: payment.status },
+        new_value: {
+          status: "PAID",
+          reconciliation: "DISCREPANCY_RESOLVED_TO_PAID",
+          gateway_status: gateway.transactionStatus,
+          job_id: jobId,
+        },
+      });
+
+      revalidatePath("/admin/payments");
+      revalidatePath("/admin");
+      revalidatePath("/admin/jobs");
+      return {
+        success: `Discrepancy resolved: Gateway confirmed PAID (${gateway.transactionStatus}). Internal status updated and job sent to moderation queue!`,
+        details: { internalStatus: "PAID", gatewayStatus: gateway.transactionStatus },
+      };
+    }
+
+    // Expired or cancelled on gateway
+    if ((gateway.transactionStatus === "expire" || gateway.transactionStatus === "cancel") && payment.status === "PENDING") {
+      const newStatus = gateway.transactionStatus === "expire" ? "EXPIRED" : "CANCELLED";
+      await supabaseAdmin
+        .from("payments")
+        .update({
+          status: newStatus,
+          raw_payload: (gateway.raw ?? {}) as Record<string, unknown>,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", payment.id);
+
+      await supabaseAdmin.from("audit_logs").insert({
+        admin_id: admin.id,
+        action: "RECONCILE_PAYMENT",
+        entity: "payment",
+        entity_id: paymentId,
+        previous_value: { status: payment.status },
+        new_value: { status: newStatus, gateway_status: gateway.transactionStatus },
+      });
+
+      revalidatePath("/admin/payments");
+      return {
+        success: `Updated to ${newStatus}: Gateway reported transaction ${gateway.transactionStatus}.`,
+        details: { internalStatus: newStatus, gatewayStatus: gateway.transactionStatus },
+      };
+    }
+
+    // Already in sync
+    await supabaseAdmin.from("audit_logs").insert({
+      admin_id: admin.id,
+      action: "RECONCILE_PAYMENT",
+      entity: "payment",
+      entity_id: paymentId,
+      previous_value: { status: payment.status },
+      new_value: { status: payment.status, verified_in_sync: true, gateway_status: gateway.transactionStatus },
+    });
+
+    revalidatePath("/admin/payments");
+    return {
+      success: `In Sync: Gateway status is "${gateway.transactionStatus}", matching internal status "${payment.status}".`,
+      details: { internalStatus: payment.status, gatewayStatus: gateway.transactionStatus },
+    };
+  } catch (err) {
+    return { error: `Reconciliation error: ${err instanceof Error ? err.message : "Unknown error"}` };
+  }
+}
+
+/**
+ * Reconcile Refund Action (spec §9, §78, AC #19).
+ * Checks gateway status for an initiated refund and synchronizes ledger.
+ */
+export async function reconcileRefundAction(
+  _: RefundManagementResult,
+  formData: FormData
+): Promise<RefundManagementResult> {
+  const admin = await requireAdmin("refunds");
+  const refundId = String(formData.get("refundId") ?? "").trim();
+  if (!refundId) return { error: "Missing refund identifier." };
+
+  const { data: refund, error: refundError } = await supabaseAdmin
+    .from("refunds")
+    .select("id, external_id, status, amount_idr, payment_id, payments(id, external_id, status, provider)")
+    .eq("id", refundId)
+    .maybeSingle();
+
+  if (refundError || !refund) return { error: "Refund record not found." };
+
+  const rawPayment = refund.payments as { id: string; external_id: string; status: string; provider: string } | null;
+  if (!rawPayment) return { error: "Associated payment record not found." };
+
+  try {
+    const provider = getProvider();
+    if (!provider.getStatus) {
+      return { error: `Provider ${provider.name} does not support live status lookup.` };
+    }
+
+    const gateway = await provider.getStatus(rawPayment.external_id);
+
+    if (gateway.transactionStatus === "unconfigured") {
+      return {
+        success: `Provider keys not configured in environment. Refund status remains "${refund.status}".`,
+        details: { internalStatus: refund.status, gatewayStatus: "unconfigured" },
+      };
+    }
+
+    // Check if gateway reports refund
+    const rawObj = (gateway.raw ?? {}) as Record<string, unknown>;
+    const refundsList = Array.isArray(rawObj.refunds) ? rawObj.refunds : [];
+    const isRefundSettled = gateway.transactionStatus === "refund" || refundsList.length > 0;
+
+    if (isRefundSettled && refund.status !== "COMPLETED") {
+      await supabaseAdmin
+        .from("refunds")
+        .update({ status: "COMPLETED", updated_at: new Date().toISOString() })
+        .eq("id", refund.id);
+
+      await supabaseAdmin
+        .from("payments")
+        .update({ status: "REFUNDED", updated_at: new Date().toISOString() })
+        .eq("id", rawPayment.id);
+
+      await supabaseAdmin.from("audit_logs").insert({
+        admin_id: admin.id,
+        action: "RECONCILE_REFUND",
+        entity: "refund",
+        entity_id: refundId,
+        previous_value: { status: refund.status },
+        new_value: { status: "COMPLETED", payment_id: rawPayment.id },
+      });
+
+      revalidatePath("/admin/refunds");
+      revalidatePath("/admin/payments");
+      return {
+        success: `Refund completed: Gateway confirmed refund settlement.`,
+        details: { internalStatus: "COMPLETED", gatewayStatus: gateway.transactionStatus },
+      };
+    }
+
+    await supabaseAdmin.from("audit_logs").insert({
+      admin_id: admin.id,
+      action: "RECONCILE_REFUND",
+      entity: "refund",
+      entity_id: refundId,
+      previous_value: { status: refund.status },
+      new_value: { status: refund.status, gateway_status: gateway.transactionStatus },
+    });
+
+    revalidatePath("/admin/refunds");
+    return {
+      success: `Checked gateway: Gateway status is "${gateway.transactionStatus}". Refund remains "${refund.status}".`,
+      details: { internalStatus: refund.status, gatewayStatus: gateway.transactionStatus },
+    };
+  } catch (err) {
+    return { error: `Reconciliation error: ${err instanceof Error ? err.message : "Unknown error"}` };
+  }
+}
+
+/**
+ * Mark Refund Manually Completed Action (spec §9, §78).
+ * For payment methods (like QRIS or Bank Transfer) where the gateway cannot auto-refund,
+ * finance/admin performs manual bank transfer and marks the refund record completed with reference proof.
+ */
+export async function markRefundManualAction(
+  _: RefundManagementResult,
+  formData: FormData
+): Promise<RefundManagementResult> {
+  const admin = await requireAdmin("refunds");
+  const refundId = String(formData.get("refundId") ?? "").trim();
+  const referenceNote = String(formData.get("referenceNote") ?? "").trim();
+
+  if (!refundId) return { error: "Missing refund identifier." };
+  if (!referenceNote) return { error: "Please enter transfer/reference notes (e.g. Bank BCA #123456, recipient name)." };
+
+  const { data: refund, error: refundError } = await supabaseAdmin
+    .from("refunds")
+    .select("id, payment_id, status, amount_idr, external_id, raw_payload")
+    .eq("id", refundId)
+    .maybeSingle();
+
+  if (refundError || !refund) return { error: "Refund record not found." };
+  if (refund.status === "COMPLETED") return { error: "This refund is already marked as completed." };
+
+  const prevPayload = (refund.raw_payload as Record<string, unknown>) ?? {};
+  const newPayload = {
+    ...prevPayload,
+    manual_resolution: {
+      reference_note: referenceNote,
+      resolved_by: admin.email,
+      resolved_by_id: admin.id,
+      resolved_at: new Date().toISOString(),
+    },
+  };
+
+  const { error: updateRefundError } = await supabaseAdmin
+    .from("refunds")
+    .update({
+      status: "COMPLETED",
+      raw_payload: newPayload,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", refund.id);
+
+  if (updateRefundError) return { error: "Failed to update refund status." };
+
+  await supabaseAdmin
+    .from("payments")
+    .update({ status: "REFUNDED", updated_at: new Date().toISOString() })
+    .eq("id", refund.payment_id);
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "MANUAL_REFUND_COMPLETED",
+    entity: "refund",
+    entity_id: refundId,
+    previous_value: { status: refund.status },
+    new_value: { status: "COMPLETED", manual_reference: referenceNote, payment_id: refund.payment_id },
+  });
+
+  revalidatePath("/admin/refunds");
+  revalidatePath("/admin/payments");
+  revalidatePath("/admin");
+  return { success: `Refund marked as manually completed. Reference: "${referenceNote}".` };
+}
+
+/**
+ * Retry Refund Action (spec §9).
+ * Retries dispatching refund request to payment provider if failed or requested.
+ */
+export async function retryRefundAction(
+  _: RefundManagementResult,
+  formData: FormData
+): Promise<RefundManagementResult> {
+  const admin = await requireAdmin("refunds");
+  const refundId = String(formData.get("refundId") ?? "").trim();
+  if (!refundId) return { error: "Missing refund identifier." };
+
+  const { data: refund, error: refundError } = await supabaseAdmin
+    .from("refunds")
+    .select("id, external_id, amount_idr, reason, status, payments(id, external_id, status, provider)")
+    .eq("id", refundId)
+    .maybeSingle();
+
+  if (refundError || !refund) return { error: "Refund record not found." };
+  if (refund.status === "COMPLETED") return { error: "Refund is already completed." };
+
+  const rawPayment = refund.payments as { id: string; external_id: string; status: string; provider: string } | null;
+  if (!rawPayment) return { error: "Associated payment record not found." };
+
+  const provider = getProvider();
+  if (!provider.refundPayment) {
+    return { error: `Provider ${provider.name} does not support automated refunds.` };
+  }
+
+  try {
+    const accepted = await provider.refundPayment(
+      rawPayment.external_id,
+      refund.external_id,
+      refund.amount_idr,
+      refund.reason
+    );
+
+    const newStatus = accepted ? "PROCESSING" : "REQUESTED";
+    await supabaseAdmin
+      .from("refunds")
+      .update({ status: newStatus, updated_at: new Date().toISOString() })
+      .eq("id", refund.id);
+
+    await supabaseAdmin.from("audit_logs").insert({
+      admin_id: admin.id,
+      action: "RETRY_REFUND",
+      entity: "refund",
+      entity_id: refundId,
+      previous_value: { status: refund.status },
+      new_value: { status: newStatus, accepted_by_gateway: accepted },
+    });
+
+    revalidatePath("/admin/refunds");
+    return { success: accepted ? "Refund dispatched to gateway (status: PROCESSING)." : "Refund requested; awaiting gateway processing." };
+  } catch (err) {
+    return { error: `Gateway error: ${err instanceof Error ? err.message : "Provider refused refund request."}` };
+  }
+}
+

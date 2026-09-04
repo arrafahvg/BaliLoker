@@ -57,6 +57,17 @@ export interface NormalizedWebhook {
   statusEvent: string;
 }
 
+export interface GatewayStatusResult {
+  transactionStatus: string;
+  statusCode?: string;
+  paymentType?: string;
+  grossAmount?: string;
+  settlementTime?: string;
+  fraudStatus?: string;
+  statusMessage?: string;
+  raw?: Record<string, unknown>;
+}
+
 export interface PaymentProvider {
   readonly name: string;
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
@@ -66,7 +77,7 @@ export interface PaymentProvider {
    */
   parseWebhook(rawBody: string, headers: Headers): Promise<NormalizedWebhook>;
   /** Optional: provider-side status lookup for reconciliation (§77). */
-  getStatus?(externalId: string): Promise<string>;
+  getStatus?(externalId: string): Promise<GatewayStatusResult>;
   /**
    * Provider-side refund for a settled payment (§6, §9, §78).
    * Returns true when the provider accepted the refund request (it will then

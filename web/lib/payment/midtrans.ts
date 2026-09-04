@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type {
   CreatePaymentInput,
   CreatePaymentResult,
+  GatewayStatusResult,
   NormalizedWebhook,
   PaymentProvider,
   WebhookEvent,
@@ -124,13 +125,42 @@ export const midtransProvider: PaymentProvider = {
     };
   },
 
-  async getStatus(externalId: string): Promise<string> {
+  async getStatus(externalId: string): Promise<GatewayStatusResult> {
+    if (!process.env.MIDTRANS_SERVER_KEY) {
+      return {
+        transactionStatus: "unconfigured",
+        statusMessage: "Midtrans server key not configured in environment",
+      };
+    }
     const res = await fetch(`${host()}/v2/${externalId}/status`, {
       headers: { Accept: "application/json", Authorization: authHeader() },
     });
-    if (!res.ok) throw new Error(`MIDTRANS_STATUS_FAILED: ${res.status}`);
-    const data = (await res.json()) as { transaction_status: string };
-    return data.transaction_status;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      let errMsg = `HTTP ${res.status}`;
+      try {
+        const json = JSON.parse(errText);
+        if (json.status_message) errMsg = json.status_message;
+      } catch {
+        // ignore
+      }
+      return {
+        transactionStatus: res.status === 404 ? "not_found" : "error",
+        statusCode: String(res.status),
+        statusMessage: errMsg,
+      };
+    }
+    const data = (await res.json()) as Record<string, unknown>;
+    return {
+      transactionStatus: String(data.transaction_status ?? ""),
+      statusCode: data.status_code ? String(data.status_code) : undefined,
+      paymentType: data.payment_type ? String(data.payment_type) : undefined,
+      grossAmount: data.gross_amount ? String(data.gross_amount) : undefined,
+      settlementTime: data.settlement_time ? String(data.settlement_time) : undefined,
+      fraudStatus: data.fraud_status ? String(data.fraud_status) : undefined,
+      statusMessage: data.status_message ? String(data.status_message) : undefined,
+      raw: data,
+    };
   },
 
   async refundPayment(externalId: string, refundId: string, amountIdr: number, reason: string): Promise<boolean> {

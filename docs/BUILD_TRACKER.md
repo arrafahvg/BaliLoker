@@ -630,3 +630,5 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
 
 
 
+
+- `pending commit` — refunds management admin page (`/admin/refunds`, §9/§78): rebuilt `web/app/admin/(dashboard)/refunds/page.tsx` (Supabase ledger query with payments→job_submissions→jobs join, status/search filters, pagination, aggregate refund summary) and `web/app/admin/(dashboard)/refunds/RefundsList.tsx` (KPI cards for completed/in-flight/requested/attention volume per §78, status tabs with live counts, search bar, refund ledger table, refund detail dialog with gateway payload viewer, manual refund dialog requiring a transfer reference calling `markRefundManualAction`, plus reconcile/retry actions wiring). `npx tsc --noEmit` shows zero errors in the refunds files; remaining tsc errors are pre-existing in `actions.ts` and `payments/*` (out of scope). Status: IN PROGRESS (pending end-to-end admin session validation).
