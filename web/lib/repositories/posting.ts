@@ -73,11 +73,15 @@ export async function getJobTypeByName(name: string) {
 }
 
 export async function getLocationBySlug(slug: string) {
+  // Accept either the slug ("badung") or the display name ("Badung") — the
+  // posting wizard select submits the regency name (spec §10 UI).
+  const { data: bySlug } = await supabaseAdmin
+    .from("job_locations").select("id,slug,name,areas").eq("slug", slug).eq("is_active", true).maybeSingle();
+  if (bySlug) return bySlug;
   const { data } = await supabaseAdmin
-    .from("job_locations").select("id,slug,name,areas").eq("slug", slug).eq("is_active", true).single();
-  return data;
+    .from("job_locations").select("id,slug,name,areas").ilike("name", slug).eq("is_active", true).maybeSingle();
+  return data ?? null;
 }
-
 // ---------------------------------------------------------------------------
 // Slug generation (§39 SEO URLs)
 // ---------------------------------------------------------------------------

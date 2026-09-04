@@ -100,7 +100,8 @@ export async function POST(request: NextRequest) {
   if (!category) return bad("CATEGORY_INVALID");
   if (!jobType) return bad("TYPE_INVALID");
   if (!location) return bad("LOCATION_INVALID");
-  if (!location.areas.includes(area)) return bad("AREA_INVALID");
+  // Empty area is valid — the job is tagged at regency level (spec §10).
+  if (area && !location.areas.includes(area)) return bad("AREA_INVALID");
 
   // --- Persist ----------------------------------------------------------------
   try {
