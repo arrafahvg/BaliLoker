@@ -45,6 +45,10 @@ do $$ begin
   create type public.banner_status as enum ('DRAFT', 'ACTIVE', 'PAUSED', 'EXPIRED');
 exception when duplicate_object then null; end $$;
 
+do $$ begin
+  create type public.risk_severity as enum ('LOW', 'MEDIUM', 'HIGH');
+exception when duplicate_object then null; end $$;
+
 -- ---------------------------------------------------------------------------
 -- Admins (§45). Supabase Auth (auth.users) owns credentials + sessions;
 -- `admins` maps an auth user to an internal role. Login is denied unless a
@@ -222,6 +226,24 @@ create index if not exists idx_jobs_package       on public.jobs(package_id);
 create index if not exists idx_jobs_company       on public.jobs(company_id);
 create index if not exists idx_jobs_search        on public.jobs using gin(search_vector);
 create index if not exists idx_jobs_mgmt_token    on public.jobs(management_token);
+
+-- ---------------------------------------------------------------------------
+-- Risk flags (§26 anti-scam moderation)
+-- ---------------------------------------------------------------------------
+create table if not exists public.risk_flags (
+  id            uuid primary key default gen_random_uuid(),
+  job_id        uuid not null references public.jobs(id) on delete cascade,
+  flag          text not null,
+  severity      public.risk_severity not null default 'MEDIUM',
+  detail        text,
+  auto_detected boolean not null default true,
+  resolved      boolean not null default false,
+  resolved_by   uuid references public.admins(id),
+  resolved_at   timestamptz,
+  created_at    timestamptz not null default now()
+);
+create index if not exists idx_risk_flags_job on public.risk_flags(job_id);
+create index if not exists idx_risk_flags_open on public.risk_flags(job_id) where resolved is false;
 
 -- ---------------------------------------------------------------------------
 -- Submissions (one employer journey: form → package → pay → review)
@@ -448,6 +470,7 @@ alter table public.audit_logs         enable row level security;
 alter table public.payments           enable row level security;
 alter table public.refunds            enable row level security;
 alter table public.job_submissions    enable row level security;
+alter table public.risk_flags          enable row level security;
 
 -- Public reads
 drop policy if exists "public read published jobs" on public.jobs;
@@ -481,6 +504,55 @@ drop policy if exists "admins read own row" on public.admins;
 create policy "admins read own row" on public.admins
   for select using (auth.uid() = id);
 
+-- Auto-detect risk signals for a job (§26). Returns JSON array of {flag, severity, detail}.
+create or replace function public.detect_risk_flags(p_job_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+  declare
+    job_rec record;
+    sub_rec record;
+    flags jsonb := '[]'::jsonb;
+  begin
+    select j.*, s.contact_email, s.contact_phone, s.contact_name
+      into job_rec
+      from public.jobs j
+      left join public.job_submissions s on s.job_id = j.id
+      where j.id = p_job_id;
+
+    if job_rec is null then return flags; end if;
+
+    if job_rec.salary_max is not null and job_rec.salary_max > 50000000 then
+      flags := flags || jsonb_build_object('flag','HIGH_SALARY','severity','MEDIUM','detail','Gaji maksimum di atas Rp50 juta');
+    end if;
+    if job_rec.salary_min is not null and job_rec.salary_min > 100000000 then
+      flags := flags || jsonb_build_object('flag','VERY_HIGH_SALARY','severity','HIGH','detail','Gaji minimum di atas Rp100 juta');
+    end if;
+
+    if job_rec.title is not null and length(job_rec.title) > 5 then
+      if (length(regexp_replace(job_rec.title, '[^A-Z]', '', 'g'))::float / greatest(length(job_rec.title),1)::float) > 0.6 then
+        flags := flags || jsonb_build_object('flag','EXCESSIVE_CAPS','severity','LOW','detail','Judul menggunakan terlalu banyak huruf kapital');
+      end if;
+    end if;
+
+    if job_rec.contact_email is not null and job_rec.contact_email ~* '@(guerrillamail|tempmail|10minutemail|mailinator)\.' then
+      flags := flags || jsonb_build_object('flag','SUSPICIOUS_EMAIL_DOMAIN','severity','HIGH','detail','Domain email sekali pakai terdeteksi');
+    end if;
+
+    if exists (select 1 from public.jobs j2 where j2.id <> job_rec.id and lower(j2.title) = lower(job_rec.title) and j2.status in ('PUBLISHED','PENDING_REVIEW')) then
+      flags := flags || jsonb_build_object('flag','DUPLICATE_TITLE','severity','MEDIUM','detail','Judul sama sudah ada di lowongan lain');
+    end if;
+
+    if exists (select 1 from public.job_submissions s2 where s2.contact_email = job_rec.contact_email and s2.job_id <> job_rec.id) then
+      flags := flags || jsonb_build_object('flag','REPEATED_POSTER','severity','LOW','detail','Email yang sama pernah mengirim lowongan lain');
+    end if;
+
+    return flags;
+  end;
+$$;
+
 -- Admin (authenticated + active admin row) reads on operational tables
 create or replace function public.is_admin() returns boolean
 language sql security definer stable set search_path = public as $$
@@ -504,6 +576,10 @@ create policy "admin read refunds" on public.refunds
   for select to authenticated using (public.is_admin());
 drop policy if exists "admin read submissions" on public.job_submissions;
 create policy "admin read submissions" on public.job_submissions
+  for select to authenticated using (public.is_admin());
+
+drop policy if exists "admin read risk_flags" on public.risk_flags;
+create policy "admin read risk_flags" on public.risk_flags
   for select to authenticated using (public.is_admin());
 
 -- ===========================================================================

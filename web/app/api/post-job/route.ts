@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { createJobSubmission } from "@/lib/repositories/submission";
 import { getCategoryBySlug, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
+import { detectRiskSignals, persistRiskFlags } from "@/lib/risk";
 
 /**
  * POST /api/post-job — employer submission (spec §10–13, §44, §55).
@@ -139,8 +140,15 @@ export async function POST(request: NextRequest) {
       agreeTerms: true,
     });
 
+        // Auto-detect risk signals (§26) and persist warnings for admin review.
+    const flags = detectRiskSignals({ title, salaryMin, salaryMax, contactEmail });
+    if (flags.length) {
+      try { await persistRiskFlags(result.jobId, flags); } catch { /* non-blocking */ }
+    }
+
     return NextResponse.json({
       ok: true,
+      jobId: result.jobId,
       submissionId: result.submissionId,
       managementToken: result.managementToken,
       amountIdr: result.amountIdr,

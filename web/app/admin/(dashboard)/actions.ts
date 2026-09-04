@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getAdmin } from "@/lib/admin-auth";
 import { requireAdmin } from "@/lib/admin-auth";
 import { requestRefundForPayment } from "@/lib/payment/webhook";
+import { flagJob, resolveFlag } from "@/lib/risk";
 import { revalidatePath } from "next/cache";
 
 export type ModerationResult = { error?: string; success?: string };
@@ -116,6 +117,43 @@ export async function requestChanges(_: ModerationResult, formData: FormData): P
   });
   revalidatePath("/admin");
   return { success: "Changes requested from the employer." };
+}
+
+
+export async function flagJobAction(_: ModerationResult, formData: FormData): Promise<ModerationResult> {
+  const admin = await requireAdmin("moderation");
+  const jobId = String(formData.get("jobId") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!jobId) return { error: "Missing job identifier." };
+  if (!reason) return { error: "A flag reason is required." };
+  const { data: job } = await supabaseAdmin
+    .from("jobs").select("id, status").eq("id", jobId).maybeSingle();
+  if (!job) return { error: "Job not found." };
+  await flagJob(jobId, admin.id, reason);
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id, action: "HIDE_JOB", entity: "job", entity_id: jobId,
+    new_value: { flag: "MANUAL_FLAG", reason },
+  });
+  revalidatePath("/admin");
+  return { success: "Job flagged for review." };
+}
+
+export async function dismissRiskFlagAction(_: ModerationResult, formData: FormData): Promise<ModerationResult> {
+  const admin = await requireAdmin("moderation");
+  const jobId = String(formData.get("jobId") ?? "");
+  const flagIndex = parseInt(String(formData.get("flagIndex") ?? ""), 10);
+  if (!jobId) return { error: "Missing job identifier." };
+  if (isNaN(flagIndex)) return { error: "Missing flag index." };
+  const { data: flags, error } = await supabaseAdmin
+    .from("risk_flags")
+    .select("id")
+    .eq("job_id", jobId)
+    .eq("resolved", false)
+    .order("created_at", { ascending: false });
+  if (error || !flags || !flags[flagIndex]) return { error: "Flag not found." };
+  await resolveFlag(flags[flagIndex].id, admin.id);
+  revalidatePath("/admin");
+  return { success: "Risk flag resolved." };
 }
 
 /** Admin logout (§46 audit). */

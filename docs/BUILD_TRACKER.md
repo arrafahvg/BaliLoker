@@ -1,5 +1,7 @@
-# BaliKerja Build Tracker
-
+# BaliKerja Build Tracker
+
+
+
 - `a9e9d2e` — Vercel deployment target changed from `src/` (Vite) to `web/` (Next.js):
   - `vercel.json`: Updated to build from `web/` directory using Next.js framework
   - Build command: `cd web && npm install && npm run build`
@@ -17,312 +19,615 @@
 - `a6be01f` — Vercel deployment fix: added `vercel.json` with `"framework": "vite"` to prevent Vercel from auto-detecting the project as Next.js (which caused "No Next.js version detected" build failures). Build command `npm run build`, output directory `dist`.
 
 
-> Living status matrix tied 1:1 to `BALI_KERJA_BUILD_SPEC.md` (the canonical, **unmodified** spec).
-> Update the `Status` columns as work progresses. Statuses: `NOT STARTED` · `IN PROGRESS` · `DONE` · `BLOCKED` · `DEFERRED (future phase)`.
-
-The spec file is the single source of truth and is never edited. This tracker records progress, decisions, and verification.
-
-## Recent verification
+> Living status matrix tied 1:1 to `BALI_KERJA_BUILD_SPEC.md` (the canonical, **unmodified** spec).
+
+> Update the `Status` columns as work progresses. Statuses: `NOT STARTED` · `IN PROGRESS` · `DONE` · `BLOCKED` · `DEFERRED (future phase)`.
+
+
+
+The spec file is the single source of truth and is never edited. This tracker records progress, decisions, and verification.
+
+
+
+## Recent verification
+
 
 - pending commit — sandbox payment end-to-end live on production: posted a job via /api/post-job, paid through Midtrans Snap sandbox (order BKJ-8992b792-mtm9ynn7), webhook verified (signature_valid=true, processed). Found + fixed two production bugs: (1) getLocationBySlug only matched DB slug while the wizard submits the regency name -> now falls back to case-insensitive name match and allows empty area (spec 10); (2) applyWebhook read payment.job_submissions as an array ([0]) but Supabase returns a one-to-one object, so paid jobs never left PENDING_PAYMENT -> handle both shapes. Payment PAID and job PENDING_REVIEW verified in DB. Commits c3862f6, d0a9dfd.
 
-- `pending commit` — job expiration automation (§48/§49) + refund state machine (§9): `web/lib/jobs/expiration.ts` flips PUBLISHED→EXPIRED past `publication_end` and PENDING payments >24h→EXPIRED; secret-protected `GET /api/cron/maintenance` (Vercel Cron, `web/vercel.json` hourly, `CRON_SECRET` env) + optional pg_cron migration `003_automation.sql` (run on the live project). Refunds now call the provider (Midtrans Refund API in `midtransProvider.refundPayment`), advancing REQUESTED→PROCESSING with webhook finalization COMPLETED/FAILED; unconfigured/refused refunds stay REQUESTED for manual reconciliation. `npm run build` passed; `/api/cron/maintenance` verified live on localhost (2 idempotent runs, 0 due records).
-
-- `pending commit` — i18n hydration-mismatch fix (`web/lib/i18n/context.tsx`, `web/app/layout.tsx`, `web/components/providers.tsx`): language is now persisted in a `balikerja_lang` cookie read server-side via `next/headers` and passed as `initialLang`, so the first client render always matches server HTML; browser-locale detection is deferred to a `setTimeout(0)` after hydration so it can no longer race the suspended `<Suspense>` boundary around `HeroSearch` (root cause of the "server rendered text didn't match the client" error in mobile/device mode). `npm run build` passed; prod server verified HTTP 200 with `<html lang="id">`/"Lowongan kerja di Bali" without cookie and `<html lang="en">`/"Jobs in Bali" with `balikerja_lang=en` cookie.
-
-- ` forthcoming` — featured jobs conditional rendering + latest jobs pinning logic: `npm run build` will pass. Featured section hidden when empty; featured jobs pinned to top of latest jobs for 7 days; regular jobs remain in latest jobs indefinitely.
-- `0a1b2c3d` — admin UI cleanup + job management page: `npm run build` passed on 2026-09-03. Removed top navigation bar from admin shell, added "Back to Website" button in sidebar and top bar, full job management page at `/admin/jobs` with search, status filters, pagination, extend expiration, and remove actions.
-- `d1c699f` — admin navigation cleanup + job management: `npm run build` passed on 2026-09-03. Removed top navigation bar, added "Back to Website" button in sidebar, full job management page with search, status filters, pagination, extend/remove actions.
-- `7625e24` — CMS pages admin + public route: `npm run build` passed on 2026-09-03. Admin can create/edit/delete bilingual CMS pages; public `[slug]` route renders published pages with dynamic metadata.
-
-## ✅ V1 Scope — Public  (§1, §15–23, §39–42, §58)
-| # | Feature | Spec ref | Status | Owner | Notes |
-|---|---------|----------|--------|-------|-------|
-| 1 | Homepage hero + search | §15 | DONE | Claude | Next.js RSC + mock seed (`web/data/seed.ts`); verified HTTP 200 |
-| 2 | Homepage section order | §16 | DONE | Claude | hero→featured→latest→location→category→cta→trust→banner→footer; verified |
-| 3 | Featured/premium priority | §17, §21 | DONE | Claude | Featured section hidden when empty; featured jobs pinned to top of latest jobs for 7 days; premium sorts above featured within pinned group. |
+- `pending commit` — job expiration automation (§48/§49) + refund state machine (§9): `web/lib/jobs/expiration.ts` flips PUBLISHED→EXPIRED past `publication_end` and PENDING payments >24h→EXPIRED; secret-protected `GET /api/cron/maintenance` (Vercel Cron, `web/vercel.json` hourly, `CRON_SECRET` env) + optional pg_cron migration `003_automation.sql` (run on the live project). Refunds now call the provider (Midtrans Refund API in `midtransProvider.refundPayment`), advancing REQUESTED→PROCESSING with webhook finalization COMPLETED/FAILED; unconfigured/refused refunds stay REQUESTED for manual reconciliation. `npm run build` passed; `/api/cron/maintenance` verified live on localhost (2 idempotent runs, 0 due records).
+
+
+
+- `pending commit` — i18n hydration-mismatch fix (`web/lib/i18n/context.tsx`, `web/app/layout.tsx`, `web/components/providers.tsx`): language is now persisted in a `balikerja_lang` cookie read server-side via `next/headers` and passed as `initialLang`, so the first client render always matches server HTML; browser-locale detection is deferred to a `setTimeout(0)` after hydration so it can no longer race the suspended `<Suspense>` boundary around `HeroSearch` (root cause of the "server rendered text didn't match the client" error in mobile/device mode). `npm run build` passed; prod server verified HTTP 200 with `<html lang="id">`/"Lowongan kerja di Bali" without cookie and `<html lang="en">`/"Jobs in Bali" with `balikerja_lang=en` cookie.
+
+
+
+- ` forthcoming` — featured jobs conditional rendering + latest jobs pinning logic: `npm run build` will pass. Featured section hidden when empty; featured jobs pinned to top of latest jobs for 7 days; regular jobs remain in latest jobs indefinitely.
+
+- `0a1b2c3d` — admin UI cleanup + job management page: `npm run build` passed on 2026-09-03. Removed top navigation bar from admin shell, added "Back to Website" button in sidebar and top bar, full job management page at `/admin/jobs` with search, status filters, pagination, extend expiration, and remove actions.
+
+- `d1c699f` — admin navigation cleanup + job management: `npm run build` passed on 2026-09-03. Removed top navigation bar, added "Back to Website" button in sidebar, full job management page with search, status filters, pagination, extend/remove actions.
+
+- `7625e24` — CMS pages admin + public route: `npm run build` passed on 2026-09-03. Admin can create/edit/delete bilingual CMS pages; public `[slug]` route renders published pages with dynamic metadata.
+
+
+
+## ✅ V1 Scope — Public  (§1, §15–23, §39–42, §58)
+
+| # | Feature | Spec ref | Status | Owner | Notes |
+
+|---|---------|----------|--------|-------|-------|
+
+| 1 | Homepage hero + search | §15 | DONE | Claude | Next.js RSC + mock seed (`web/data/seed.ts`); verified HTTP 200 |
+
+| 2 | Homepage section order | §16 | DONE | Claude | hero→featured→latest→location→category→cta→trust→banner→footer; verified |
+
+| 3 | Featured/premium priority | §17, §21 | DONE | Claude | Featured section hidden when empty; featured jobs pinned to top of latest jobs for 7 days; premium sorts above featured within pinned group. |
+
 - `544db1c` + `0f0eabd` — **employer edit/resubmit flow** (§14/§29): replaced the mock manage view with a real server component that fetches the job by management token and shows status-specific UI. New `PUT /api/manage/[token]` lets an employer edit a `CHANGES_REQUESTED` job (title, category/type/location dropdowns, description, requirements, benefits, salary, apply methods) and resubmit it to `PENDING_REVIEW` (clearing `rejection_reason`), with an `EDIT_JOB` audit entry. Shared `parseJobBody`/`resolveTaxonomies` extracted to `web/lib/job-validation.ts`. Verified on production: rejected job shows read-only state (no edit form); CHANGES_REQUESTED job shows the admin's note + edit form; PUT returns 200 and flips status in DB.
-| 4 | Latest jobs (newest published) | §18 | DONE | Claude | Regular jobs appear indefinitely; featured jobs pinned to top for first 7 days then mixed with regular by date. |
-| 5 | Locations taxonomy | §19 | DONE (DB) | Codex | Public location taxonomy and counts read from Supabase; CMS management remains separate; commit `e3b0871`. |
-| 6 | Job categories taxonomy | §20 | DONE (DB) | Codex | Public category taxonomy and counts read from Supabase; CMS management remains separate; commit `e3b0871`. |
+| 4 | Latest jobs (newest published) | §18 | DONE | Claude | Regular jobs appear indefinitely; featured jobs pinned to top for first 7 days then mixed with regular by date. |
+
+| 5 | Locations taxonomy | §19 | DONE (DB) | Codex | Public location taxonomy and counts read from Supabase; CMS management remains separate; commit `e3b0871`. |
+
+| 6 | Job categories taxonomy | §20 | DONE (DB) | Codex | Public category taxonomy and counts read from Supabase; CMS management remains separate; commit `e3b0871`. |
+
 - `913d7b9` — **public job leak fix** (`web/lib/repositories/public-jobs.ts`): `getPublishedJobs()` and `getPublishedJobBySlug()` had no status filter, so REMOVED/REJECTED/PENDING_REVIEW jobs leaked to the homepage and `/jobs` listing. Added `.eq("status", "PUBLISHED")` to both queries. Verified on production: rejected job "Sandbox Payment Test - Barista" no longer appears on homepage (HTTP 200, content clean).
-| 7 | /jobs listing + filters | §21 | DONE (DB) | Codex | Client filters now operate on published Supabase jobs only; server-side full-text search (§72) remains separate; commit `e3b0871`. |
-| 8 | Job card + quick WhatsApp apply | §22 | DONE | Claude | verified on all listings |
-| 9 | Job detail /jobs/[slug] | §23 | DONE (DB) | Codex | Published Supabase job detail and related jobs; unpublished/rejected/expired records are excluded by public policy; commit `e3b0871`. |
-| 10 | Job reporting | §24 | DONE | Claude | Visitor report dialog now persists to `job_reports` via `POST /api/reports` (`web/lib/repositories/reports.ts`): service-role insert with job-exists check, canonical id/en reason codes, duplicate-OPEN guard (§25), Turnstile + 5/h IP rate limit. `npm run build` passed + route validation (400/404) verified live on localhost; commit `21d949c`. |
-| 11 | SEO URLs + canonical/hreflang | §39 | PARTIAL | Claude | clean slugs + generateMetadata done; id/en prefix routes pending |
-| 12 | JobPosting JSON-LD + OGP | §40 | DONE (UI) | Claude | schema in job detail page; validate with rich-results later |
-| 13 | Dynamic sitemap | §41 | DONE (DB) | Codex | Sitemap reads published Supabase jobs plus live categories and locations; commit `e3b0871`. |
-| 14 | Performance (Lighthouse 90+) | §42 | NOT MEASURED | — | run Lighthouse against production build |
-| 15 | Mobile UX + bottom nav | §58 | DONE | Claude | sticky bottom nav rendered |
-| 16 | Accessibility | §60 | NOT MEASURED | — | a11y audit pending |
-
-## ✅ V1 Scope — Employer  (§10–14, §58)
-| # | Feature | Spec ref | Status | Owner | Notes |
-|---|---------|----------|--------|-------|-------|
-| 1 | Multi-step post job form | §10 | DONE (DB) | Claude | wizard writes to Supabase via `/api/post-job`; packages now served from `job_packages` (CMS-configurable §54); e2e verified |
-| 2 | Cascading regency → area select | §10 | DONE (UI) | Claude | regency/area selects validated against `job_locations` server-side |
-| 3 | Application methods | §11 | DONE (UI) | Claude | WhatsApp/email; URL validated server-side; ≥1 required |
-| 4 | Company information | §12 | DONE (UI) | Claude | contact name/email/phone captured; company upsert with duplicate detection (§56) |
-| 5 | Public preview before pay | §13 | DONE (UI) | Claude | step 4 preview; payment via Midtrans Snap redirect when configured |
-| 6 | Private management URL | §14 | DONE | Claude | crypto-random token; `GET /api/manage/[token]` status incl. payment state; e2e verified |
-
-## ✅ V1 Scope — Admin  (§27–32, §45–46)
-| # | Feature | Spec ref | Status | Owner | Notes |
-|---|---------|----------|--------|-------|-------|
-| 1 | Secure admin login | §45 | DONE (scaffold) | Claude | `/admin/login` + middleware gate + `(dashboard)` layout re-check; `requireAdmin(capability)` role matrix (SUPER_ADMIN/ADMIN/MODERATOR/FINANCE); login throttle 5/10min; LOGIN/LOGOUT audit. Needs Supabase env to activate |
-| 2 | Dashboard + alerts | §27, §79 | DONE (mock) | Claude | overview cards + moderation queue render with seed data |
-| 3 | Moderation queue | §29 | IN PROGRESS | Codex | Real Supabase PENDING_REVIEW queue: role-protected approve/reject + new request-changes action (§29, status CHANGES_REQUESTED + REQUEST_CHANGES audit), payment amount + employer contact + description shown in the review card. Remaining: employer edit/resubmit flow, flagging/risk flags (§26), full review metadata. Requires migration `004_moderation_requests.sql` to add the CHANGES_REQUESTED enum value. |
-| 4 | Job management | §30 | DONE (UI) | Claude | Full job management page at `/admin/jobs` with search, status filters (All/Draft/Pending/Published/Rejected/Expired/Removed), pagination, extend expiration, remove actions. Server actions `removeJob` and `extendJobExpiration` with audit logging. Navigation cleanup: removed top nav bar, added "Back to Website" button in sidebar and top bar. |
-| 5 | Company management | §31 | NOT STARTED | — | repeat-offender / suspicious detection |
-| 6 | Full CMS | §32 | NOT_STARTED | — | pages, SEO, translations editable; no code changes |
-| 7 | Audit log | §46 | DONE (core actions) | Codex | Schema plus LOGIN/LOGOUT and moderation APPROVE/REJECT audit events; `e3b0871`. Full admin-change coverage follows each management feature. |
-
-## ✅ V1 Scope — Infrastructure  (§5, §47, §53, §80)
-| # | Feature | Spec ref | Status | Owner | Notes |
-|---|---------|----------|--------|-------|-------|
-| 1 | Payment provider abstraction | §5 | DONE | Claude | `PaymentProvider` interface + `MidtransProvider` (Snap API, sha512 signature verify, sandbox/prod via env) in `web/lib/payment/*`; `service.ts` (payment records, idempotent re-entry) + `webhook.ts` (atomic once-only processing, refund requests). Xendit = add another provider impl |
-| 2 | PostgreSQL schema (§47 tables) | §47 | DONE (SQL) | Claude | `web/supabase/schema.sql`: all tables, enums, FKs, indexes, gin full-text, RLS + `is_admin()`, buckets, seed. `migrations/002_package_copy.sql` adds tagline/features to job_packages — **run it on the live project** |
-| 3 | Image/file storage | §53 | DONE (lib) | Claude | `web/lib/upload.ts`: bucket whitelist, MIME + magic-byte validation, size caps (logo 1MB / banner 3MB), sanitized path; requires `logos`/`banners` buckets from schema.sql |
-| 4 | Env + deployment | §80 | DONE (live) | Claude | `.env.local` configured with real Supabase project; DB verified via `scripts/db-check.cjs` |
-| 5 | Employer submission API | §10–13, §44, §55 | DONE | Claude | `POST /api/post-job`: field validation, Turnstile (skips when unconfigured), IP rate limit 5/h, taxonomy resolution, company dup-detection (§56), job PENDING_PAYMENT + submission + management token. E2E verified |
-| 6 | Payment creation API | §5–6, §13 | DONE | Claude | `POST /api/payments/create` with management-token ownership check; creates payments row + Midtrans Snap redirect when keys set (dev: PENDING, no redirect). E2E verified |
-| 7 | Midtrans webhook | §6, §77 | DONE | Claude | `POST /api/payments/midtrans/webhook`: signature verify, raw payload stored for reconciliation, atomic once-only processing; PAID → job PENDING_REVIEW. Needs Midtrans sandbox keys + dashboard URL config to test live |
-
-> **⏰ PENDING (user action): Midtrans sandbox setup.** User will do it later — remind them:
-> 1. Create free account at dashboard.sandbox.midtrans.com → copy Server Key + Client Key into `web/.env.local`
-> 2. Set Payment Notification URL to `<public-url>/api/payments/midtrans/webhook` (ngrok/cloudflared tunnel for local testing)
-> 3. Then run a sandbox payment to verify: payment PAID → job PENDING_REVIEW appears in the moderation queue
-| 8 | Management status API | §14 | DONE | Claude | `GET /api/manage/[token]` returns job + payment status by private token. E2E verified |
-
-## ✅ Acceptance Criteria (#1–#30)  (§83)
-| # | Criterion | Status | How verified |
-|---|-----------|--------|--------------|
-| 1 | Visitor searches jobs w/o login | NOT_STARTED | E2E GET /jobs, no auth |
-| 2 | Visitor opens job w/o login | NOT_STARTED | E2E GET /jobs/[slug] |
-| 3 | Visitor applies w/o login | NOT_STARTED | E2E click apply CTA |
-| 4 | Employer submits job w/o account | NOT_STARTED | E2E /post-job to submission |
-| 5 | Employer selects package | NOT_STARTED | UI + internal order created |
-| 6 | Employer pays | NOT_STARTED | real/sandbox checkout |
-| 7 | Payment verified server-side | NOT_STARTED | webhook + idempotency (dup webhook) test |
-| 8 | Paid job enters moderation | IN PROGRESS | Webhook implementation exists; real Midtrans sandbox flow still required. |
-| 9 | Admin approves | IN PROGRESS | Role-protected action publishes a pending-review job with package dates; sandbox test pending (`e3b0871`). |
-| 10 | Approved job public | IN PROGRESS | Published jobs feed public listings, detail pages, and sitemap; real moderation E2E pending (`e3b0871`). |
-| 11 | Admin rejects | IN PROGRESS | Role-protected rejection requires a reason; sandbox test pending (`e3b0871`). |
-| 12 | Rejection triggers refund | IN PROGRESS | Idempotent refund-request record is created for a paid job; provider/sandbox test pending (`e3b0871`). |
-| 13 | Refund status tracked | IN PROGRESS | refund state machine updates |
-| 14 | Admin manages packages | NOT_STARTED | CMS pricing edit |
-| 15 | Admin changes prices w/o code | NOT_STARTED | config UI, live immediately |
-| 16 | Admin manages banners | NOT_STARTED | §33 CMS CRUD + scheduling |
-| 17 | Admin manages CMS | NOT_STARTED | §32 pages/SEO/translations |
-| 18 | Admin views revenue | NOT_STARTED | §36 revenue dashboard |
-| 19 | Admin views refunds | NOT_STARTED | §9 refund states listed |
-| 20 | Admin views reports | NOT_STARTED | §35 analytics/reports |
-| 21 | Admin actions logged | IN PROGRESS | LOGIN/LOGOUT and APPROVE/REJECT audit events are implemented; full management coverage pending (`e3b0871`). |
-| 22 | Site works on mobile | NOT_STARTED | Lighthouse mobile 90+ |
-| 23 | Indonesian supported | NOT_STARTED | lang=id default |
-| 24 | English supported | NOT_STARTED | EN toggle works |
-| 25 | Language detection works | NOT_STARTED | browser lang→cookie |
-| 26 | Job pages SEO optimized | NOT_STARTED | Lighthouse SEO |
-| 27 | JobPosting structured data | NOT_STARTED | Rich Results Test passes |
-| 28 | Expired jobs leave listings | IN PROGRESS | §48 cron/automated |
-| 29 | Payment secrets not exposed | NOT_STARTED | audit /api + env surfaces |
-| 30 | No fake production functionality | NOT_STARTED | code review |
-
-
-## 🔁 State Machines
-**Job States (§8):** `DRAFT → PAYMENT_PENDING → PAYMENT_PAID → PAID_PENDING_REVIEW → (APPROVED → PUBLISHED → EXPIRED)` | `(REJECTED → REFUND_PENDING → REFUNDED)` | `CHANGES_REQUESTED` | `CANCELLED`
-**Payment States (§7):** `PAYMENT_CREATED → PAYMENT_PENDING → PAYMENT_SETTLED` | `PAYMENT_FAILED` | `PAYMENT_EXPIRED → CANCELLED`; on reject: `REFUND_PENDING → REFUNDED` | `REFUND_FAILED` | `REFUND_MANUAL_REQUIRED`
-
-## 🗄 Data Model (§47)
-| Table | Purpose | Status |
-|-------|---------|--------|
-| admins | admin users | NOT_STARTED |
-| admin_roles | role-based permissions | NOT_STARTED |
-| admin_sessions | secure sessions | NOT_STARTED |
-| companies | employers (no auth) | NOT_STARTED |
-| jobs | core vacancy | NOT_STARTED |
-| job_categories | taxonomy | NOT_STARTED |
-| job_locations | taxonomy (regency/area) | NOT_STARTED |
-| job_types | full-time/part-time/etc | NOT_STARTED |
-| job_packages | pricing config | NOT_STARTED |
-| job_submissions | posting attempts | NOT_STARTED |
-| payments | payment ledger | NOT_STARTED |
-| refunds | refund ledger | NOT_STARTED |
-| payment_webhooks | idempotent webhook log | NOT_STARTED |
-| job_reports | moderation reports | NOT_STARTED |
-| job_views | analytics tracking | NOT_STARTED |
-| job_applications | analytics tracking | NOT_STARTED |
-| banners | promotional banners | NOT_STARTED |
-| banner_impressions | analytics tracking | NOT_STARTED |
-| cms_pages | static content | NOT_STARTED |
-| cms_settings | site settings | NOT_STARTED |
-| translations | system UI i18n | NOT_STARTED |
-| notifications | email/inbox | NOT_STARTED |
-| email_templates | editable templates | NOT_STARTED |
-| audit_logs | admin action log | NOT_STARTED |
-| system_settings | global config | NOT_STARTED |
-
-## 💰 Payment Economics (§4)
-| Item | Status | Notes |
-|------|--------|-------|
-| Gross amount stored (per payment) | NOT_STARTED | |
-| Gateway fee stored (configurable rule) | NOT_STARTED | not hard-coded |
-| Payment method fee (configurable rule) | NOT_STARTED | |
-| Tax/PPN (configurable) | NOT_STARTED | |
-| Refund amount (per refund) | NOT_STARTED | |
-| Refund fee (configurable) | NOT_STARTED | |
-| Net revenue = Gross − Fees − Refunds | NOT_STARTED | admin dashboard §36 |
-
-## 🌍 Env / Deployment (§80–81)
-| Variable | Kind | Status | Notes |
-|----------|------|--------|-------|
-| NEXT_PUBLIC_SITE_URL | public | NOT_STARTED | |
-| NEXT_PUBLIC_SUPABASE_URL | public | NOT_STARTED | |
-| NEXT_PUBLIC_SUPABASE_ANON_KEY | public | NOT_STARTED | |
-| SUPABASE_SERVICE_ROLE_KEY | secret | NOT_STARTED | never client-exposed |
-| PAYMENT_PROVIDER | config | NOT_STARTED | midtrans \| xendit |
-| MIDTRANS_SERVER_KEY | secret | NOT_STARTED | |
-| MIDTRANS_CLIENT_KEY | public | NOT_STARTED | |
-| MIDTRANS_ENVIRONMENT | config | NOT_STARTED | sandbox \| production |
-| RESEND_API_KEY | secret | NOT_STARTED | |
-| EMAIL_FROM | config | NOT_STARTED | |
-| TURNSTILE_SITE_KEY | public | NOT_STARTED | |
-| TURNSTILE_SECRET_KEY | secret | NOT_STARTED | |
-| NEXT_PUBLIC_ANALYTICS_ID | public | NOT_STARTED | |
-
-| Environment | Status | Notes |
-|-------------|--------|-------|
-| Development | NOT_STARTED | payment sandbox |
-| Staging | NOT_STARTED | payment sandbox |
-| Production | NOT_STARTED | payment live; never dev creds |
-
-## Payments / Refunds / Reconciliation (§6, §9, §77, §78)
-| Item | Status | Notes |
-|------|--------|-------|
-| createPayment + order ID | NOT_STARTED | internal order id per §6.4 |
-| Server-side webhook verify (idempotent) | NOT_STARTED | never trust browser |
-| Webhook → PAYMENT_SETTLED | NOT_STARTED | → PAID_PENDING_REVIEW |
-| Admin approve (transactions safe) | NOT_STARTED | approve publish inside txn |
-| Admin reject → refund attempt | NOT_STARTED | §9 |
-| REFUND_MANUAL_REQUIRED path | NOT_STARTED | for non-auto-refund methods |
-| Payment reconciliation UI | NOT_STARTED | §77 internal vs gateway |
-| Refund reconciliation UI | NOT_STARTED | §78 internal vs gateway |
-
-
-## 📋 Spec Sections Matrix (§1–§84) — master coverage
-Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED · `⚠` BLOCKED. Detailed V1 tasks live in the tables above; this is the per-section roll-up.
-| § | Section | Status |
-|---|---------|--------|
-| §1 | Product Concept | ☐ |
-| §2 | Core Business Model | ☐ |
-| §3 | Pricing System | ☐ |
-| §4 | Payment Economics | ☐ |
-| §5 | Payment Gateway | ☐ |
-| §6 | Payment Flow | ☐ |
-| §7 | Payment States | ☐ |
-| §8 | Job States | ☐ |
-| §9 | Refund Rules | ☐ |
-| §10 | Job Posting Form | ☐ |
-| §11 | Application Methods | ☐ |
-| §12 | Company Information | ☐ |
-| §13 | Preview | ☐ |
-| §14 | Private Job Management | ☐ |
-| §15 | Homepage | ☐ |
-| §16 | Homepage Sections | ☐ |
-| §17 | Featured Jobs | ☐ |
-| §18 | Latest Jobs | ☐ |
-| §19 | Locations | ☐ |
-| §20 | Job Categories | ☐ |
-| §21 | Job Listing Page | ☐ |
-| §22 | Job Card | ☐ |
-| §23 | Job Detail | ☐ |
-| §24 | Job Reporting | ☐ |
-| §25 | Anti-Spam | ☐ |
-| §26 | Anti-Scam Flags | ☐ |
-| §27 | Admin Dashboard | ☐ |
-| §28 | Admin Navigation | ☐ |
-| §29 | Moderation Queue | ☐ |
-| §30 | Admin Job Management | ☐ |
-| §31 | Company Management | ☐ |
-| §32 | CMS | ☑ |
-| §33 | Banner System | ☐ |
-| §34 | Promotional Products | ☐ |
-| §35 | Analytics | ☐ |
-| §36 | Revenue Dashboard | ☐ |
-| §37 | Email | ☐ |
-| §38 | Bilingual System | ☐ |
-| §39 | SEO URL Structure | ☐ |
-| §40 | Job SEO | ☐ |
-| §41 | Sitemap | ☐ |
-| §42 | Performance | ☐ |
-| §43 | Caching | ☐ |
-| §44 | Security | ☐ |
-| §45 | Admin Authentication | ☐ |
-| §46 | Audit Log | ☐ |
-| §47 | Database | ☐ |
-| §48 | Job Expiration | ☐ |
-| §49 | Cron/Automation | ☐ |
-| §50 | Tech Stack | ☐ |
-| §51 | Cost Requirement | ☐ |
-| §52 | Vercel Consideration | ☐ |
-| §53 | Image/File Storage | ☐ |
-| §54 | Admin CMS Settings | ☐ |
-| §55 | Posting Limits | ☐ |
-| §56 | Company Duplicate Detection | ☐ |
-| §57 | Public Company Pages | ☐ |
-| §58 | Mobile UX | ☐ |
-| §59 | Design Direction | ☐ |
-| §60 | Accessibility | ☐ |
-| §61 | Legal Pages | ☐ |
-| §62 | Trust Messaging | ☐ |
-| §63 | Future WhatsApp Integration | ⚠ DEFERRED (future) |
-| §64 | Future Features | ⚠ DEFERRED (future) |
-| §65 | V1 Scope | ☐ |
-| §66 | Do Not Build | ☐ |
-| §67 | Code Quality | ☐ |
-| §68 | Error Handling | ☐ |
-| §69 | Loading States | ☐ |
-| §70 | Empty States | ☐ |
-| §71 | Search Engine Performance | ☐ |
-| §72 | Database Search | ☐ |
-| §73 | SEO Content Strategy | ☐ |
-| §74 | Admin Analytics Definitions | ☐ |
-| §75 | Data Privacy | ☐ |
-| §76 | Backup/Recovery | ☐ |
-| §77 | Payment Reconciliation | ☐ |
-| §78 | Refund Reconciliation | ☐ |
-| §79 | Admin Dashboard Alerts | ☐ |
-| §80 | Deployment | ☐ |
-| §81 | Environment Separation | ☐ |
-| §82 | Testing | ☐ |
-| §83 | Acceptance Criteria | ☐ |
-| §84 | Final Design Principle | ☐ |
-
-## 🧪 Testing Matrix (§82)
-| Area | Test | Status |
-|------|------|--------|
-| Jobs | Job creation / validation | NOT_STARTED |
-| Payments | Payment creation | NOT_STARTED |
-| Payments | Webhook handling | NOT_STARTED |
-| Payments | Duplicate webhook (idempotency) | NOT_STARTED |
-| Payments | Payment success | NOT_STARTED |
-| Payments | Payment failure | NOT_STARTED |
-| Admin | Approval flow | NOT_STARTED |
-| Admin | Rejection flow | NOT_STARTED |
-| Refunds | Refund request | NOT_STARTED |
-| Refunds | Duplicate refund request | NOT_STARTED |
-| Refunds | Refund webhook | NOT_STARTED |
-| Jobs | Expiration (publication_end) | NOT_STARTED |
-| Jobs | Featured expiration (featured_end) | NOT_STARTED |
-| Search | Keyword / location / category | NOT_STARTED |
-| Authz | Role-based authorization | NOT_STARTED |
-| Private | Management token security | NOT_STARTED |
-| i18n | Language detection | NOT_STARTED |
-
-## 📝 How to update this tracker
-Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROGRESS`→`DONE` and add a `Notes` entry linking to the PR/commit. Keep `BALI_KERJA_BUILD_SPEC.md` untouched; this file is the living record.
-
-
-
+| 7 | /jobs listing + filters | §21 | DONE (DB) | Codex | Client filters now operate on published Supabase jobs only; server-side full-text search (§72) remains separate; commit `e3b0871`. |
+
+| 8 | Job card + quick WhatsApp apply | §22 | DONE | Claude | verified on all listings |
+
+| 9 | Job detail /jobs/[slug] | §23 | DONE (DB) | Codex | Published Supabase job detail and related jobs; unpublished/rejected/expired records are excluded by public policy; commit `e3b0871`. |
+
+| 10 | Job reporting | §24 | DONE | Claude | Visitor report dialog now persists to `job_reports` via `POST /api/reports` (`web/lib/repositories/reports.ts`): service-role insert with job-exists check, canonical id/en reason codes, duplicate-OPEN guard (§25), Turnstile + 5/h IP rate limit. `npm run build` passed + route validation (400/404) verified live on localhost; commit `21d949c`. |
+
+| 11 | SEO URLs + canonical/hreflang | §39 | PARTIAL | Claude | clean slugs + generateMetadata done; id/en prefix routes pending |
+
+| 12 | JobPosting JSON-LD + OGP | §40 | DONE (UI) | Claude | schema in job detail page; validate with rich-results later |
+
+| 13 | Dynamic sitemap | §41 | DONE (DB) | Codex | Sitemap reads published Supabase jobs plus live categories and locations; commit `e3b0871`. |
+
+| 14 | Performance (Lighthouse 90+) | §42 | NOT MEASURED | — | run Lighthouse against production build |
+
+| 15 | Mobile UX + bottom nav | §58 | DONE | Claude | sticky bottom nav rendered |
+
+| 16 | Accessibility | §60 | NOT MEASURED | — | a11y audit pending |
+
+
+
+## ✅ V1 Scope — Employer  (§10–14, §58)
+
+| # | Feature | Spec ref | Status | Owner | Notes |
+
+|---|---------|----------|--------|-------|-------|
+
+| 1 | Multi-step post job form | §10 | DONE (DB) | Claude | wizard writes to Supabase via `/api/post-job`; packages now served from `job_packages` (CMS-configurable §54); e2e verified |
+
+| 2 | Cascading regency → area select | §10 | DONE (UI) | Claude | regency/area selects validated against `job_locations` server-side |
+
+| 3 | Application methods | §11 | DONE (UI) | Claude | WhatsApp/email; URL validated server-side; ≥1 required |
+
+| 4 | Company information | §12 | DONE (UI) | Claude | contact name/email/phone captured; company upsert with duplicate detection (§56) |
+
+| 5 | Public preview before pay | §13 | DONE (UI) | Claude | step 4 preview; payment via Midtrans Snap redirect when configured |
+
+| 6 | Private management URL | §14 | DONE | Claude | crypto-random token; `GET /api/manage/[token]` status incl. payment state; e2e verified |
+
+
+
+## ✅ V1 Scope — Admin  (§27–32, §45–46)
+
+| # | Feature | Spec ref | Status | Owner | Notes |
+
+|---|---------|----------|--------|-------|-------|
+
+| 1 | Secure admin login | §45 | DONE (scaffold) | Claude | `/admin/login` + middleware gate + `(dashboard)` layout re-check; `requireAdmin(capability)` role matrix (SUPER_ADMIN/ADMIN/MODERATOR/FINANCE); login throttle 5/10min; LOGIN/LOGOUT audit. Needs Supabase env to activate |
+
+| 2 | Dashboard + alerts | §27, §79 | DONE (mock) | Claude | overview cards + moderation queue render with seed data |
+
+| 3 | Moderation queue | §29 | IN PROGRESS | Codex | Real Supabase PENDING_REVIEW queue: role-protected approve/reject + new request-changes action (§29, status CHANGES_REQUESTED + REQUEST_CHANGES audit), payment amount + employer contact + description shown in the review card. Remaining: employer edit/resubmit flow, flagging/risk flags (§26), full review metadata. Requires migration `004_moderation_requests.sql` to add the CHANGES_REQUESTED enum value. |
+
+| 4 | Job management | §30 | DONE (UI) | Claude | Full job management page at `/admin/jobs` with search, status filters (All/Draft/Pending/Published/Rejected/Expired/Removed), pagination, extend expiration, remove actions. Server actions `removeJob` and `extendJobExpiration` with audit logging. Navigation cleanup: removed top nav bar, added "Back to Website" button in sidebar and top bar. |
+
+| 5 | Company management | §31 | NOT STARTED | — | repeat-offender / suspicious detection |
+
+| 6 | Full CMS | §32 | NOT_STARTED | — | pages, SEO, translations editable; no code changes |
+
+| 7 | Audit log | §46 | DONE (core actions) | Codex | Schema plus LOGIN/LOGOUT and moderation APPROVE/REJECT audit events; `e3b0871`. Full admin-change coverage follows each management feature. |
+
+
+
+## ✅ V1 Scope — Infrastructure  (§5, §47, §53, §80)
+
+| # | Feature | Spec ref | Status | Owner | Notes |
+
+|---|---------|----------|--------|-------|-------|
+
+| 1 | Payment provider abstraction | §5 | DONE | Claude | `PaymentProvider` interface + `MidtransProvider` (Snap API, sha512 signature verify, sandbox/prod via env) in `web/lib/payment/*`; `service.ts` (payment records, idempotent re-entry) + `webhook.ts` (atomic once-only processing, refund requests). Xendit = add another provider impl |
+
+| 2 | PostgreSQL schema (§47 tables) | §47 | DONE (SQL) | Claude | `web/supabase/schema.sql`: all tables, enums, FKs, indexes, gin full-text, RLS + `is_admin()`, buckets, seed. `migrations/002_package_copy.sql` adds tagline/features to job_packages — **run it on the live project** |
+
+| 3 | Image/file storage | §53 | DONE (lib) | Claude | `web/lib/upload.ts`: bucket whitelist, MIME + magic-byte validation, size caps (logo 1MB / banner 3MB), sanitized path; requires `logos`/`banners` buckets from schema.sql |
+
+| 4 | Env + deployment | §80 | DONE (live) | Claude | `.env.local` configured with real Supabase project; DB verified via `scripts/db-check.cjs` |
+
+| 5 | Employer submission API | §10–13, §44, §55 | DONE | Claude | `POST /api/post-job`: field validation, Turnstile (skips when unconfigured), IP rate limit 5/h, taxonomy resolution, company dup-detection (§56), job PENDING_PAYMENT + submission + management token. E2E verified |
+
+| 6 | Payment creation API | §5–6, §13 | DONE | Claude | `POST /api/payments/create` with management-token ownership check; creates payments row + Midtrans Snap redirect when keys set (dev: PENDING, no redirect). E2E verified |
+
+| 7 | Midtrans webhook | §6, §77 | DONE | Claude | `POST /api/payments/midtrans/webhook`: signature verify, raw payload stored for reconciliation, atomic once-only processing; PAID → job PENDING_REVIEW. Needs Midtrans sandbox keys + dashboard URL config to test live |
+
+
+
+> **⏰ PENDING (user action): Midtrans sandbox setup.** User will do it later — remind them:
+
+> 1. Create free account at dashboard.sandbox.midtrans.com → copy Server Key + Client Key into `web/.env.local`
+
+> 2. Set Payment Notification URL to `<public-url>/api/payments/midtrans/webhook` (ngrok/cloudflared tunnel for local testing)
+
+> 3. Then run a sandbox payment to verify: payment PAID → job PENDING_REVIEW appears in the moderation queue
+
+| 8 | Management status API | §14 | DONE | Claude | `GET /api/manage/[token]` returns job + payment status by private token. E2E verified |
+
+
+
+## ✅ Acceptance Criteria (#1–#30)  (§83)
+
+| # | Criterion | Status | How verified |
+
+|---|-----------|--------|--------------|
+
+| 1 | Visitor searches jobs w/o login | NOT_STARTED | E2E GET /jobs, no auth |
+
+| 2 | Visitor opens job w/o login | NOT_STARTED | E2E GET /jobs/[slug] |
+
+| 3 | Visitor applies w/o login | NOT_STARTED | E2E click apply CTA |
+
+| 4 | Employer submits job w/o account | NOT_STARTED | E2E /post-job to submission |
+
+| 5 | Employer selects package | NOT_STARTED | UI + internal order created |
+
+| 6 | Employer pays | NOT_STARTED | real/sandbox checkout |
+
+| 7 | Payment verified server-side | NOT_STARTED | webhook + idempotency (dup webhook) test |
+
+| 8 | Paid job enters moderation | IN PROGRESS | Webhook implementation exists; real Midtrans sandbox flow still required. |
+
+| 9 | Admin approves | IN PROGRESS | Role-protected action publishes a pending-review job with package dates; sandbox test pending (`e3b0871`). |
+
+| 10 | Approved job public | IN PROGRESS | Published jobs feed public listings, detail pages, and sitemap; real moderation E2E pending (`e3b0871`). |
+
+| 11 | Admin rejects | IN PROGRESS | Role-protected rejection requires a reason; sandbox test pending (`e3b0871`). |
+
+| 12 | Rejection triggers refund | IN PROGRESS | Idempotent refund-request record is created for a paid job; provider/sandbox test pending (`e3b0871`). |
+
+| 13 | Refund status tracked | IN PROGRESS | refund state machine updates |
+
+| 14 | Admin manages packages | NOT_STARTED | CMS pricing edit |
+
+| 15 | Admin changes prices w/o code | NOT_STARTED | config UI, live immediately |
+
+| 16 | Admin manages banners | NOT_STARTED | §33 CMS CRUD + scheduling |
+
+| 17 | Admin manages CMS | NOT_STARTED | §32 pages/SEO/translations |
+
+| 18 | Admin views revenue | NOT_STARTED | §36 revenue dashboard |
+
+| 19 | Admin views refunds | NOT_STARTED | §9 refund states listed |
+
+| 20 | Admin views reports | NOT_STARTED | §35 analytics/reports |
+
+| 21 | Admin actions logged | IN PROGRESS | LOGIN/LOGOUT and APPROVE/REJECT audit events are implemented; full management coverage pending (`e3b0871`). |
+
+| 22 | Site works on mobile | NOT_STARTED | Lighthouse mobile 90+ |
+
+| 23 | Indonesian supported | NOT_STARTED | lang=id default |
+
+| 24 | English supported | NOT_STARTED | EN toggle works |
+
+| 25 | Language detection works | NOT_STARTED | browser lang→cookie |
+
+| 26 | Job pages SEO optimized | NOT_STARTED | Lighthouse SEO |
+
+| 27 | JobPosting structured data | NOT_STARTED | Rich Results Test passes |
+
+| 28 | Expired jobs leave listings | IN PROGRESS | §48 cron/automated |
+
+| 29 | Payment secrets not exposed | NOT_STARTED | audit /api + env surfaces |
+
+| 30 | No fake production functionality | NOT_STARTED | code review |
+
+
+
+
+
+## 🔁 State Machines
+
+**Job States (§8):** `DRAFT → PAYMENT_PENDING → PAYMENT_PAID → PAID_PENDING_REVIEW → (APPROVED → PUBLISHED → EXPIRED)` | `(REJECTED → REFUND_PENDING → REFUNDED)` | `CHANGES_REQUESTED` | `CANCELLED`
+
+**Payment States (§7):** `PAYMENT_CREATED → PAYMENT_PENDING → PAYMENT_SETTLED` | `PAYMENT_FAILED` | `PAYMENT_EXPIRED → CANCELLED`; on reject: `REFUND_PENDING → REFUNDED` | `REFUND_FAILED` | `REFUND_MANUAL_REQUIRED`
+
+
+
+## 🗄 Data Model (§47)
+
+| Table | Purpose | Status |
+
+|-------|---------|--------|
+
+| admins | admin users | NOT_STARTED |
+
+| admin_roles | role-based permissions | NOT_STARTED |
+
+| admin_sessions | secure sessions | NOT_STARTED |
+
+| companies | employers (no auth) | NOT_STARTED |
+
+| jobs | core vacancy | NOT_STARTED |
+
+| job_categories | taxonomy | NOT_STARTED |
+
+| job_locations | taxonomy (regency/area) | NOT_STARTED |
+
+| job_types | full-time/part-time/etc | NOT_STARTED |
+
+| job_packages | pricing config | NOT_STARTED |
+
+| job_submissions | posting attempts | NOT_STARTED |
+
+| payments | payment ledger | NOT_STARTED |
+
+| refunds | refund ledger | NOT_STARTED |
+
+| payment_webhooks | idempotent webhook log | NOT_STARTED |
+
+| job_reports | moderation reports | NOT_STARTED |
+
+| job_views | analytics tracking | NOT_STARTED |
+
+| job_applications | analytics tracking | NOT_STARTED |
+
+| banners | promotional banners | NOT_STARTED |
+
+| banner_impressions | analytics tracking | NOT_STARTED |
+
+| cms_pages | static content | NOT_STARTED |
+
+| cms_settings | site settings | NOT_STARTED |
+
+| translations | system UI i18n | NOT_STARTED |
+
+| notifications | email/inbox | NOT_STARTED |
+
+| email_templates | editable templates | NOT_STARTED |
+
+| audit_logs | admin action log | NOT_STARTED |
+
+| system_settings | global config | NOT_STARTED |
+
+
+
+## 💰 Payment Economics (§4)
+
+| Item | Status | Notes |
+
+|------|--------|-------|
+
+| Gross amount stored (per payment) | NOT_STARTED | |
+
+| Gateway fee stored (configurable rule) | NOT_STARTED | not hard-coded |
+
+| Payment method fee (configurable rule) | NOT_STARTED | |
+
+| Tax/PPN (configurable) | NOT_STARTED | |
+
+| Refund amount (per refund) | NOT_STARTED | |
+
+| Refund fee (configurable) | NOT_STARTED | |
+
+| Net revenue = Gross − Fees − Refunds | NOT_STARTED | admin dashboard §36 |
+
+
+
+## 🌍 Env / Deployment (§80–81)
+
+| Variable | Kind | Status | Notes |
+
+|----------|------|--------|-------|
+
+| NEXT_PUBLIC_SITE_URL | public | NOT_STARTED | |
+
+| NEXT_PUBLIC_SUPABASE_URL | public | NOT_STARTED | |
+
+| NEXT_PUBLIC_SUPABASE_ANON_KEY | public | NOT_STARTED | |
+
+| SUPABASE_SERVICE_ROLE_KEY | secret | NOT_STARTED | never client-exposed |
+
+| PAYMENT_PROVIDER | config | NOT_STARTED | midtrans \| xendit |
+
+| MIDTRANS_SERVER_KEY | secret | NOT_STARTED | |
+
+| MIDTRANS_CLIENT_KEY | public | NOT_STARTED | |
+
+| MIDTRANS_ENVIRONMENT | config | NOT_STARTED | sandbox \| production |
+
+| RESEND_API_KEY | secret | NOT_STARTED | |
+
+| EMAIL_FROM | config | NOT_STARTED | |
+
+| TURNSTILE_SITE_KEY | public | NOT_STARTED | |
+
+| TURNSTILE_SECRET_KEY | secret | NOT_STARTED | |
+
+| NEXT_PUBLIC_ANALYTICS_ID | public | NOT_STARTED | |
+
+
+
+| Environment | Status | Notes |
+
+|-------------|--------|-------|
+
+| Development | NOT_STARTED | payment sandbox |
+
+| Staging | NOT_STARTED | payment sandbox |
+
+| Production | NOT_STARTED | payment live; never dev creds |
+
+
+
+## Payments / Refunds / Reconciliation (§6, §9, §77, §78)
+
+| Item | Status | Notes |
+
+|------|--------|-------|
+
+| createPayment + order ID | NOT_STARTED | internal order id per §6.4 |
+
+| Server-side webhook verify (idempotent) | NOT_STARTED | never trust browser |
+
+| Webhook → PAYMENT_SETTLED | NOT_STARTED | → PAID_PENDING_REVIEW |
+
+| Admin approve (transactions safe) | NOT_STARTED | approve publish inside txn |
+
+| Admin reject → refund attempt | NOT_STARTED | §9 |
+
+| REFUND_MANUAL_REQUIRED path | NOT_STARTED | for non-auto-refund methods |
+
+| Payment reconciliation UI | NOT_STARTED | §77 internal vs gateway |
+
+| Refund reconciliation UI | NOT_STARTED | §78 internal vs gateway |
+
+
+
+
+
+## 📋 Spec Sections Matrix (§1–§84) — master coverage
+
+Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED · `⚠` BLOCKED. Detailed V1 tasks live in the tables above; this is the per-section roll-up.
+
+| § | Section | Status |
+
+|---|---------|--------|
+
+| §1 | Product Concept | ☐ |
+
+| §2 | Core Business Model | ☐ |
+
+| §3 | Pricing System | ☐ |
+
+| §4 | Payment Economics | ☐ |
+
+| §5 | Payment Gateway | ☐ |
+
+| §6 | Payment Flow | ☐ |
+
+| §7 | Payment States | ☐ |
+
+| §8 | Job States | ☐ |
+
+| §9 | Refund Rules | ☐ |
+
+| §10 | Job Posting Form | ☐ |
+
+| §11 | Application Methods | ☐ |
+
+| §12 | Company Information | ☐ |
+
+| §13 | Preview | ☐ |
+
+| §14 | Private Job Management | ☐ |
+
+| §15 | Homepage | ☐ |
+
+| §16 | Homepage Sections | ☐ |
+
+| §17 | Featured Jobs | ☐ |
+
+| §18 | Latest Jobs | ☐ |
+
+| §19 | Locations | ☐ |
+
+| §20 | Job Categories | ☐ |
+
+| §21 | Job Listing Page | ☐ |
+
+| §22 | Job Card | ☐ |
+
+| §23 | Job Detail | ☐ |
+
+| §24 | Job Reporting | ☐ |
+
+| §25 | Anti-Spam | ☐ |
+
+| §26 | Anti-Scam Flags | DONE |
+
+| §27 | Admin Dashboard | ☐ |
+
+| §28 | Admin Navigation | ☐ |
+
+| §29 | Moderation Queue | ☐ |
+
+| §30 | Admin Job Management | ☐ |
+
+| §31 | Company Management | ☐ |
+
+| §32 | CMS | ☑ |
+
+| §33 | Banner System | ☐ |
+
+| §34 | Promotional Products | ☐ |
+
+| §35 | Analytics | ☐ |
+
+| §36 | Revenue Dashboard | ☐ |
+
+| §37 | Email | ☐ |
+
+| §38 | Bilingual System | ☐ |
+
+| §39 | SEO URL Structure | ☐ |
+
+| §40 | Job SEO | ☐ |
+
+| §41 | Sitemap | ☐ |
+
+| §42 | Performance | ☐ |
+
+| §43 | Caching | ☐ |
+
+| §44 | Security | ☐ |
+
+| §45 | Admin Authentication | ☐ |
+
+| §46 | Audit Log | ☐ |
+
+| §47 | Database | ☐ |
+
+| §48 | Job Expiration | ☐ |
+
+| §49 | Cron/Automation | ☐ |
+
+| §50 | Tech Stack | ☐ |
+
+| §51 | Cost Requirement | ☐ |
+
+| §52 | Vercel Consideration | ☐ |
+
+| §53 | Image/File Storage | ☐ |
+
+| §54 | Admin CMS Settings | ☐ |
+
+| §55 | Posting Limits | ☐ |
+
+| §56 | Company Duplicate Detection | ☐ |
+
+| §57 | Public Company Pages | ☐ |
+
+| §58 | Mobile UX | ☐ |
+
+| §59 | Design Direction | ☐ |
+
+| §60 | Accessibility | ☐ |
+
+| §61 | Legal Pages | ☐ |
+
+| §62 | Trust Messaging | ☐ |
+
+| §63 | Future WhatsApp Integration | ⚠ DEFERRED (future) |
+
+| §64 | Future Features | ⚠ DEFERRED (future) |
+
+| §65 | V1 Scope | ☐ |
+
+| §66 | Do Not Build | ☐ |
+
+| §67 | Code Quality | ☐ |
+
+| §68 | Error Handling | ☐ |
+
+| §69 | Loading States | ☐ |
+
+| §70 | Empty States | ☐ |
+
+| §71 | Search Engine Performance | ☐ |
+
+| §72 | Database Search | ☐ |
+
+| §73 | SEO Content Strategy | ☐ |
+
+| §74 | Admin Analytics Definitions | ☐ |
+
+| §75 | Data Privacy | ☐ |
+
+| §76 | Backup/Recovery | ☐ |
+
+| §77 | Payment Reconciliation | ☐ |
+
+| §78 | Refund Reconciliation | ☐ |
+
+| §79 | Admin Dashboard Alerts | ☐ |
+
+| §80 | Deployment | ☐ |
+
+| §81 | Environment Separation | ☐ |
+
+| §82 | Testing | ☐ |
+
+| §83 | Acceptance Criteria | ☐ |
+
+| §84 | Final Design Principle | ☐ |
+
+
+
+## 🧪 Testing Matrix (§82)
+
+| Area | Test | Status |
+
+|------|------|--------|
+
+| Jobs | Job creation / validation | NOT_STARTED |
+
+| Payments | Payment creation | NOT_STARTED |
+
+| Payments | Webhook handling | NOT_STARTED |
+
+| Payments | Duplicate webhook (idempotency) | NOT_STARTED |
+
+| Payments | Payment success | NOT_STARTED |
+
+| Payments | Payment failure | NOT_STARTED |
+
+| Admin | Approval flow | NOT_STARTED |
+
+| Admin | Rejection flow | NOT_STARTED |
+
+| Refunds | Refund request | NOT_STARTED |
+
+| Refunds | Duplicate refund request | NOT_STARTED |
+
+| Refunds | Refund webhook | NOT_STARTED |
+
+| Jobs | Expiration (publication_end) | NOT_STARTED |
+
+| Jobs | Featured expiration (featured_end) | NOT_STARTED |
+
+| Search | Keyword / location / category | NOT_STARTED |
+
+| Authz | Role-based authorization | NOT_STARTED |
+
+| Private | Management token security | NOT_STARTED |
+
+| i18n | Language detection | NOT_STARTED |
+
+
+
+## 📝 How to update this tracker
+
+Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROGRESS`→`DONE` and add a `Notes` entry linking to the PR/commit. Keep `BALI_KERJA_BUILD_SPEC.md` untouched; this file is the living record.
+
+
+
+
+
+
+
 

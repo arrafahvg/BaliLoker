@@ -5,7 +5,8 @@ import { ClipboardCheck, Check, X, PencilLine } from "lucide-react";
 import PageHeader from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { approveJob, rejectJob, requestChanges, type ModerationResult } from "@/app/admin/(dashboard)/actions";
+import { approveJob, rejectJob, requestChanges, dismissRiskFlagAction, type ModerationResult } from "@/app/admin/(dashboard)/actions";
+import { RiskFlag } from "@/lib/risk";
 
 export interface AdminReviewJob {
   id: string;
@@ -20,6 +21,8 @@ export interface AdminReviewJob {
   contactEmail: string;
   contactPhone: string;
   description: string;
+  riskFlags: RiskFlag[];
+  isHighRisk: boolean;
 }
 
 const initialResult: ModerationResult = {};
@@ -27,11 +30,34 @@ const initialResult: ModerationResult = {};
 const formatIDR = (n: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
 
+const severityColor: Record<RiskFlag["severity"], string> = {
+  LOW: "border-amber-300 bg-amber-50 text-amber-800",
+  MEDIUM: "border-orange-300 bg-orange-50 text-orange-800",
+  HIGH: "border-red-300 bg-red-50 text-red-800",
+};
+
+const flagLabel: Record<string, string> = {
+  HIGH_SALARY: "Gaji tinggi",
+  VERY_HIGH_SALARY: "Gaji sangat tinggi",
+  EXCESSIVE_CAPS: "Huruf kapital berlebihan",
+  SUSPICIOUS_EMAIL_DOMAIN: "Email tidak dapat dipercaya",
+  DUPLICATE_TITLE: "Duplikat judul",
+  REPEATED_POSTER: "Pengirim berulang",
+  MANUAL_FLAG: "Flag manual admin",
+};
+
+const severityText: Record<RiskFlag["severity"], string> = {
+  LOW: "Rendah",
+  MEDIUM: "Sedang",
+  HIGH: "Tinggi",
+};
+
 function ModerationForm({ job }: { job: AdminReviewJob }) {
   const [approveState, approveAction, approving] = useActionState(approveJob, initialResult);
   const [rejectState, rejectAction, rejecting] = useActionState(rejectJob, initialResult);
   const [changesState, changesAction, requesting] = useActionState(requestChanges, initialResult);
   const busy = approving || rejecting || requesting;
+  const [, dismissAction, dismissing] = useActionState(dismissRiskFlagAction, initialResult);
 
   return (
     <article className="rounded-2xl border border-border bg-card p-5">
@@ -51,6 +77,33 @@ function ModerationForm({ job }: { job: AdminReviewJob }) {
         {job.contactPhone && <span>Tel: {job.contactPhone}</span>}
         {job.contactEmail && <span>{job.contactEmail}</span>}
       </div>
+
+      {job.riskFlags.length > 0 && (
+        <div className="mt-3 space-y-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">Risk flags:</span>
+            {job.riskFlags.map((flag, i) => (
+              <span key={i}
+                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium ${severityColor[flag.severity]}`}>
+                {flagLabel[flag.flag] ?? flag.flag}
+                <span className="text-xs opacity-60">· {severityText[flag.severity]}</span>
+                {!flag.auto_detected && <span className="text-xs opacity-60">(manual)</span>}
+              </span>
+            ))}
+          </div>
+          {job.riskFlags.some((f) => f.detail) && (
+            <p className="text-xs text-muted-foreground">
+              {job.riskFlags.map((f) => f.detail).filter(Boolean).join(" · ")}
+            </p>
+          )}
+        </div>
+      )}
+
+      {job.isHighRisk && (
+        <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+          ⚠ Lowongan ini memiliki risiko tinggi. Harap tinjau dengan hati-hati sebelum menyetujui.
+        </div>
+      )}
 
       {job.description && (
         <p className="mt-3 rounded-lg border border-border bg-card/50 px-3 py-2 text-sm text-muted-foreground">{job.description}</p>
@@ -73,6 +126,25 @@ function ModerationForm({ job }: { job: AdminReviewJob }) {
         <Input name="note" disabled={busy} placeholder="Request changes… e.g. add salary range" aria-label={"Changes request for " + job.title} />
         <Button type="submit" disabled={busy} variant="outline" className="shrink-0"><PencilLine className="h-4 w-4" /> Request changes</Button>
       </form>
+
+      {job.riskFlags.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+            {job.riskFlags.length} flag{job.riskFlags.length === 1 ? "" : "s"} — mark as resolved
+          </summary>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {job.riskFlags.map((flag, i) => (
+              <form key={i} action={dismissAction} className="flex items-center gap-2">
+                <input type="hidden" name="jobId" value={job.id} />
+                <input type="hidden" name="flagIndex" value={i} />
+                <Button type="submit" size="sm" variant="outline" className="border-green-300 text-green-700" disabled={dismissing}>
+                  Resolve: {flagLabel[flag.flag] ?? flag.flag}
+                </Button>
+              </form>
+            ))}
+          </div>
+        </details>
+      )}
 
       {(approveState.error || rejectState.error || changesState.error) && (
         <p role="alert" className="mt-3 text-sm text-destructive">{approveState.error ?? rejectState.error ?? changesState.error}</p>
