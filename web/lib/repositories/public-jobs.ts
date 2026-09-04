@@ -57,14 +57,14 @@ async function publicClient() {
 
 export async function getPublishedJobs(): Promise<Job[]> {
   const supabase = await publicClient();
-  const { data, error } = await supabase.from("jobs").select(jobSelect).order("publication_start", { ascending: false });
+  const { data, error } = await supabase.from("jobs").select(jobSelect).eq("status", "PUBLISHED").order("publication_start", { ascending: false });
   if (error) throw new Error(`PUBLIC_JOBS_FAILED: ${error.message}`);
   return (data as unknown as PublicJobRow[]).map(toPublicJob);
 }
 
 export async function getPublishedJobBySlug(slug: string): Promise<Job | null> {
   const supabase = await publicClient();
-  const { data, error } = await supabase.from("jobs").select(jobSelect).eq("slug", slug).maybeSingle();
+  const { data, error } = await supabase.from("jobs").select(jobSelect).eq("slug", slug).eq("status", "PUBLISHED").maybeSingle();
   if (error) throw new Error(`PUBLIC_JOB_FAILED: ${error.message}`);
   return data ? toPublicJob(data as unknown as PublicJobRow) : null;
 }
