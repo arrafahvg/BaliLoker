@@ -18,6 +18,7 @@ do $$ begin
     'PENDING_REVIEW',   -- paid, awaiting admin moderation
     'PUBLISHED',        -- live
     'REJECTED',         -- rejected by admin (payment auto-refunded)
+    'CHANGES_REQUESTED', -- admin returned for edits (§29)
     'EXPIRED',          -- publication_end reached (§48)
     'REMOVED'           -- hidden/deleted by admin (kept for records)
   );
