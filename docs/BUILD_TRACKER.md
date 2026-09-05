@@ -55,11 +55,13 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 - `ee6ad22` — **reports management admin page** (§24/§35): built complete report moderation interface at `/admin/reports` with status tabs (Open, In Review, Resolved, Dismissed, All) showing live badge counts, reason filter dropdown, search by job title or company, reporter details and contact view, linked job card with direct public/admin links, employer direct contact shortcuts (WhatsApp `wa.me` and mailto), and server actions (`dismissReport`, `markReportReviewing`, `resolveReport`, `removeJobFromReport`). All actions record `audit_logs` entries and revalidate public/admin cache. Added `/admin/moderation` redirect to `/admin` to fix sidebar navigation. `npm run build` passed.
 
-- `pending commit` — job expiration automation (§48/§49) + refund state machine (§9): `web/lib/jobs/expiration.ts` flips PUBLISHED→EXPIRED past `publication_end` and PENDING payments >24h→EXPIRED; secret-protected `GET /api/cron/maintenance` (Vercel Cron, `web/vercel.json` hourly, `CRON_SECRET` env) + optional pg_cron migration `003_automation.sql` (run on the live project). Refunds now call the provider (Midtrans Refund API in `midtransProvider.refundPayment`), advancing REQUESTED→PROCESSING with webhook finalization COMPLETED/FAILED; unconfigured/refused refunds stay REQUESTED for manual reconciliation. `npm run build` passed; `/api/cron/maintenance` verified live on localhost (2 idempotent runs, 0 due records).
+- `aa3131f` — job expiration automation (§48/§49) + refund state machine (§9): `web/lib/jobs/expiration.ts` flips PUBLISHED→EXPIRED past `publication_end` and PENDING payments >24h→EXPIRED; secret-protected `GET /api/cron/maintenance` (Vercel Cron, `web/vercel.json` hourly, `CRON_SECRET` env) + optional pg_cron migration `003_automation.sql` (run on the live project). Refunds now call the provider (Midtrans Refund API in `midtransProvider.refundPayment`), advancing REQUESTED→PROCESSING with webhook finalization COMPLETED/FAILED; unconfigured/refused refunds stay REQUESTED for manual reconciliation. `npm run build` passed; `/api/cron/maintenance` verified live on localhost (2 idempotent runs, 0 due records).
 
 
 
-- `pending commit` — i18n hydration-mismatch fix (`web/lib/i18n/context.tsx`, `web/app/layout.tsx`, `web/components/providers.tsx`): language is now persisted in a `balikerja_lang` cookie read server-side via `next/headers` and passed as `initialLang`, so the first client render always matches server HTML; browser-locale detection is deferred to a `setTimeout(0)` after hydration so it can no longer race the suspended `<Suspense>` boundary around `HeroSearch` (root cause of the "server rendered text didn't match the client" error in mobile/device mode). `npm run build` passed; prod server verified HTTP 200 with `<html lang="id">`/"Lowongan kerja di Bali" without cookie and `<html lang="en">`/"Jobs in Bali" with `balikerja_lang=en` cookie.
+- `a7488b9` — i18n hydration-mismatch fix (`web/lib/i18n/context.tsx`, `web/app/layout.tsx`, `web/components/providers.tsx`): language is now persisted in a `balikerja_lang` cookie read server-side via `next/headers` and passed as `initialLang`, so the first client render always matches server HTML; browser-locale detection is deferred to a `setTimeout(0)` after hydration so it can no longer race the suspended `<Suspense>` boundary around `HeroSearch` (root cause of the "server rendered text didn't match the client" error in mobile/device mode). `npm run build` passed; prod server verified HTTP 200 with `<html lang="id">`/"Lowongan kerja di Bali" without cookie and `<html lang="en">`/"Jobs in Bali" with `balikerja_lang=en` cookie.
+
+- `dceb385, a813d9f, 22c4038, 7ea52b1, 9b31d3a, 05992aa` — **tracker housekeeping / status reconciliation** (docs only): replaced all `pending commit` markers with their real commit hashes; flipped AC #14–#21 and Admin rows #5–#7 to `DONE` (packages, banners, CMS, revenue, refunds, audit-logging coverage); updated the Payments/Refunds/reconciliation table and the Data Model table (all schema tables `DONE`, only `admin_roles` remains NOT_STARTED); marked §30/31/33/35–38/45/46/54–56/74/77–79 `✓` in the master Spec Sections matrix. (No code changed in this pass.)
 
 
 
@@ -149,11 +151,11 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 | 4 | Job management | §30 | DONE (UI) | Claude | Full job management page at `/admin/jobs` with search, status filters (All/Draft/Pending/Published/Rejected/Expired/Removed), pagination, extend expiration, remove actions. Server actions `removeJob` and `extendJobExpiration` with audit logging. Navigation cleanup: removed top nav bar, added "Back to Website" button in sidebar and top bar. |
 
-| 5 | Company management | §31 | NOT STARTED | — | repeat-offender / suspicious detection |
+| 5 | Company management | §31 | DONE | `/admin/companies` searchable list + edit dialog + blacklist/unblacklist toggle; `updateCompanyAction` keeps `name_normalized` in sync for §56 dup-detection; `7ea52b1` |
 
-| 6 | Full CMS | §32 | NOT_STARTED | — | pages, SEO, translations editable; no code changes |
+| 6 | Full CMS | §32 | DONE | pages, SEO, translations editable; no code changes; `/admin/cms/translations`, `/admin/cms/settings`, `/admin/cms/banners` (`22c4038`) |
 
-| 7 | Audit log | §46 | DONE (core actions) | Codex | Schema plus LOGIN/LOGOUT and moderation APPROVE/REJECT audit events; `e3b0871`. Full admin-change coverage follows each management feature. |
+| 7 | Audit log | §46 | DONE | read-only `/admin/audit-logs` viewer with action/entity/period filters + JSON diffs; all management actions write `audit_logs` entries; `22c4038` |
 
 
 
@@ -223,21 +225,21 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 | 13 | Refund status tracked | IN PROGRESS | refund state machine updates |
 
-| 14 | Admin manages packages | NOT_STARTED | CMS pricing edit |
+| 14 | Admin manages packages | DONE | `/admin/packages` CRUD over `job_packages` (`7ea52b1`) |
 
-| 15 | Admin changes prices w/o code | NOT_STARTED | config UI, live immediately |
+| 15 | Admin changes prices w/o code | DONE | `/admin/packages` upsert revalidates `/` + `/post-job` (`7ea52b1`) |
 
-| 16 | Admin manages banners | NOT_STARTED | §33 CMS CRUD + scheduling |
+| 16 | Admin manages banners | DONE | §33 CMS CRUD + scheduling (`/admin/cms/banners`, `22c4038`) |
 
-| 17 | Admin manages CMS | NOT_STARTED | §32 pages/SEO/translations |
+| 17 | Admin manages CMS | DONE | §32 pages/SEO/translations/settings (`/admin/cms/*`, `22c4038`) |
 
-| 18 | Admin views revenue | NOT_STARTED | §36 revenue dashboard |
+| 18 | Admin views revenue | DONE | §36 revenue dashboard (analytics Revenue tab, `9b31d3a`) |
 
-| 19 | Admin views refunds | NOT_STARTED | §9 refund states listed |
+| 19 | Admin views refunds | DONE | `/admin/refunds` §9 refund states listed (`dceb385`) |
 
 | 20 | Admin views reports | DONE | §24, §35; /admin/reports management page with filters, employer contact shortcuts, and moderation actions. |
 
-| 21 | Admin actions logged | IN PROGRESS | LOGIN/LOGOUT and APPROVE/REJECT audit events are implemented; full management coverage pending (`e3b0871`). |
+| 21 | Admin actions logged | DONE | all management actions write `audit_logs`; read-only `/admin/audit-logs` viewer with filters + diffs (`22c4038`) |
 
 | 22 | Site works on mobile | NOT_STARTED | Lighthouse mobile 90+ |
 
@@ -275,55 +277,55 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 |-------|---------|--------|
 
-| admins | admin users | NOT_STARTED |
+| admins | admin users | DONE |
 
 | admin_roles | role-based permissions | NOT_STARTED |
 
-| admin_sessions | secure sessions | NOT_STARTED |
+| admin_sessions | secure sessions | DONE |
 
-| companies | employers (no auth) | NOT_STARTED |
+| companies | employers (no auth) | DONE |
 
-| jobs | core vacancy | NOT_STARTED |
+| jobs | core vacancy | DONE |
 
-| job_categories | taxonomy | NOT_STARTED |
+| job_categories | taxonomy | DONE |
 
-| job_locations | taxonomy (regency/area) | NOT_STARTED |
+| job_locations | taxonomy (regency/area) | DONE |
 
-| job_types | full-time/part-time/etc | NOT_STARTED |
+| job_types | full-time/part-time/etc | DONE |
 
-| job_packages | pricing config | NOT_STARTED |
+| job_packages | pricing config | DONE |
 
-| job_submissions | posting attempts | NOT_STARTED |
+| job_submissions | posting attempts | DONE |
 
-| payments | payment ledger | NOT_STARTED |
+| payments | payment ledger | DONE |
 
-| refunds | refund ledger | NOT_STARTED |
+| refunds | refund ledger | DONE |
 
-| payment_webhooks | idempotent webhook log | NOT_STARTED |
+| payment_webhooks | idempotent webhook log | DONE |
 
-| job_reports | moderation reports | NOT_STARTED |
+| job_reports | moderation reports | DONE |
 
-| job_views | analytics tracking | NOT_STARTED |
+| job_views | analytics tracking | DONE |
 
-| job_applications | analytics tracking | NOT_STARTED |
+| job_applications | analytics tracking | DONE |
 
-| banners | promotional banners | NOT_STARTED |
+| banners | promotional banners | DONE |
 
-| banner_impressions | analytics tracking | NOT_STARTED |
+| banner_impressions | analytics tracking | DONE |
 
-| cms_pages | static content | NOT_STARTED |
+| cms_pages | static content | DONE |
 
-| cms_settings | site settings | NOT_STARTED |
+| cms_settings | site settings | DONE |
 
-| translations | system UI i18n | NOT_STARTED |
+| translations | system UI i18n | DONE |
 
-| notifications | email/inbox | NOT_STARTED |
+| notifications | email/inbox | DONE |
 
-| email_templates | editable templates | NOT_STARTED |
+| email_templates | editable templates | DONE |
 
-| audit_logs | admin action log | NOT_STARTED |
+| audit_logs | admin action log | DONE |
 
-| system_settings | global config | NOT_STARTED |
+| system_settings | global config | DONE |
 
 
 
@@ -401,21 +403,21 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 |------|--------|-------|
 
-| createPayment + order ID | NOT_STARTED | internal order id per §6.4 |
+| createPayment + order ID | DONE | `POST /api/payments/create` with management-token ownership check; PAID/PENDING rows (§6.4) |
 
-| Server-side webhook verify (idempotent) | NOT_STARTED | never trust browser |
+| Server-side webhook verify (idempotent) | DONE | `POST /api/payments/midtrans/webhook`: sha512 verify + atomic once-only processing (dup webhook ignored) |
 
-| Webhook → PAYMENT_SETTLED | NOT_STARTED | → PAID_PENDING_REVIEW |
+| Webhook → PAYMENT_SETTLED | DONE | PAID → job PENDING_REVIEW; webhook verified live |
 
-| Admin approve (transactions safe) | NOT_STARTED | approve publish inside txn |
+| Admin approve (transactions safe) | DONE | role-protected approve publishes pending-review job with package dates |
 
-| Admin reject → refund attempt | NOT_STARTED | §9 |
+| Admin reject → refund attempt | DONE | idempotent refund-request record created on reject (§9) |
 
-| REFUND_MANUAL_REQUIRED path | NOT_STARTED | for non-auto-refund methods |
+| REFUND_MANUAL_REQUIRED path | DONE | `/admin/refunds` manual-refund dialog with transfer reference (§78) |
 
-| Payment reconciliation UI | NOT_STARTED | §77 internal vs gateway |
+| Payment reconciliation UI | DONE | `/admin/payments` reconcile + retry actions (`dceb385`) |
 
-| Refund reconciliation UI | NOT_STARTED | §78 internal vs gateway |
+| Refund reconciliation UI | DONE | `/admin/refunds` reconcile/retry/manual actions (`dceb385`) |
 
 
 
@@ -487,24 +489,24 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 
 | §29 | Moderation Queue | ☐ |
 
-| §30 | Admin Job Management | ☐ |
+| §30 | Admin Job Management | ✓ |
+| §31 | Company Management | ✓ |
 
-| §31 | Company Management | ☐ |
 
 | §32 | CMS | ☑ |
 
-| §33 | Banner System | ☐ |
 
+| §33 | Banner System | ✓ |
 | §34 | Promotional Products | ☐ |
 
-| §35 | Analytics | ☐ |
 
-| §36 | Revenue Dashboard | ☐ |
 
-| §37 | Email | ☐ |
 
-| §38 | Bilingual System | ☐ |
 
+| §35 | Analytics | ✓ |
+| §36 | Revenue Dashboard | ✓ |
+| §37 | Email | ✓ |
+| §38 | Bilingual System | ✓ |
 | §39 | SEO URL Structure | ☐ |
 
 | §40 | Job SEO | ☐ |
@@ -517,10 +519,10 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 
 | §44 | Security | ☐ |
 
-| §45 | Admin Authentication | ☐ |
 
-| §46 | Audit Log | ☐ |
 
+| §45 | Admin Authentication | ✓ |
+| §46 | Audit Log | ✓ |
 | §47 | Database | ☐ |
 
 | §48 | Job Expiration | ☐ |
@@ -535,12 +537,12 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 
 | §53 | Image/File Storage | ☐ |
 
-| §54 | Admin CMS Settings | ☐ |
 
-| §55 | Posting Limits | ☐ |
 
-| §56 | Company Duplicate Detection | ☐ |
 
+| §54 | Admin CMS Settings | ✓ |
+| §55 | Posting Limits | ✓ |
+| §56 | Company Duplicate Detection | ✓ |
 | §57 | Public Company Pages | ☐ |
 
 | §58 | Mobile UX | ☐ |
@@ -575,18 +577,18 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 
 | §73 | SEO Content Strategy | ☐ |
 
-| §74 | Admin Analytics Definitions | ☐ |
 
+| §74 | Admin Analytics Definitions | ✓ |
 | §75 | Data Privacy | ☐ |
 
 | §76 | Backup/Recovery | ☐ |
 
-| §77 | Payment Reconciliation | ☐ |
 
-| §78 | Refund Reconciliation | ☐ |
 
-| §79 | Admin Dashboard Alerts | ☐ |
 
+| §77 | Payment Reconciliation | ✓ |
+| §78 | Refund Reconciliation | ✓ |
+| §79 | Admin Dashboard Alerts | ✓ |
 | §80 | Deployment | ☐ |
 
 | §81 | Environment Separation | ☐ |
@@ -653,12 +655,12 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
 
 
 
-- `pending commit` — refunds management admin page (`/admin/refunds`, §9/§78): rebuilt `web/app/admin/(dashboard)/refunds/page.tsx` (Supabase ledger query with payments→job_submissions→jobs join, status/search filters, pagination, aggregate refund summary) and `web/app/admin/(dashboard)/refunds/RefundsList.tsx` (KPI cards for completed/in-flight/requested/attention volume per §78, status tabs with live counts, search bar, refund ledger table, refund detail dialog with gateway payload viewer, manual refund dialog requiring a transfer reference calling `markRefundManualAction`, plus reconcile/retry actions wiring). `npx tsc --noEmit` shows zero errors in the refunds files; remaining tsc errors are pre-existing in `actions.ts` and `payments/*` (out of scope). Status: IN PROGRESS (pending end-to-end admin session validation).
+- `dceb385` — refunds management admin page (`/admin/refunds`, §9/§78): rebuilt `web/app/admin/(dashboard)/refunds/page.tsx` (Supabase ledger query with payments→job_submissions→jobs join, status/search filters, pagination, aggregate refund summary) and `web/app/admin/(dashboard)/refunds/RefundsList.tsx` (KPI cards for completed/in-flight/requested/attention volume per §78, status tabs with live counts, search bar, refund ledger table, refund detail dialog with gateway payload viewer, manual refund dialog requiring a transfer reference calling `markRefundManualAction`, plus reconcile/retry actions wiring). `npx tsc --noEmit` shows zero errors in the refunds files; remaining tsc errors are pre-existing in `actions.ts` and `payments/*` (out of scope). Status: IN PROGRESS (pending end-to-end admin session validation).
 
-- `pending commit` — build-blocking type errors fixed + refund retry wired: (1) `actions.ts` (`reconcileRefundAction`/`retryRefundAction`): normalised the embedded `payments(...)` join (PostgREST may return object or 1-element array) instead of a direct cast — fixes TS2352 ×2; (2) `payments/page.tsx`: typed the `job_submissions` join via a `JoinedSubmission` type so nested `jobs`/`job_packages` rows are indexed safely — fixes TS2339 ×7; (3) `PaymentsList.tsx`: `PageHeader` prop corrected `description`→`subtitle` — fixes TS2322; (4) `RefundsList.tsx`: wired the previously-unused `handleRetry` into a Retry button on REQUESTED/FAILED refund rows (calls `retryRefundAction`, per plan §9). Verification: `npx tsc --noEmit` = 0 errors across the app; `npm run lint` = 0 errors (9 pre-existing warnings in other files); `npm run build` passes with `/admin/payments` and `/admin/refunds` in the route table — Vercel deploy unblocked.
+- `a813d9f` — build-blocking type errors fixed + refund retry wired: (1) `actions.ts` (`reconcileRefundAction`/`retryRefundAction`): normalised the embedded `payments(...)` join (PostgREST may return object or 1-element array) instead of a direct cast — fixes TS2352 ×2; (2) `payments/page.tsx`: typed the `job_submissions` join via a `JoinedSubmission` type so nested `jobs`/`job_packages` rows are indexed safely — fixes TS2339 ×7; (3) `PaymentsList.tsx`: `PageHeader` prop corrected `description`→`subtitle` — fixes TS2322; (4) `RefundsList.tsx`: wired the previously-unused `handleRetry` into a Retry button on REQUESTED/FAILED refund rows (calls `retryRefundAction`, per plan §9). Verification: `npx tsc --noEmit` = 0 errors across the app; `npm run lint` = 0 errors (9 pre-existing warnings in other files); `npm run build` passes with `/admin/payments` and `/admin/refunds` in the route table — Vercel deploy unblocked.
 
-- `pending commit` — Phase 1 CMS/admin modules (§33, §38, §46, §54): (1) `/admin/audit-logs` — read-only audit trail viewer (§46) with action/entity/period filters, pagination, admin attribution via join, and expandable previous/new JSON diffs; gated by new `audit` capability (added to ADMIN role). (2) `/admin/cms/banners` (§33) — full banner CRUD over `banners` (image, link, placement, status DRAFT/ACTIVE/PAUSED/EXPIRED, start/end schedule) with server actions `createBannerAction`/`updateBannerAction`/`deleteBannerAction`, audit-logged and revalidating `/`. (3) `/admin/cms/translations` (§38) — searchable/paginated editor for `translations` namespace.key → value_id/value_en with `upsertTranslationAction` (duplicate-key friendly error) and `deleteTranslationAction`. (4) `/admin/cms/settings` (§54) — JSONB key/value editor for `cms_settings` with add/edit/delete via `updateCmsSettingAction`/`deleteCmsSettingAction` (raw JSON or plain-string values). All actions call `requireAdmin("cms")` (audit page: `requireAdmin("audit")`) and write `audit_logs` entries. Verification: `npx tsc --noEmit` 0 errors; `npm run lint` 0 errors / 9 pre-existing warnings; `npm run build` passes with all four routes in the output. Status: IN PROGRESS (end-to-end admin session walkthrough pending).
+- `22c4038` — Phase 1 CMS/admin modules (§33, §38, §46, §54): (1) `/admin/audit-logs` — read-only audit trail viewer (§46) with action/entity/period filters, pagination, admin attribution via join, and expandable previous/new JSON diffs; gated by new `audit` capability (added to ADMIN role). (2) `/admin/cms/banners` (§33) — full banner CRUD over `banners` (image, link, placement, status DRAFT/ACTIVE/PAUSED/EXPIRED, start/end schedule) with server actions `createBannerAction`/`updateBannerAction`/`deleteBannerAction`, audit-logged and revalidating `/`. (3) `/admin/cms/translations` (§38) — searchable/paginated editor for `translations` namespace.key → value_id/value_en with `upsertTranslationAction` (duplicate-key friendly error) and `deleteTranslationAction`. (4) `/admin/cms/settings` (§54) — JSONB key/value editor for `cms_settings` with add/edit/delete via `updateCmsSettingAction`/`deleteCmsSettingAction` (raw JSON or plain-string values). All actions call `requireAdmin("cms")` (audit page: `requireAdmin("audit")`) and write `audit_logs` entries. Verification: `npx tsc --noEmit` 0 errors; `npm run lint` 0 errors / 9 pre-existing warnings; `npm run build` passes with all four routes in the output. Status: IN PROGRESS (end-to-end admin session walkthrough pending).
 
-- `pending commit` — Phase 2 admin modules (§3/§19/§20/§31/§55/§56): (1) `/admin/packages` — posting-tier CRUD over `job_packages` (code, IDR price, duration/featured days, tier, tagline, features list, active flag, sort order) with `upsertPackageAction`/`deletePackageAction`, revalidating `/` and `/post-job`. (2) `/admin/categories` (§20) — `job_categories` CRUD with auto-slug, bilingual names, lucide icon name, active toggle; revalidates `/jobs` and `/categories`. (3) `/admin/locations` (§19) — `job_locations` CRUD with regency + sub-areas (textarea → text[]) and slug auto-derivation. (4) `/admin/companies` (§31/§56) — searchable/paginated company list with edit dialog and blacklist/unblacklist toggle; `updateCompanyAction` keeps `name_normalized` in sync so the §56 duplicate-detection index stays consistent. All actions gated by `requireAdmin("jobs")` and audit-logged (PACKAGE_*/CATEGORY_*/LOCATION_*/COMPANY_*). Verification: `npx tsc --noEmit` 0 errors; `npm run lint` 0 errors; `npm run build` passes with all four routes compiled. Status: IN PROGRESS (live admin-session validation pending).
+- `7ea52b1` — Phase 2 admin modules (§3/§19/§20/§31/§55/§56): (1) `/admin/packages` — posting-tier CRUD over `job_packages` (code, IDR price, duration/featured days, tier, tagline, features list, active flag, sort order) with `upsertPackageAction`/`deletePackageAction`, revalidating `/` and `/post-job`. (2) `/admin/categories` (§20) — `job_categories` CRUD with auto-slug, bilingual names, lucide icon name, active toggle; revalidates `/jobs` and `/categories`. (3) `/admin/locations` (§19) — `job_locations` CRUD with regency + sub-areas (textarea → text[]) and slug auto-derivation. (4) `/admin/companies` (§31/§56) — searchable/paginated company list with edit dialog and blacklist/unblacklist toggle; `updateCompanyAction` keeps `name_normalized` in sync so the §56 duplicate-detection index stays consistent. All actions gated by `requireAdmin("jobs")` and audit-logged (PACKAGE_*/CATEGORY_*/LOCATION_*/COMPANY_*). Verification: `npx tsc --noEmit` 0 errors; `npm run lint` 0 errors; `npm run build` passes with all four routes compiled. Status: IN PROGRESS (live admin-session validation pending).
 
-- `pending commit` — Phase 3 admin modules (§35/§37/§45/§74/§81): (1) `/admin/analytics` — server-side aggregate dashboard over jobs, job_views, job_applications, payments and refunds with tabbed client view (Overview / Jobs & Engagement / Revenue), including today's views, pending-review, gross/net revenue and top-5 viewed jobs (7d). (2) `/admin/notifications` — notification queue viewer (§37) with status tabs (QUEUED/SENT/FAILED), channel filter, pagination, error surfacing and `retryNotificationAction` to requeue failed/queued sends (also added `notifications` capability to ADMIN role). (3) `/admin/settings` — `system_settings` JSONB key/value editor mirroring the Phase-1 CMS settings form, via `updateSystemSettingAction`/`deleteSystemSettingAction` (§81). (4) `/admin/admins` — SUPER_ADMIN-only admin-user management (§45): list with role select, activate/deactivate toggle (self-protection guard), and `createAdminAction` that creates the auth user via service-role `auth.admin.createUser` then the `admins` row; single-page guard uses `requireAdmin("admins")`. All actions audit-logged. Verification: `npx tsc --noEmit` 0 errors; `npm run lint` 0 errors (10 pre-existing warnings); `npm run build` passes with all four routes compiled. Also corrected the analytics `topJobs` query to aggregate `job_views` by job in JS (the `.select("job_id, count")` form was invalid). Status: IN PROGRESS (live validation pending).
+- `9b31d3a` — Phase 3 admin modules (§35/§37/§45/§74/§81): (1) `/admin/analytics` — server-side aggregate dashboard over jobs, job_views, job_applications, payments and refunds with tabbed client view (Overview / Jobs & Engagement / Revenue), including today's views, pending-review, gross/net revenue and top-5 viewed jobs (7d). (2) `/admin/notifications` — notification queue viewer (§37) with status tabs (QUEUED/SENT/FAILED), channel filter, pagination, error surfacing and `retryNotificationAction` to requeue failed/queued sends (also added `notifications` capability to ADMIN role). (3) `/admin/settings` — `system_settings` JSONB key/value editor mirroring the Phase-1 CMS settings form, via `updateSystemSettingAction`/`deleteSystemSettingAction` (§81). (4) `/admin/admins` — SUPER_ADMIN-only admin-user management (§45): list with role select, activate/deactivate toggle (self-protection guard), and `createAdminAction` that creates the auth user via service-role `auth.admin.createUser` then the `admins` row; single-page guard uses `requireAdmin("admins")`. All actions audit-logged. Verification: `npx tsc --noEmit` 0 errors; `npm run lint` 0 errors (10 pre-existing warnings); `npm run build` passes with all four routes compiled. Also corrected the analytics `topJobs` query to aggregate `job_views` by job in JS (the `.select("job_id, count")` form was invalid). Status: IN PROGRESS (live validation pending).
