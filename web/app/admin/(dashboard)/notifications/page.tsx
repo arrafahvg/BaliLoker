@@ -35,7 +35,15 @@ export default async function NotificationsPage({ searchParams }: NotificationsP
   if (currentStatus !== "ALL") query = query.eq("status", currentStatus);
   if (currentChannel !== "ALL") query = query.eq("channel", currentChannel);
 
-  const { data, count, error } = await query;
+  // Run the list and the 3 status counts in PARALLEL (perf note §Known issues).
+  const [listRes, sentRes, queuedRes, failedRes] = await Promise.all([
+    query,
+    supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("status", "SENT"),
+    supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("status", "QUEUED"),
+    supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("status", "FAILED"),
+  ]);
+
+  const { data, count, error } = listRes;
   if (error) throw new Error(`NOTIFICATIONS_FAILED: ${error.message}`);
 
   const rows = (data ?? []).map((n) => ({
@@ -49,9 +57,9 @@ export default async function NotificationsPage({ searchParams }: NotificationsP
     createdAt: n.created_at,
   }));
 
-  const { count: sentCount } = await supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("status", "SENT");
-  const { count: queuedCount } = await supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("status", "QUEUED");
-  const { count: failedCount } = await supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("status", "FAILED");
+  const sentCount = sentRes.count;
+  const queuedCount = queuedRes.count;
+  const failedCount = failedRes.count;
 
   const total = count ?? 0;
   const totalPages = Math.ceil(total / PAGE_SIZE) || 1;

@@ -13,41 +13,66 @@ export const metadata: Metadata = {
 export default async function AnalyticsPage() {
   await requireAdmin("analytics");
 
-  const { count: jobCount } = await supabaseAdmin.from("jobs").select("id", { count: "exact", head: true });
-  const { count: publishedCount } = await supabaseAdmin.from("jobs").select("id", { count: "exact", head: true }).eq("status", "PUBLISHED");
-  const { count: pendingReviewCount } = await supabaseAdmin.from("jobs").select("id", { count: "exact", head: true }).eq("status", "PENDING_REVIEW");
-  const { count: viewCount } = await supabaseAdmin.from("job_views").select("id", { count: "exact", head: true });
-  const { count: viewToday } = await supabaseAdmin.from("job_views").select("id", { count: "exact", head: true }).gte("viewed_at", new Date(new Date().setHours(0, 0, 0, 0)).toISOString());
-  const { count: appCount } = await supabaseAdmin.from("job_applications").select("id", { count: "exact", head: true });
-  const { count: paidCount } = await supabaseAdmin.from("payments").select("id", { count: "exact", head: true }).eq("status", "PAID");
-  const { count: pendingPayCount } = await supabaseAdmin.from("payments").select("id", { count: "exact", head: true }).eq("status", "PENDING");
-  const { count: refundedCount } = await supabaseAdmin.from("refunds").select("id", { count: "exact", head: true }).eq("status", "COMPLETED");
-
-  // Revenue aggregates (§36)
-  const { data: paidRows } = await supabaseAdmin.from("payments").select("amount_idr").eq("status", "PAID");
-  const grossRevenue = (paidRows ?? []).reduce((sum, p) => sum + (p.amount_idr || 0), 0);
-  const { data: completeRefunds } = await supabaseAdmin.from("refunds").select("amount_idr").eq("status", "COMPLETED");
-  const refundedVolume = (completeRefunds ?? []).reduce((sum, r) => sum + (r.amount_idr || 0), 0);
-
-  // Top 5 viewed jobs (last 7 days) — aggregate views by job in JS
+  // All reads are independent — run the full batch in PARALLEL (Promise.all) so the
+  // total latency is ~1 network round-trip instead of N sequential awaits (perf note §Known issues).
+  const todayISO = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
   const sinceWeek = new Date();
   sinceWeek.setDate(sinceWeek.getDate() - 7);
-  const { data: allViews } = await supabaseAdmin
-    .from("job_views")
-    .select("job_id")
-    .gte("viewed_at", sinceWeek.toISOString());
+
+  const [
+    jobCountRes,
+    publishedRes,
+    pendingReviewRes,
+    viewCountRes,
+    viewTodayRes,
+    appCountRes,
+    paidRes,
+    pendingPayRes,
+    refundedRes,
+    paidRowsRes,
+    completeRefundsRes,
+    weekViewsRes,
+    liveJobsRes,
+  ] = await Promise.all([
+    supabaseAdmin.from("jobs").select("id", { count: "exact", head: true }),
+    supabaseAdmin.from("jobs").select("id", { count: "exact", head: true }).eq("status", "PUBLISHED"),
+    supabaseAdmin.from("jobs").select("id", { count: "exact", head: true }).eq("status", "PENDING_REVIEW"),
+    supabaseAdmin.from("job_views").select("id", { count: "exact", head: true }),
+    supabaseAdmin.from("job_views").select("id", { count: "exact", head: true }).gte("viewed_at", todayISO),
+    supabaseAdmin.from("job_applications").select("id", { count: "exact", head: true }),
+    supabaseAdmin.from("payments").select("id", { count: "exact", head: true }).eq("status", "PAID"),
+    supabaseAdmin.from("payments").select("id", { count: "exact", head: true }).eq("status", "PENDING"),
+    supabaseAdmin.from("refunds").select("id", { count: "exact", head: true }).eq("status", "COMPLETED"),
+    // Revenue aggregates (§36)
+    supabaseAdmin.from("payments").select("amount_idr").eq("status", "PAID"),
+    supabaseAdmin.from("refunds").select("amount_idr").eq("status", "COMPLETED"),
+    // Top 5 viewed jobs (last 7 days) — aggregate views by job in JS
+    supabaseAdmin.from("job_views").select("job_id").gte("viewed_at", sinceWeek.toISOString()),
+    supabaseAdmin.from("jobs").select("id", { count: "exact", head: true }).eq("status", "PUBLISHED"),
+  ]);
+
+  const { count: jobCount } = jobCountRes;
+  const { count: publishedCount } = publishedRes;
+  const { count: pendingReviewCount } = pendingReviewRes;
+  const { count: viewCount } = viewCountRes;
+  const { count: viewToday } = viewTodayRes;
+  const { count: appCount } = appCountRes;
+  const { count: paidCount } = paidRes;
+  const { count: pendingPayCount } = pendingPayRes;
+  const { count: refundedCount } = refundedRes;
+  const { count: liveJobs } = liveJobsRes;
+
+  const grossRevenue = (paidRowsRes.data ?? []).reduce((sum, p) => sum + (p.amount_idr || 0), 0);
+  const refundedVolume = (completeRefundsRes.data ?? []).reduce((sum, r) => sum + (r.amount_idr || 0), 0);
+
   const viewCounts = new Map<string, number>();
-  for (const v of allViews ?? []) {
+  for (const v of weekViewsRes.data ?? []) {
     viewCounts.set(v.job_id, (viewCounts.get(v.job_id) ?? 0) + 1);
   }
   const topJobs = [...viewCounts.entries()]
     .map(([job_id, count]) => ({ job_id, count }))
     .sort((a, b) => b.count - a.count)
     .slice(0, 5);
-  const { count: liveJobs } = await supabaseAdmin
-    .from("jobs")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "PUBLISHED");
 
   // Expose counts via name
   const summary = {

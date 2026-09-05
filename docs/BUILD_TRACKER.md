@@ -19,6 +19,28 @@
 - `a6be01f` — Vercel deployment fix: added `vercel.json` with `"framework": "vite"` to prevent Vercel from auto-detecting the project as Next.js (which caused "No Next.js version detected" build failures). Build command `npm run build`, output directory `dist`.
 
 
+
+## ⚠ Known issues & next-build notes
+
+- **Admin navigation feels slow / no loading feedback** (reported 2026-09):
+  moving between admin pages — e.g. `/admin/analytics` → `/admin/notifications`, and other DB-heavy
+  pages (`audit-logs`, `payments`, `refunds`) — takes several seconds with NO progress indicator;
+  the browser appears frozen, then the page suddenly appears.
+  Root causes identified: (1) these Next.js Server Components run MANY **sequential awaited Supabase
+  round-trips** — e.g. `analytics/page.tsx` fires ~14 back-to-back `await supabaseAdmin.from(...)`
+  calls, so total latency ≈ N × RTT instead of one parallel batch; (2) client `router.push` to an
+  un-cached dynamic route triggers a full server re-render with no `<Suspense>`/loading shimmer, so the
+  user gets zero feedback; (3) `count: "exact"` counts plus JS-side full-row fetches add further weight.
+  - **Fix status (partially applied, follow-up commit):**
+    (a) `Promise.all` now runs the heaviest pages in parallel — `analytics/page.tsx` (13 reads in one
+    batch) and `notifications/page.tsx` (list + 3 status counts);
+    (b) `head: true` counts retained across the admin pages;
+    (c) added `web/app/admin/(dashboard)/loading.tsx`, a route-segment spinner shown instantly during
+    admin navigation so the browser no longer sits silently before the page appears
+    (directly addresses the "frozen then sudden" report);
+    (d) remaining when useful: narrow SELECTs / SQL views / route-handler + ISR for the slowest pages.
+
+
 > Living status matrix tied 1:1 to `BALI_KERJA_BUILD_SPEC.md` (the canonical, **unmodified** spec).
 
 > Update the `Status` columns as work progresses. Statuses: `NOT STARTED` · `IN PROGRESS` · `DONE` · `BLOCKED` · `DEFERRED (future phase)`.
