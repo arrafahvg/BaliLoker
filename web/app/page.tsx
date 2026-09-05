@@ -8,7 +8,9 @@ import BrowseByCategory from "@/components/home/browse-by-category";
 import EmployerCTA from "@/components/home/employer-cta";
 import TrustSection from "@/components/home/trust-section";
 import PromoBanner from "@/components/home/promo-banner";
+import BannerSlot from "@/components/home/banner-slot";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
+import { getPublicBanners } from "@/lib/repositories/public-content";
 
 export const metadata: Metadata = {
   title: "BaliKerja — Lowongan Kerja di Bali",
@@ -25,9 +27,16 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [jobs, locations, categories] = await Promise.all([getPublishedJobs(), getPublicLocations(), getPublicCategories()]);
+  const [jobs, locations, categories, banners] = await Promise.all([
+    getPublishedJobs(),
+    getPublicLocations(),
+    getPublicCategories(),
+    getPublicBanners(),
+  ]);
   return (
     <>
+      {/* §16 order: hero → featured → latest → location → category → cta → trust → banner → footer */}
+      <BannerSlot placement="home_top" banners={banners} />
       <Suspense fallback={null}>
         <HeroSearch locations={locations} />
       </Suspense>
@@ -35,9 +44,10 @@ export default async function Home() {
       <LatestJobs jobs={jobs} />
       <BrowseByLocation locations={locations} jobs={jobs} />
       <BrowseByCategory categories={categories} jobs={jobs} />
+      <BannerSlot placement="home_middle" banners={banners} />
       <EmployerCTA />
       <TrustSection />
-      <PromoBanner />
+      <BannerSlot placement="home_bottom" banners={banners} fallback={<PromoBanner />} />
     </>
   );
 }

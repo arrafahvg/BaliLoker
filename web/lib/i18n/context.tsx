@@ -2,11 +2,12 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import type { Lang } from "@/types";
-import { translations } from "./translations";
+import { translations, type Dict } from "./translations";
 
 interface LanguageContextValue {
   lang: Lang;
   setLang: (l: Lang) => void;
+  /** Translate a key — DB overrides (public_content translations) win, then static dict. */
   t: (key: string) => string;
 }
 
@@ -16,7 +17,8 @@ const LanguageContext = createContext<LanguageContextValue>({ lang: "id", setLan
  * The language cookie is the single source of truth and is shared with the
  * server: `web/app/layout.tsx` reads it via `next/headers` and passes it back
  * as `initialLang`, so the first client render always matches the server HTML
- * (no hydration mismatch).
+ * (no hydration mismatch). `overrides` carries admin-edited translations (§38)
+ * from the server (via Providers) and is also identical on server+client RSC.
  */
 function readLangCookie(): Lang | null {
   if (typeof document === "undefined") return null;
@@ -27,9 +29,11 @@ function readLangCookie(): Lang | null {
 export function LanguageProvider({
   children,
   initialLang = "id",
+  overrides = {},
 }: {
   children: React.ReactNode;
   initialLang?: Lang;
+  overrides?: Partial<Record<Lang, Dict>>;
 }) {
   const [lang, setLangState] = useState<Lang>(initialLang);
 
@@ -52,7 +56,9 @@ export function LanguageProvider({
   }, [lang]);
 
   const setLang = (l: Lang) => setLangState(l);
-  const t = (key: string): string => translations[lang]?.[key] ?? translations.id[key] ?? key;
+  const overrideDict = overrides?.[lang] ?? {};
+  const t = (key: string): string =>
+    overrideDict[key] ?? translations[lang]?.[key] ?? translations.id[key] ?? key;
 
   return <LanguageContext.Provider value={{ lang, setLang, t }}>{children}</LanguageContext.Provider>;
 }

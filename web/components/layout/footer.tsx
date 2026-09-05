@@ -3,9 +3,20 @@
 import Link from "next/link";
 import { Waves } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
+import type { SiteSettings } from "@/components/providers";
 
-export default function Footer() {
+function s(settings: SiteSettings | undefined, key: string, fallback: string): string {
+  const v = settings?.[key];
+  if (typeof v === "string" && v.trim()) return v;
+  return fallback;
+}
+
+export default function Footer({ settings }: { settings?: SiteSettings }) {
   const { t } = useLang();
+  const email = s(settings, "contact_email", "admin@balikerja.id");
+  const address = s(settings, "contact_address", "Bali, Indonesia");
+  const whatsapp = s(settings, "contact_whatsapp", "");
+  const instagram = s(settings, "contact_instagram", "");
   return (
     <footer className="border-t border-border bg-secondary/40">
       <div className="container-page py-10">
@@ -31,9 +42,14 @@ export default function Footer() {
           <div>
             <h3 className="text-sm font-semibold text-foreground">{t("footer_contact")}</h3>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li><Link className="hover:text-primary" href="/contact">{t("nav_contact")}</Link></li>
-              <li>admin@balikerja.id</li>
-              <li>Bali, Indonesia</li>
+              <li><a className="hover:text-primary" href={`mailto:${email}`}>{email}</a></li>
+              <li>{address}</li>
+              {(whatsapp || instagram) && (
+                <li className="space-x-3">
+                  {whatsapp && <a className="hover:text-primary" href={`https://wa.me/${whatsapp.replace(/[^0-9]/g, "")}`}>WhatsApp</a>}
+                  {instagram && <a className="hover:text-primary" href={`https://instagram.com/${instagram.replace(/^@/, "")}`}>Instagram</a>}
+                </li>
+              )}
             </ul>
           </div>
         </div>

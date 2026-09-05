@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { LanguageProvider } from "@/lib/i18n/context";
 import type { Lang } from "@/types";
+import type { Dict } from "@/lib/i18n/translations";
 import Header from "./layout/header";
 import Footer from "./layout/footer";
 import BottomNav from "./layout/bottom-nav";
@@ -15,6 +16,8 @@ function isAdminRoute(pathname: string): boolean {
   return pathname.startsWith("/admin");
 }
 
+export type SiteSettings = Record<string, unknown>;
+
 /**
  * Main site wrapper with header, footer, and bottom navigation.
  * Admin routes use their own layout (sidebar-only) and skip the main site chrome.
@@ -22,22 +25,29 @@ function isAdminRoute(pathname: string): boolean {
 export default function Providers({
   children,
   initialLang,
+  translationOverrides,
+  settings,
 }: {
   children: React.ReactNode;
   initialLang?: Lang;
+  /** Admin-edited translations from the DB (public_content), passed to t(). */
+  translationOverrides?: Partial<Record<Lang, Dict>>;
+  /** CMS/system settings (contact info, etc.) rendered in the footer (§54/§81). */
+  settings?: SiteSettings;
 }) {
   const pathname = usePathname();
+  const overrides = translationOverrides ?? {};
 
   if (isAdminRoute(pathname)) {
     return <LanguageProvider initialLang={initialLang}>{children}</LanguageProvider>;
   }
 
   return (
-    <LanguageProvider initialLang={initialLang}>
+    <LanguageProvider initialLang={initialLang} overrides={overrides}>
       <div className="flex min-h-screen flex-col bg-background">
         <Header />
         <main className="flex-1 pb-bottomnav">{children}</main>
-        <Footer />
+        <Footer settings={settings} />
         <BottomNav />
       </div>
     </LanguageProvider>

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { Lang } from "@/types";
 import "./globals.css";
 import Providers from "@/components/providers";
+import { getPublicSettings, getPublicTranslations } from "@/lib/repositories/public-content";
 
 export const metadata: Metadata = {
   title: {
@@ -20,10 +21,17 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // The language cookie is shared between server and client, so the first
   // client render always matches the server HTML (prevents hydration mismatch).
   const lang = ((await cookies()).get("balikerja_lang")?.value === "en" ? "en" : "id") as Lang;
+  // Admin can override any UI string via /admin/cms/translations (§38) and set
+  // site-wide contact info via /admin/cms/settings + /admin/settings (§54/§81).
+  // Both are fetched once server-side and passed through Providers so the same
+  // payload reaches server + client RSC → no hydration mismatch.
+  const [translationOverrides, settings] = await Promise.all([getPublicTranslations(), getPublicSettings()]);
   return (
     <html lang={lang}>
       <body className="antialiased">
-        <Providers initialLang={lang}>{children}</Providers>
+        <Providers initialLang={lang} translationOverrides={translationOverrides} settings={settings}>
+          {children}
+        </Providers>
       </body>
     </html>
   );

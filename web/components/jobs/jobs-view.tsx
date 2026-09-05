@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Search, MapPin, Frown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { Category, Job, Location } from "@/types";
+import type { PublicBanner } from "@/lib/repositories/public-content";
 import { emptyFilters, type JobFiltersState } from "./job-filters";
 import JobFilters from "./job-filters-main";
 import JobCard from "./job-card";
@@ -12,7 +13,7 @@ import { Button } from "@/components/ui/button";
 
 const PAGE_SIZE = 6;
 
-export default function JobsView({ jobs, locations, categories, jobTypes }: { jobs: Job[]; locations: Location[]; categories: Category[]; jobTypes: string[] }) {
+export default function JobsView({ jobs, locations, categories, jobTypes, sidebarBanners = [] }: { jobs: Job[]; locations: Location[]; categories: Category[]; jobTypes: string[]; sidebarBanners?: PublicBanner[] }) {
   const { t } = useLang();
   const params = useSearchParams();
 
@@ -111,7 +112,28 @@ export default function JobsView({ jobs, locations, categories, jobTypes }: { jo
 
       <div className="container-page py-6">
         <div className="grid gap-6 md:grid-cols-[260px_1fr]">
-          <JobFilters filters={filters} setFilters={setFilters} locations={locations} categories={categories} jobTypes={jobTypes} />
+          <div className="space-y-6">
+            <JobFilters filters={filters} setFilters={setFilters} locations={locations} categories={categories} jobTypes={jobTypes} />
+            {sidebarBanners.length > 0 && (
+              <div className="space-y-4">
+                {sidebarBanners.map((banner) => {
+                  const href = banner.linkUrl && /^https?:\/\//i.test(banner.linkUrl) ? banner.linkUrl : null;
+                  return (
+                    <a
+                      key={banner.id}
+                      href={href || "#"}
+                      target={href ? "_blank" : undefined}
+                      rel={href ? "noopener noreferrer" : undefined}
+                      className="block overflow-hidden rounded-xl border border-border bg-muted"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={banner.imageUrl} alt={banner.title} className="h-40 w-full object-cover" loading="lazy" />
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           <div>
             <div className="mb-4 flex items-center justify-between gap-3">
