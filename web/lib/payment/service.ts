@@ -34,7 +34,7 @@ export interface PaymentInitResult {
 export async function createProviderPayment(submissionId: string): Promise<PaymentInitResult> {
   const { data: submission } = await supabaseAdmin
     .from("job_submissions")
-    .select("id, contact_name, contact_email, contact_phone, job_packages(code, price_idr)")
+    .select("id, contact_name, contact_email, contact_phone, jobs!job_submissions_job_id_fkey(management_token), job_packages(code, price_idr)")
     .eq("id", submissionId)
     .single();
 
@@ -42,6 +42,9 @@ export async function createProviderPayment(submissionId: string): Promise<Payme
   const pkgRaw = submission.job_packages as { code: string; price_idr: number } | { code: string; price_idr: number }[] | undefined;
   const pkg = Array.isArray(pkgRaw) ? pkgRaw[0] : pkgRaw;
   if (!pkg) throw new Error("PACKAGE_NOT_FOUND");
+  const jobsRaw = submission.jobs as { management_token: string } | { management_token: string }[] | undefined;
+  const job = Array.isArray(jobsRaw) ? jobsRaw[0] : jobsRaw;
+  const managementToken = job?.management_token;
 
   // Already has an active payment? Return it (idempotent re-entry).
   const { data: existing } = await supabaseAdmin
@@ -82,7 +85,7 @@ export async function createProviderPayment(submissionId: string): Promise<Payme
     itemDetails: [
       { id: pkg.code, name: `Lowongan BaliKerja (${pkg.code})`, price: pkg.price_idr, quantity: 1 },
     ],
-    callbacks: { success: `${base}/manage/job/pending`, failure: `${base}/manage/job/pending` },
+    callbacks: { success: `${base}/manage/job/${managementToken ?? "pending"}`, failure: `${base}/manage/job/${managementToken ?? "pending"}` },
   });
 
   return { externalId, redirectUrl: result.redirectUrl, configured: true };

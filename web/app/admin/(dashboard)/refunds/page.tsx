@@ -63,7 +63,7 @@ export default async function RefundsPage({ searchParams }: RefundsPageProps) {
       `id, external_id, provider, amount_idr, reason, status, raw_payload, created_at, updated_at,
        payments(
          id, external_id, status, payment_type, paid_at,
-         job_submissions(
+         job_submissions!job_submissions_job_id_fkey(
            id, contact_name, contact_email, contact_phone,
            jobs(id, title, slug, company_name, status)
          )

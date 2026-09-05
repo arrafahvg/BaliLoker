@@ -91,7 +91,7 @@ export default async function PaymentsPage({ searchParams }: PaymentsPageProps) 
     .from("payments")
     .select(
       `id, external_id, provider, amount_idr, status, payment_type, raw_payload, paid_at, created_at, updated_at,
-       job_submissions(
+       job_submissions!job_submissions_job_id_fkey(
          id, contact_name, contact_email, contact_phone,
          jobs(id, title, slug, company_name, status),
          job_packages(code, name, price_idr)
