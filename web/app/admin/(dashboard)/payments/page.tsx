@@ -92,9 +92,8 @@ export default async function PaymentsPage({ searchParams }: PaymentsPageProps) 
     .select(
       `id, external_id, provider, amount_idr, status, payment_type, raw_payload, paid_at, created_at, updated_at,
        job_submissions(
-         id, contact_name, contact_email, contact_phone,
-         jobs!job_submissions_job_id_fkey(id, title, slug, company_name, status),
-         job_packages(code, name, price_idr)
+         id, contact_name, contact_email, contact_phone, package_id,
+         jobs!job_submissions_job_id_fkey(id, title, slug, company_name, status)
        )`,
       { count: "exact" }
     )
@@ -120,13 +119,31 @@ export default async function PaymentsPage({ searchParams }: PaymentsPageProps) 
     throw new Error(`PAYMENTS_LOAD_FAILED: ${error.message}`);
   }
 
+  // 3. Resolve package codes/names from a flat lookup (avoids the PostgREST
+  //    "job_packages_2" duplicate-alias bug that nested job_packages embeds hit
+  //    because job_packages is reachable via both job_submissions and jobs).
+  const packageIds = Array.from(
+    new Set(
+      (paymentsData ?? [])
+        .map((p) => {
+          const sub = Array.isArray(p.job_submissions) ? p.job_submissions[0] : p.job_submissions;
+          return sub?.package_id as string | null;
+        })
+        .filter(Boolean) as string[]
+    )
+  );
+  const { data: pkgRows } = packageIds.length
+    ? await supabaseAdmin.from("job_packages").select("id, code, name").in("id", packageIds)
+    : { data: [] as { id: string; code: string; name: string }[] };
+  const packageById = new Map((pkgRows ?? []).map((pkg) => [pkg.id, pkg]));
+
   type JoinedSubmission = {
     id: string;
     contact_name: string;
     contact_email: string;
     contact_phone: string;
+    package_id: string | null;
     jobs: { id: string; title: string; slug: string; company_name: string; status: string }[];
-    job_packages: { code: string; name: string; price_idr: number }[];
   };
 
   const formattedPayments = (paymentsData ?? []).map((p) => {
@@ -134,7 +151,7 @@ export default async function PaymentsPage({ searchParams }: PaymentsPageProps) 
       ? p.job_submissions[0]
       : p.job_submissions) as JoinedSubmission | null;
     const job = sub?.jobs?.[0] ?? null;
-    const pkg = sub?.job_packages?.[0] ?? null;
+    const pkg = sub?.package_id ? packageById.get(sub.package_id) : null;
 
     return {
       id: p.id,
