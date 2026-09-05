@@ -678,3 +678,48 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
 - Banner images: the current admin only accepts a URL (user: "lame, need file upload every time"). Banners and logos must use FILE UPLOAD (Supabase Storage buckets banners/logos already exist in schema) with client-side image preview and size validation — never a bare URL text field.
 - Banner not rendering on / (user-tested): likely a broken/external image URL plus the next/image fill layout. Next build: render a graceful placeholder when an image fails to load, and prefer uploaded Storage URLs.
 - §79 Admin Dashboard Alerts: new paid jobs reaching moderation currently produce NO admin notification (user-tested: "shows in admin moderations without notification to admin"). Next build must notify admins of new moderation work — either an in-app alert/bell on the dashboard or an email. Email requires RESEND_API_KEY (currently empty), so plan the email path once that secret is provisioned; in-app alert can ship now.
+
+## User live-testing findings (2026-09-05, production)
+
+### Bugs found and fixed
+- /admin/payments + /admin/refunds returned server-side exception: the select
+  embedded job_packages inside job_submissions. Because job_packages is reachable
+  via BOTH job_submissions.package_id AND jobs.package_id, PostgREST created a
+  duplicate alias job_packages_2 and the query failed with column job_packages_2.name
+  does not exist. Fixed: drop the nested job_packages embed; fetch package_id as a
+  scalar and resolve codes/names via a separate flat lookup (commit 5209546).
+- The same root cause (jobs<->job_submissions has two FKs) also required the
+  disambiguating hint jobs!job_submissions_job_id_fkey on the jobs embed
+  (commit 0f8e741).
+- After paying, the employer was redirected to /manage/job/pending (hardcoded),
+  hitting the [token] route with a bogus token -> showed the public site with a
+  different (seeded) active job instead of their own. Fixed in payment/service.ts:
+  Snap callback now uses the real management_token (commit 4430f5c).
+
+### Refund gateway error (needs Midtrans-side check)
+- Clicking Retry on a refund returns: Gateway error: MIDTRANS_REFUND_FAILED: 404.
+  A 404 from the Midtrans refund API typically means the order_id is not found in
+  that Midtrans environment (sandbox vs production mismatch, or the test
+  transaction was never settled). Not a code defect, but worth verifying the
+  MIDTRANS_SERVER_KEY environment matches the environment the payment was created in.
+
+### UX feedback -> next-build requirements (priority order)
+1. Banner images: the admin only accepts a URL (user: "lame, need file upload every
+   time"). Banners and logos must use FILE UPLOAD via Supabase Storage (buckets
+   banners/logos already exist in schema.sql) with client-side image preview and
+   size validation. Never a bare URL text field. (spec 33)
+2. Banner not rendering on /: likely a broken/external image URL plus the next/image
+   fill layout. Next build: render a graceful placeholder when an image fails to load
+   and prefer uploaded Storage URLs.
+3. Admin UX must be approachable for non-developers (user: Settings/Packages JSONB
+   textarea feels like code; Pricing and Posting Limits hard to edit). Next build:
+   replace raw JSONB editors with labeled form fields (key + type-aware value input),
+   plain-language labels, helper text. (spec 54, 55)
+4. Job-posting wizard: validate EACH step inline (title length, description >= 30
+   chars, required apply method) and block "Next"/"Continue" with clear per-field
+   error text BEFORE the employer reaches the pay step. Currently the too-short
+   description error only appears on the final step. (spec 10)
+5. Admin notification on new moderation work (spec 79): new paid jobs reaching the
+   moderation queue produce NO admin alert (user-tested). Next build: in-app
+   alert/bell on the dashboard showing pending-review count, plus email when
+   RESEND_API_KEY is provisioned.
