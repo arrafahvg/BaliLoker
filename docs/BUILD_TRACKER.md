@@ -742,3 +742,14 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 - Gateway refusal (HTTP 402/403, e.g. captured-but-not-settled) now returns a clear manual-handling message instead of a thrown error; refund stays REQUESTED.
 - Validation: npm run build PASS. Awaiting live re-test by owner (sandbox refund expected to work on settled/captured transactions).
 
+
+## ⚠️ TODO before public launch — switch Midtrans sandbox → production
+- Status: OPEN (blocking launch)
+- In Vercel → Settings → Environment Variables, update:
+  - MIDTRANS_ENVIRONMENT: sandbox → production
+  - MIDTRANS_SERVER_KEY: Mid-server-... → Mid-server-... (the PRODUCTION server key from Midtrans dashboard > Settings > Access Keys)
+  - Verify MIDTRANS_CLIENT_KEY matches the production client key if used by any frontend Snap integration.
+- Then redeploy (Deployments → Redeploy) so the new env takes effect.
+- Also verify the Midtrans production dashboard Payment Notification URL points to <prod-domain>/api/payments/midtrans/webhook.
+- Everything else (schema, refund flow, reconciliation) is environment-agnostic — no code change needed.
+
