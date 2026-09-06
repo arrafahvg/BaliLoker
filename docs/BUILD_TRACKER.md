@@ -723,3 +723,15 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
    moderation queue produce NO admin alert (user-tested). Next build: in-app
    alert/bell on the dashboard showing pending-review count, plus email when
    RESEND_API_KEY is provisioned.
+
+## UX fixes + refund FAILED handling (2026-09-06, commit: see git log)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Kabupaten/Kota label + non-selectable select placeholders | DONE | form-fields Sel placeholder disabled/hidden; optional fields allowEmpty |
+| 2 | Description char counter (min 30 / max 5000) | DONE | counter in job-info-step; server validates DESCRIPTION_TOO_LONG |
+| 3 | Company logo upload indicator | DONE | new POST /api/upload + LogoUpload progress bar, success/error states; persisted to jobs.company_logo_url |
+| 4 | Wrong-job redirect after payment | DONE | /manage/job/[token] resolves order_id to owning job and redirects if mismatched |
+| 5 | Refund FAILED indicator | DONE | reconcile/retry mark refund FAILED on gateway not_found; FAILED badge already styled |
+| Validation | npm run build | PASS | |
+

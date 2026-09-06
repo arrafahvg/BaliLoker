@@ -825,6 +825,36 @@ export async function reconcileRefundAction(
       };
     }
 
+    // Gateway reports the transaction as unknown — likely an environment/key
+    // mismatch (e.g. payment captured in production, keys now sandbox).
+    // Surface it as FAILED so the list shows a clear failure indicator,
+    // while Retry remains available once the environment is corrected.
+    if (gateway.transactionStatus === "not_found") {
+      await supabaseAdmin
+        .from("refunds")
+        .update({
+          status: "FAILED",
+          raw_payload: { error: `Gateway status not_found for order ${rawPayment.external_id}` },
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", refund.id);
+
+      await supabaseAdmin.from("audit_logs").insert({
+        admin_id: admin.id,
+        action: "RECONCILE_REFUND",
+        entity: "refund",
+        entity_id: refundId,
+        previous_value: { status: refund.status },
+        new_value: { status: "FAILED", gateway_status: "not_found" },
+      });
+
+      revalidatePath("/admin/refunds");
+      return {
+        success: `Checked gateway: Order ${rawPayment.external_id} was not found on the Midtrans environment. Refund marked as FAILED — verify MIDTRANS_SERVER_KEY / MIDTRANS_ENVIRONMENT, then Retry.`,
+        details: { internalStatus: "FAILED", gatewayStatus: "not_found" },
+      };
+    }
+
     await supabaseAdmin.from("audit_logs").insert({
       admin_id: admin.id,
       action: "RECONCILE_REFUND",
@@ -955,7 +985,7 @@ export async function retryRefundAction(
       requireSettlementCheck: true,
     });
 
-    const newStatus = result.accepted ? "PROCESSING" : "REQUESTED";
+    const newStatus = result.accepted ? "PROCESSING" : result.message?.includes("not found on the Midtrans") ? "FAILED" : "REQUESTED";
     await supabaseAdmin
       .from("refunds")
       .update({

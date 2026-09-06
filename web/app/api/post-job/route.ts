@@ -54,6 +54,9 @@ export async function POST(request: NextRequest) {
   const title = str("title");
   const companyName = str("company");
   const description = str("description");
+  const companyWebsite = str("companyWebsite");
+  const companyLogoUrl = str("companyLogoUrl");
+  if (companyLogoUrl && !/^https:\/\//.test(companyLogoUrl)) return bad("LOGO_URL_INVALID");
   const categorySlug = str("categorySlug");
   const type = str("type");
   const locationSlug = str("regency");
@@ -67,6 +70,7 @@ export async function POST(request: NextRequest) {
   if (title.length < 5 || title.length > 120) return bad("TITLE_LENGTH");
   if (!companyName || companyName.length > 120) return bad("COMPANY_REQUIRED");
   if (description.length < 30) return bad("DESCRIPTION_TOO_SHORT");
+  if (description.length > 5000) return bad("DESCRIPTION_TOO_LONG");
   if (!contactName) return bad("CONTACT_NAME_REQUIRED");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) return bad("CONTACT_EMAIL_INVALID");
   if (!contactPhone) return bad("CONTACT_PHONE_REQUIRED");
@@ -133,6 +137,7 @@ export async function POST(request: NextRequest) {
       companyWebsite: str("companyWebsite"),
       companyInstagram: str("companyInstagram"),
       companyDescription: str("companyDescription"),
+      companyLogoUrl: companyLogoUrl || null,
       packageCode,
       contactName,
       contactEmail,

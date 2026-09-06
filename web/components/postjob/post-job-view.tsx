@@ -37,6 +37,7 @@ export interface PostForm {
   companyDesc: string;
   website: string;
   instagram: string;
+  logoUrl: string;
   whatsapp: string;
   email: string;
   applyMethods: string[];
@@ -72,6 +73,7 @@ const emptyForm: PostForm = {
   companyDesc: "",
   website: "",
   instagram: "",
+  logoUrl: "",
   whatsapp: "",
   email: "",
   applyMethods: ["wa"],
@@ -129,6 +131,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
           company: form.company,
           companyWebsite: form.website,
           companyInstagram: form.instagram,
+          companyLogoUrl: form.logoUrl,
           companyDescription: form.companyDesc,
           description: form.description,
           responsibilities: lines(form.responsibilities),

@@ -75,6 +75,7 @@ export interface CreateSubmissionInput {
   companyWebsite: string;
   companyInstagram: string;
   companyDescription: string;
+  companyLogoUrl?: string | null;
   packageCode: string;
   contactName: string;
   contactEmail: string;
@@ -136,6 +137,7 @@ export async function createJobSubmission(
       apply_url: input.applyUrl,
       company_id: company.id,
       company_name: input.companyName.trim(),
+      company_logo_url: input.companyLogoUrl ?? null,
       package_id: pkg.id,
     })
     .select("id,management_token")

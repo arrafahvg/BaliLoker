@@ -59,7 +59,7 @@ export default function JobInfoStep({ form, set }: { form: PostForm; set: SetFn 
 
       {regency && regency.areas.length > 0 && (
         <Field label={t("area")}>
-          <Sel value={form.area} onChange={(v) => set("area", v)} placeholder={t("area")}>
+          <Sel value={form.area} onChange={(v) => set("area", v)} placeholder={t("area")} allowEmpty>
             {regency.areas.map((a) => (
               <option key={a} value={a}>
                 {a}
@@ -70,7 +70,21 @@ export default function JobInfoStep({ form, set }: { form: PostForm; set: SetFn 
       )}
 
       <Field label={t("job_description")} required>
-        <Textarea value={form.description} onChange={(e) => set("description", e.target.value)} rows={5} />
+        <Textarea
+          value={form.description}
+          onChange={(e) => set("description", e.target.value)}
+          rows={5}
+          maxLength={5000}
+        />
+        <p
+          className={`mt-1 text-right text-xs ${
+            form.description.length > 0 && form.description.length < 30
+              ? "text-destructive"
+              : "text-muted-foreground"
+          }`}
+        >
+          {form.description.length} / 5000 · {t("desc_min_note")}
+        </p>
       </Field>
 
       <button
@@ -95,7 +109,7 @@ export default function JobInfoStep({ form, set }: { form: PostForm; set: SetFn 
           </div>
 
           <Field label={t("experience_level")}>
-            <Sel value={form.experience} onChange={(v) => set("experience", v)} placeholder={t("experience")}>
+            <Sel value={form.experience} onChange={(v) => set("experience", v)} placeholder={t("experience_level")} allowEmpty>
               {["Entry Level", "Junior", "Mid", "Senior", "Manager", "Director"].map((x) => (
                 <option key={x} value={x}>
                   {x}
@@ -105,7 +119,7 @@ export default function JobInfoStep({ form, set }: { form: PostForm; set: SetFn 
           </Field>
 
           <Field label={t("education_level")}>
-            <Sel value={form.education} onChange={(v) => set("education", v)} placeholder={t("education")}>
+            <Sel value={form.education} onChange={(v) => set("education", v)} placeholder={t("education_level")} allowEmpty>
               {["SMA/SMK", "Diploma", "S1", "S2", "Tidak ada syarat"].map((x) => (
                 <option key={x} value={x}>
                   {x}
