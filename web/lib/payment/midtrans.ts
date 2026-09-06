@@ -6,6 +6,8 @@ import type {
   GatewayStatusResult,
   NormalizedWebhook,
   PaymentProvider,
+  RefundInput,
+  RefundResult,
   WebhookEvent,
 } from "@/lib/payment/provider";
 
@@ -148,11 +150,13 @@ export const midtransProvider: PaymentProvider = {
         transactionStatus: res.status === 404 ? "not_found" : "error",
         statusCode: String(res.status),
         statusMessage: errMsg,
+        gatewayEnvironment: process.env.MIDTRANS_ENVIRONMENT === "production" ? "production" : "sandbox",
       };
     }
     const data = (await res.json()) as Record<string, unknown>;
     return {
       transactionStatus: String(data.transaction_status ?? ""),
+      transactionId: data.transaction_id ? String(data.transaction_id) : undefined,
       statusCode: data.status_code ? String(data.status_code) : undefined,
       paymentType: data.payment_type ? String(data.payment_type) : undefined,
       grossAmount: data.gross_amount ? String(data.gross_amount) : undefined,
@@ -163,28 +167,56 @@ export const midtransProvider: PaymentProvider = {
     };
   },
 
-  async refundPayment(externalId: string, refundId: string, amountIdr: number, reason: string): Promise<boolean> {
-    // Midtrans Refund API — full refund (§9): POST /v2/{order_id}/refund.
-    // refund_key makes the refund idempotent on the provider side (§78).
-    const res = await fetch(`${host()}/v2/${externalId}/refund`, {
+  async refundPayment(input: RefundInput): Promise<RefundResult> {
+    // Settlement pre-check (§9, §78): Midtrans only refunds SETTLED transactions.
+    // Querying first lets us return a clear message instead of a 404/Invalid Refund.
+    if (input.requireSettlementCheck) {
+      const status = await this.getStatus!(input.transactionId || input.externalId);
+      const isSettled =
+        status.transactionStatus === "settlement" ||
+        status.transactionStatus === "capture" ||
+        status.transactionStatus === "partial_refund" ||
+        status.transactionStatus === "refund";
+      if (!isSettled) {
+        return {
+          accepted: false,
+          settled: false,
+          message: status.transactionStatus === "not_found"
+            ? `Transaction ${input.externalId} was not found on the Midtrans ${status.gatewayEnvironment ?? "sandbox"} environment — it may have been created with a different key, or never settled. (gateway: not_found)`
+            : `Payment is not settled yet (Midtrans status: "${status.transactionStatus}"). Refund is only possible after settlement is confirmed.`,
+        };
+      }
+      // Also capture the real transaction id for the request if status returned it.
+      if (status.transactionId && !input.transactionId) {
+        input = { ...input, transactionId: status.transactionId };
+      }
+    }
+
+    // Prefer Midtrans' transaction_id when we have it — it uniquely identifies the
+    // transaction in the /v2 environment. Fall back to our order_id.
+    const target = input.transactionId || input.externalId;
+    const res = await fetch(`${host()}/v2/${target}/refund`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
         Authorization: authHeader(),
       },
-      body: JSON.stringify({ refund_key: refundId, amount: String(amountIdr), reason }),
+      body: JSON.stringify({ refund_key: input.refundId, amount: String(input.amountIdr), reason: input.reason }),
     });
 
     // 402/403 etc. → provider refuses (e.g. settlement not yet finalized):
     // surface as manual handling rather than retrying blindly.
-    if (!res.ok) throw new Error(`MIDTRANS_REFUND_FAILED: ${res.status} ${await res.text()}`);
+    if (!res.ok) {
+      throw new Error(`MIDTRANS_REFUND_FAILED: ${res.status} ${await res.text()}`);
+    }
 
     const data = (await res.json()) as { status_code?: string; refund_status?: string; transaction_status?: string };
     // 200 + refund accepted ("success" | "pending" | "challenge").
     if (data.status_code !== "200") throw new Error(`MIDTRANS_REFUND_REJECTED: ${data.status_code}`);
     // "challenge" needs manual approval in the Midtrans dashboard → keep as
     // PROCESSING so reconciliation (§78) surfaces it, never auto-marked done.
-    return data.refund_status !== "challenge";
+    const accepted = data.refund_status !== "challenge";
+    return { accepted, settled: true, message: accepted ? "Refund submitted to gateway." : "Refund requires manual approval (challenge)." };
   },
 };

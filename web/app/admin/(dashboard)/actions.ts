@@ -647,8 +647,8 @@ export async function reconcilePaymentAction(
         new_value: { status: payment.status, discrepancy: "ORDER_NOT_FOUND_ON_GATEWAY" },
       });
       return {
-        error: `Order ${payment.external_id} not found on gateway. Please verify if payment was initiated.`,
-        details: { internalStatus: payment.status, gatewayStatus: "not_found" },
+        error: `Order ${payment.external_id} not found on gateway (queried ${gateway.gatewayEnvironment ?? "sandbox"} environment). The payment may have been created in a different Midtrans environment, or the MIDTRANS_SERVER_KEY / MIDTRANS_ENVIRONMENT in Vercel may not match.`,
+        details: { internalStatus: payment.status, gatewayStatus: "not_found", gatewayEnvironment: gateway.gatewayEnvironment },
       };
     }
 
@@ -663,6 +663,7 @@ export async function reconcilePaymentAction(
           status: "PAID",
           paid_at: paidAt,
           payment_type: gateway.paymentType ?? undefined,
+          transaction_id: gateway.transactionId ?? undefined,
           raw_payload: (gateway.raw ?? {}) as Record<string, unknown>,
           updated_at: new Date().toISOString(),
         })
@@ -924,7 +925,7 @@ export async function retryRefundAction(
 
   const { data: refund, error: refundError } = await supabaseAdmin
     .from("refunds")
-    .select("id, external_id, amount_idr, reason, status, payments(id, external_id, status, provider)")
+    .select("id, external_id, amount_idr, reason, status, payments(id, external_id, transaction_id, status, provider)")
     .eq("id", refundId)
     .maybeSingle();
 
@@ -933,8 +934,8 @@ export async function retryRefundAction(
 
   // Normalise the embedded payments join (object or 1-element array).
   const rawPaymentJoin = refund.payments as unknown as
-    | { id: string; external_id: string; status: string; provider: string }
-    | { id: string; external_id: string; status: string; provider: string }[]
+    | { id: string; external_id: string; transaction_id: string | null; status: string; provider: string }
+    | { id: string; external_id: string; transaction_id: string | null; status: string; provider: string }[]
     | null;
   const rawPayment = Array.isArray(rawPaymentJoin) ? rawPaymentJoin[0] : rawPaymentJoin;
   if (!rawPayment) return { error: "Associated payment record not found." };
@@ -945,17 +946,23 @@ export async function retryRefundAction(
   }
 
   try {
-    const accepted = await provider.refundPayment(
-      rawPayment.external_id,
-      refund.external_id,
-      refund.amount_idr,
-      refund.reason
-    );
+    const result = await provider.refundPayment!({
+      externalId: rawPayment.external_id,
+      transactionId: rawPayment.transaction_id,
+      refundId: refund.external_id,
+      amountIdr: refund.amount_idr,
+      reason: refund.reason,
+      requireSettlementCheck: true,
+    });
 
-    const newStatus = accepted ? "PROCESSING" : "REQUESTED";
+    const newStatus = result.accepted ? "PROCESSING" : "REQUESTED";
     await supabaseAdmin
       .from("refunds")
-      .update({ status: newStatus, updated_at: new Date().toISOString() })
+      .update({
+        status: newStatus,
+        ...(result.message ? { raw_payload: { decision: result.message, settled: result.settled } } : {}),
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", refund.id);
 
     await supabaseAdmin.from("audit_logs").insert({
@@ -964,11 +971,15 @@ export async function retryRefundAction(
       entity: "refund",
       entity_id: refundId,
       previous_value: { status: refund.status },
-      new_value: { status: newStatus, accepted_by_gateway: accepted },
+      new_value: { status: newStatus, accepted_by_gateway: result.accepted, message: result.message },
     });
 
     revalidatePath("/admin/refunds");
-    return { success: accepted ? "Refund dispatched to gateway (status: PROCESSING)." : "Refund requested; awaiting gateway processing." };
+    return {
+      success: result.accepted
+        ? "Refund dispatched to gateway (status: PROCESSING)."
+        : `Refund not dispatched. ${result.message ?? "Awaiting gateway processing."}`,
+    };
   } catch (err) {
     return { error: `Gateway error: ${err instanceof Error ? err.message : "Provider refused refund request."}` };
   }

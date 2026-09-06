@@ -1,3 +1,4 @@
+
 import "server-only";
 
 /**
@@ -10,30 +11,16 @@ export interface CreatePaymentInput {
   /** Internal unique order id — also the idempotency key (§44, §77). */
   externalId: string;
   amountIdr: number;
-  customer: {
-    name?: string;
-    email: string;
-    phone?: string;
-  };
-  itemDetails: {
-    id: string;
-    name: string;
-    price: number;
-    quantity: number;
-  }[];
-  /** URLs the provider redirects back to / notifies. */
-  callbacks: {
-    success?: string;
-    failure?: string;
-    /** Will be used for webhook registration in provider dashboards. */
-    notificationUrl?: string;
-  };
+  customer: { name?: string; email: string; phone?: string };
+  itemDetails: { id: string; name: string; price: number; quantity: number }[];
+  /** URLs the provider redirects back to / or notifies. */
+  callbacks: { success?: string; failure?: string; notificationUrl?: string };
 }
 
 export interface CreatePaymentResult {
   /** Where to send the customer to complete payment. */
   redirectUrl: string;
-  /** Provider-side transaction/token reference. */
+  /** Provider-side session/token reference (Snap session token for Midtrans). */
   providerRef: string;
 }
 
@@ -59,13 +46,37 @@ export interface NormalizedWebhook {
 
 export interface GatewayStatusResult {
   transactionStatus: string;
+  transactionId?: string;
   statusCode?: string;
   paymentType?: string;
   grossAmount?: string;
   settlementTime?: string;
   fraudStatus?: string;
   statusMessage?: string;
+  gatewayEnvironment?: string;
   raw?: Record<string, unknown>;
+}
+
+export interface RefundInput {
+  /** Our provider order id (payment.external_id / BKJ-...). */
+  externalId: string;
+  /** Midtrans transaction_id when known — preferred key for /v2 refund. */
+  transactionId?: string | null;
+  /** Merchant refund reference (idempotency key, §78). */
+  refundId: string;
+  amountIdr: number;
+  reason: string;
+  /** When true, verify the transaction is settled before refunding. */
+  requireSettlementCheck?: boolean;
+}
+
+export interface RefundResult {
+  /** True when the provider accepted (will finalize via webhook). */
+  accepted: boolean;
+  /** Whether the gateway reported the transaction as settled. */
+  settled?: boolean;
+  /** Short message surfaced to the admin. */
+  message?: string;
 }
 
 export interface PaymentProvider {
@@ -80,9 +91,7 @@ export interface PaymentProvider {
   getStatus?(externalId: string): Promise<GatewayStatusResult>;
   /**
    * Provider-side refund for a settled payment (§6, §9, §78).
-   * Returns true when the provider accepted the refund request (it will then
-   * finalize asynchronously — the webhook marks the refund COMPLETED/FAILED).
-   * Throw or return false when the refund must be handled manually.
+   * May perform an optional settlement check first.
    */
-  refundPayment?(externalId: string, refundId: string, amountIdr: number, reason: string): Promise<boolean>;
+  refundPayment?(input: RefundInput): Promise<RefundResult>;
 }

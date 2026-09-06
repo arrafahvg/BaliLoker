@@ -88,5 +88,12 @@ export async function createProviderPayment(submissionId: string): Promise<Payme
     callbacks: { success: `${base}/manage/job/${managementToken ?? "pending"}`, failure: `${base}/manage/job/${managementToken ?? "pending"}` },
   });
 
+  // Persist the provider session/transaction reference (§6, §77) — used later
+  // for status reconciliation and refund calls.
+  await supabaseAdmin
+    .from("payments")
+    .update({ provider_ref: result.providerRef })
+    .eq("external_id", externalId);
+
   return { externalId, redirectUrl: result.redirectUrl, configured: true };
 }

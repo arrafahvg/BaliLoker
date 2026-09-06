@@ -176,6 +176,8 @@ export interface Payment {
   submission_id: string;
   provider: string;
   external_id: string;
+  provider_ref: string | null;
+  transaction_id: string | null;
   amount_idr: number;
   status: PaymentStatus;
   payment_type: string | null;

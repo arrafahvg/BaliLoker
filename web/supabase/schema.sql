@@ -276,6 +276,8 @@ create table if not exists public.payments (
   submission_id   uuid not null references public.job_submissions(id) on delete cascade,
   provider        text not null default 'midtrans',   -- midtrans | xendit ...
   external_id     text not null unique,               -- provider order id (idempotency key)
+  provider_ref    text,
+  transaction_id  text,
   amount_idr      integer not null check (amount_idr >= 0),
   status          public.payment_status not null default 'PENDING',
   payment_type    text,                                -- qris, gopay, bank_transfer ...
@@ -652,4 +654,3 @@ insert into public.system_settings (key, value) values
   ('posting_limits', '{"max_active_per_company":50,"max_positions":99}'),
   ('site', '{"name":"BaliKerja","contact_email":"admin@balikerja.id"}')
 on conflict (key) do nothing;
-

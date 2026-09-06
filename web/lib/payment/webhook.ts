@@ -54,7 +54,9 @@ export async function applyWebhook(
     .update({
       status: newStatus,
       raw_payload: event.raw,
-      ...(event.event === "PAYMENT_PAID" ? { paid_at: new Date().toISOString() } : {}),
+      ...(event.event === "PAYMENT_PAID"
+        ? { paid_at: new Date().toISOString(), transaction_id: String((event.raw as { transaction_id?: string }).transaction_id ?? "").trim() || null }
+        : {}),
     })
     .eq("id", payment.id);
 
@@ -102,7 +104,7 @@ export async function requestRefundForPayment(
 ): Promise<{ requested: boolean; externalId?: string }> {
   const { data: payment } = await supabaseAdmin
     .from("payments")
-    .select("id, provider, external_id, amount_idr, status")
+    .select("id, provider, external_id, provider_ref, transaction_id, amount_idr, status")
     .eq("id", paymentId)
     .single();
 
@@ -136,20 +138,31 @@ export async function requestRefundForPayment(
   if (!provider.refundPayment) return { requested: true, externalId: refundExternalId };
 
   try {
-    const accepted = await provider.refundPayment(
-      payment.external_id,
-      refundExternalId,
-      payment.amount_idr,
+    const result = await provider.refundPayment!({
+      externalId: payment.external_id,
+      transactionId: payment.transaction_id,
+      refundId: refundExternalId,
+      amountIdr: payment.amount_idr,
       reason,
-    );
-    if (accepted) {
+      requireSettlementCheck: true,
+    });
+    if (result.accepted) {
       await supabaseAdmin
         .from("refunds")
         .update({ status: "PROCESSING" })
         .eq("external_id", refundExternalId)
         .eq("status", "REQUESTED");
     }
-    // Not accepted (challenge/manual approval): stays REQUESTED for reconciliation.
+    // Capture the provider decision (settlement denial or challenge) for the
+    // reconciliation view (§78) — never silently "completed".
+    if (result.message) {
+      await supabaseAdmin
+        .from("refunds")
+        .update({ raw_payload: { decision: result.message, settled: result.settled } })
+        .eq("external_id", refundExternalId);
+    }
+    // Not accepted (not settled / challenge / manual approval): stays REQUESTED
+    // for reconciliation.
   } catch (err) {
     console.error(`REFUND_PROVIDER_FAILED ${refundExternalId}:`, err);
   }

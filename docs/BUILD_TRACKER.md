@@ -1,4 +1,4 @@
-# BaliKerja Build Tracker
+﻿# BaliKerja Build Tracker
 
 
 
@@ -221,9 +221,9 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 | 11 | Admin rejects | IN PROGRESS | Role-protected rejection requires a reason; sandbox test pending (`e3b0871`). |
 
-| 12 | Rejection triggers refund | IN PROGRESS | Idempotent refund-request record is created for a paid job; provider/sandbox test pending (`e3b0871`). |
+| 12 | Rejection triggers refund | IN PROGRESS | Idempotent refund request created for a paid job. ALIGNMENT (2026-09-06): payments now persists `provider_ref` (Snap session token) + `transaction_id` (from status/webhook); `requestRefundForPayment` + admin `retryRefund` call provider with a `RefundInput` object; full refund with a settlement pre-check (Midtrans only refunds SETTLED txs). Sandbox E2E pending (user testing next). |
 
-| 13 | Refund status tracked | IN PROGRESS | refund state machine updates |
+| 13 | Refund status tracked | IN PROGRESS | Refund state machine (REQUESTED -> PROCESSING -> COMPLETED/FAILED); provider decision + gateway env captured in `raw_payload` for reconciliation. Webhook REFUND_COMPLETED/REFUND_FAILED finalize. Sandbox test pending. |
 
 | 14 | Admin manages packages | DONE | `/admin/packages` CRUD over `job_packages` (`7ea52b1`) |
 
