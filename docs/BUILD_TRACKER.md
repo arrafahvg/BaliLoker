@@ -735,3 +735,10 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
 | 5 | Refund FAILED indicator | DONE | reconcile/retry mark refund FAILED on gateway not_found; FAILED badge already styled |
 | Validation | npm run build | PASS | |
 
+
+### Hotfix: Midtrans v2 API host (2026-09-06)
+- Root cause of refund/reconcile 
+ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtrans.com) instead of the v2 REST API host (api.sandbox.midtrans.com). Fixed via API_HOSTS.
+- Gateway refusal (HTTP 402/403, e.g. captured-but-not-settled) now returns a clear manual-handling message instead of a thrown error; refund stays REQUESTED.
+- Validation: npm run build PASS. Awaiting live re-test by owner (sandbox refund expected to work on settled/captured transactions).
+

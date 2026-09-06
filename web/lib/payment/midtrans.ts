@@ -26,6 +26,14 @@ const HOSTS = {
   production: "https://app.midtrans.com",
 } as const;
 
+// The v2 REST API (status, refund) lives on api.* — NOT on the Snap host (app.*).
+// Querying app.sandbox.midtrans.com/v2/... returns 404 "not found" even for
+// perfectly valid transactions, which previously broke reconciliation/refunds.
+const API_HOSTS = {
+  sandbox: "https://api.sandbox.midtrans.com",
+  production: "https://api.midtrans.com",
+} as const;
+
 function serverKey(): string {
   const key = process.env.MIDTRANS_SERVER_KEY;
   if (!key) throw new Error("MIDTRANS_NOT_CONFIGURED");
@@ -35,6 +43,11 @@ function serverKey(): string {
 function host(): string {
   const env = process.env.MIDTRANS_ENVIRONMENT === "production" ? "production" : "sandbox";
   return HOSTS[env];
+}
+
+function apiHost(): string {
+  const env = process.env.MIDTRANS_ENVIRONMENT === "production" ? "production" : "sandbox";
+  return API_HOSTS[env];
 }
 
 function authHeader(): string {
@@ -134,7 +147,7 @@ export const midtransProvider: PaymentProvider = {
         statusMessage: "Midtrans server key not configured in environment",
       };
     }
-    const res = await fetch(`${host()}/v2/${externalId}/status`, {
+    const res = await fetch(`${apiHost()}/v2/${externalId}/status`, {
       headers: { Accept: "application/json", Authorization: authHeader() },
     });
     if (!res.ok) {
@@ -195,7 +208,7 @@ export const midtransProvider: PaymentProvider = {
     // Prefer Midtrans' transaction_id when we have it — it uniquely identifies the
     // transaction in the /v2 environment. Fall back to our order_id.
     const target = input.transactionId || input.externalId;
-    const res = await fetch(`${host()}/v2/${target}/refund`, {
+    const res = await fetch(`${apiHost()}/v2/${target}/refund`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -205,10 +218,16 @@ export const midtransProvider: PaymentProvider = {
       body: JSON.stringify({ refund_key: input.refundId, amount: String(input.amountIdr), reason: input.reason }),
     });
 
-    // 402/403 etc. → provider refuses (e.g. settlement not yet finalized):
-    // surface as manual handling rather than retrying blindly.
+    // 402/403 etc. → provider refuses. Common case: transaction is captured
+    // ("Success" on the dashboard) but settlement hasn't finalized yet, so the
+    // gateway only allows cancel, not refund. Surface as a clear manual note.
     if (!res.ok) {
-      throw new Error(`MIDTRANS_REFUND_FAILED: ${res.status} ${await res.text()}`);
+      const text = await res.text();
+      return {
+        accepted: false,
+        settled: false,
+        message: `Midtrans refused the refund (HTTP ${res.status}). If the transaction shows "Success"/capture on the Midtrans dashboard but is not settled yet, the refund can only be processed after settlement — otherwise use Cancel on the dashboard and mark this refund manually. (${text.slice(0, 200)})`,
+      };
     }
 
     const data = (await res.json()) as { status_code?: string; refund_status?: string; transaction_status?: string };
