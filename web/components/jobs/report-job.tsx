@@ -63,7 +63,7 @@ export default function ReportJob({ job }: { job: Job }) {
         <Flag className="h-4 w-4" /> {t("report_job")}
       </button>
 
-      <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
+      <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} className="p-0">
         {done ? (
           <div className="p-6 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">

@@ -768,3 +768,7 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 - Wrong-job-after-payment root cause: NEXT_PUBLIC_SITE_URL in Vercel pointed to a pinned old deployment URL (web-kgbv46j34-...), so Midtrans finish redirects landed on an old deployment.
 - Fix: /api/payments/create now derives the finish-callback base URL from the live request host (x-forwarded-host), with NEXT_PUBLIC_SITE_URL only as fallback. TODO (owner): update NEXT_PUBLIC_SITE_URL to https://web-vegasproject.vercel.app in Vercel and redeploy.
 - Validation: npm run build PASS.
+
+### Dialog padding fix (2026-09-06)
+- Dialog component now defaults to p-5 + max-h-[85vh] overflow-y-auto; fixed zero-padding content in Refund Details, Manual Refund, and all admin CRUD dialogs (Admins, Categories, Banners, Translations, Companies, Locations, Packages). PaymentsList keeps its p-6 override; report-job opts out with p-0 (self-padded).
+- Validation: npm run build PASS.

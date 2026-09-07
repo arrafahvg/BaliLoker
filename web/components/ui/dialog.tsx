@@ -38,7 +38,9 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 w-full max-w-md rounded-t-2xl border border-border bg-background shadow-xl sm:rounded-2xl",
+          // Sensible defaults: padding + scroll for long content. Usage sites
+          // can override any of these via className (tailwind-merge handles it).
+          "relative z-10 w-full max-w-md rounded-t-2xl border border-border bg-background p-5 shadow-xl max-h-[85vh] overflow-y-auto sm:rounded-2xl",
           className
         )}
       >
