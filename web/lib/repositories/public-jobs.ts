@@ -99,3 +99,34 @@ export async function getPublicJobTypes(): Promise<string[]> {
   if (error) throw new Error(`PUBLIC_JOB_TYPES_FAILED: ${error.message}`);
   return (data ?? []).map((item) => item.name);
 }
+
+// ---------------------------------------------------------------------------
+// Public company pages (§57)
+// ---------------------------------------------------------------------------
+
+export async function getCompanyPublicPage(slug: string) {
+  const supabase = await publicClient();
+  const nameNormalized = decodeURIComponent(slug).replace(/-/g, " ").trim();
+
+  const { data: company, error: companyError } = await supabase
+    .from("companies")
+    .select("id, name, description, logo_url, website, instagram")
+    .eq("name_normalized", nameNormalized)
+    .eq("is_blacklisted", false)
+    .maybeSingle();
+  if (companyError) throw new Error(`COMPANY_PAGE_FAILED: ${companyError.message}`);
+  if (!company) return null;
+
+  const { data: jobRows, error: jobsError } = await supabase
+    .from("jobs")
+    .select(jobSelect)
+    .eq("status", "PUBLISHED")
+    .eq("company_id", company.id)
+    .order("publication_start", { ascending: false });
+  if (jobsError) throw new Error(`COMPANY_JOBS_FAILED: ${jobsError.message}`);
+
+  return {
+    company,
+    jobs: (jobRows as unknown as PublicJobRow[]).map(toPublicJob),
+  };
+}

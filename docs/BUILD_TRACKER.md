@@ -804,3 +804,11 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | 2 | Turnstile widget (§25/§44) | DONE | useTurnstileToken hook + invisible managed widget wired into post-job and report-job; sends turnstileToken to APIs which already verify. Inactive until env keys are set (graceful dev skip). |
 | User action | Vercel env | PENDING | NEXT_PUBLIC_TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY from Cloudflare dashboard to activate bot protection in production |
 | Validation | npm run build | PASS | |
+
+### Turnstile validated + public company pages (2026-09-06)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Turnstile activation verified | DONE (live) | site key 0x4AAAAAAEmeMIel6DRMJYmz bundled in post-job chunk; POST /api/post-job without token returns 403 TURNSTILE_FAILED on production |
+| 2 | Public company pages (§57) | DONE | /companies/[slug] renders company info + active published jobs; linked from job detail company name; slug = lowercased name w/ dashes; blacklisted companies excluded |
+| User action | Run migration 009 | PENDING | web/supabase/migrations/009_companies_public_read.sql — required for company pages to work (RLS select policy on companies) |
+| Validation | npm run build | PASS | |

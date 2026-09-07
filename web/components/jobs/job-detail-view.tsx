@@ -12,6 +12,7 @@ import { LogoImage } from "@/components/ui/logo-image";
 import { Button } from "@/components/ui/button";
 import JobCard from "./job-card";
 import ReportJob from "./report-job";
+import { companySlug } from "@/lib/utils";
 import type { Job } from "@/types";
 
 function DetailRow({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
@@ -110,7 +111,10 @@ export default function JobDetailView({
                     {job.title}
                   </h1>
                   <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <Building2 className="h-4 w-4" /> {job.company}
+                    <Building2 className="h-4 w-4" />
+                    <Link href={`/companies/${companySlug(job.company)}`} className="hover:text-primary hover:underline">
+                      {job.company}
+                    </Link>
                   </p>
                 </div>
               </div>
