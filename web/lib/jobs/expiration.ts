@@ -19,8 +19,31 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export interface ExpirationResult {
   jobsExpired: number;
+  jobsArchived: number;
   paymentsExpired: number;
   ranAt: string;
+}
+
+/** How long a closed (EXPIRED) job stays publicly visible before archiving. */
+const ARCHIVE_AFTER_DAYS = 90;
+
+/**
+ * Closed (EXPIRED) jobs leave the active listings immediately, but their
+ * detail page stays publicly visible as "Lowongan Ditutup" (§48) so seekers
+ * and employers keep a permanent record. After ARCHIVE_AFTER_DAYS days the
+ * record is archived (REMOVED) and disappears from the public site entirely.
+ */
+export async function archiveOldClosedJobs(): Promise<number> {
+  const cutoff = new Date(Date.now() - ARCHIVE_AFTER_DAYS * 86_400_000).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("jobs")
+    .update({ status: "REMOVED", updated_at: new Date().toISOString() })
+    .eq("status", "EXPIRED")
+    .or(`publication_end.lt.${cutoff},and(publication_end.is.null,created_at.lt.${cutoff})`)
+    .select("id");
+
+  if (error) throw new Error(`ARCHIVE_JOBS_FAILED: ${error.message}`);
+  return data?.length ?? 0;
 }
 
 /** PUBLISHED jobs whose publication window has ended → EXPIRED (§48). */
@@ -53,6 +76,10 @@ export async function expireStalePayments(): Promise<number> {
 
 /** Runs all maintenance tasks once (idempotent — safe to run on any schedule). */
 export async function runMaintenance(): Promise<ExpirationResult> {
-  const [jobsExpired, paymentsExpired] = await Promise.all([expireDueJobs(), expireStalePayments()]);
-  return { jobsExpired, paymentsExpired, ranAt: new Date().toISOString() };
+  const [jobsExpired, jobsArchived, paymentsExpired] = await Promise.all([
+    expireDueJobs(),
+    archiveOldClosedJobs(),
+    expireStalePayments(),
+  ]);
+  return { jobsExpired, jobsArchived, paymentsExpired, ranAt: new Date().toISOString() };
 }

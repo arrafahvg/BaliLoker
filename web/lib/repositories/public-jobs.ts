@@ -6,7 +6,7 @@ import type { Category, Job, Location } from "@/types";
 type Relation<T> = T | T[] | null;
 
 type PublicJobRow = {
-  id: string; slug: string; title: string; description: string; responsibilities: string[] | null;
+  id: string; slug: string; status?: string; title: string; description: string; responsibilities: string[] | null;
   requirements: string[] | null; benefits: string[] | null; skills: string[] | null; languages: string[] | null;
   salary_min: number | null; salary_max: number | null; salary_visible: boolean; experience: string | null;
   education: string | null; positions: number; work_mode: Job["workMode"]; deadline: string | null;
@@ -19,7 +19,7 @@ type PublicJobRow = {
   companies: Relation<{ description: string; logo_url: string | null; website: string | null; instagram: string | null }>;
 };
 
-const jobSelect = `id, slug, title, description, responsibilities, requirements, benefits, skills, languages,
+const jobSelect = `id, slug, status, title, description, responsibilities, requirements, benefits, skills, languages,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
   apply_whatsapp, apply_email, apply_url, company_name, company_logo_url, publication_start, created_at,
   job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
@@ -62,11 +62,21 @@ export async function getPublishedJobs(): Promise<Job[]> {
   return (data as unknown as PublicJobRow[]).map(toPublicJob);
 }
 
-export async function getPublishedJobBySlug(slug: string): Promise<Job | null> {
+export async function getPublishedJobBySlug(
+  slug: string
+): Promise<{ job: Job | null; closed: boolean }> {
   const supabase = await publicClient();
-  const { data, error } = await supabase.from("jobs").select(jobSelect).eq("slug", slug).eq("status", "PUBLISHED").maybeSingle();
+  // Closed (EXPIRED) jobs stay reachable via direct link/old URLs and render
+  // with a "job closed" state; they never appear in listings (§48).
+  const { data, error } = await supabase
+    .from("jobs")
+    .select(jobSelect)
+    .eq("slug", slug)
+    .in("status", ["PUBLISHED", "EXPIRED"])
+    .maybeSingle();
   if (error) throw new Error(`PUBLIC_JOB_FAILED: ${error.message}`);
-  return data ? toPublicJob(data as unknown as PublicJobRow) : null;
+  if (!data) return { job: null, closed: false };
+  return { job: toPublicJob(data as unknown as PublicJobRow), closed: (data as unknown as PublicJobRow & { status?: string }).status === "EXPIRED" };
 }
 
 export async function getPublicCategories(): Promise<Category[]> {

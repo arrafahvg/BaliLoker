@@ -790,3 +790,9 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | 2 | Admin dashboard alert | DONE | ModerationBadge: live pending-review count on sidebar Moderation item + browser tab title, polls every 60s via getPendingReviewCountAction (moderation-gated) |
 | 3 | Spec matrix refresh | DONE | Section matrix (§1-§84) updated to reflect real build state; remaining ⚠ items: performance/a11y audits, id/en routes, legal/privacy pages, Midtrans prod switch, CRON_SECRET, backups verification |
 | Validation | npm run build | PASS | |
+
+### Closed-job retention model (2026-09-06, owner decision)
+- Changed lifecycle: PUBLISHED -> EXPIRED ("Lowongan Ditutup") keeps the detail page publicly visible with a closed banner and no apply buttons; after 90 days the job is archived (REMOVED) and leaves the public site.
+- Code: archiveOldClosedJobs() in expiration.ts (cron); getPublishedJobBySlug now returns {job, closed} including EXPIRED; JobDetailView closed state (banner, sidebar, mobile bar).
+- REQUIRED migration on live Supabase: web/supabase/migrations/008_closed_jobs.sql (public read policy for EXPIRED jobs). Without it, closed detail pages return 404.
+- Validation: npm run build PASS.

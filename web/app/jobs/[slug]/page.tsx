@@ -9,7 +9,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const job = await getPublishedJobBySlug(slug);
+  const { job } = await getPublishedJobBySlug(slug);
   if (!job) return { title: "Lowongan tidak ditemukan" };
 
   const title = `${job.title} di ${job.company} — Lowongan Kerja di Bali`;
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function JobDetailPage({ params }: PageProps) {
   const { slug } = await params;
-  const job = await getPublishedJobBySlug(slug);
+  const { job, closed } = await getPublishedJobBySlug(slug);
   if (!job) notFound();
   const relatedJobs = (await getPublishedJobs()).filter((item) => item.categorySlug === job.categorySlug && item.id !== job.id);
 
@@ -75,7 +75,7 @@ export default async function JobDetailPage({ params }: PageProps) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <JobDetailView job={job} relatedJobs={relatedJobs} />
+      <JobDetailView job={job} relatedJobs={relatedJobs} closed={closed} />
     </>
   );
 }

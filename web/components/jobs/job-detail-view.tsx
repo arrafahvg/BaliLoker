@@ -45,7 +45,15 @@ function Section({ title, children }: { title: string; children?: React.ReactNod
   );
 }
 
-export default function JobDetailView({ job, relatedJobs }: { job: Job; relatedJobs: Job[] }) {
+export default function JobDetailView({
+  job,
+  relatedJobs,
+  closed = false,
+}: {
+  job: Job;
+  relatedJobs: Job[];
+  closed?: boolean;
+}) {
   const { t, lang } = useLang();
 
   const salary =
@@ -71,6 +79,12 @@ export default function JobDetailView({ job, relatedJobs }: { job: Job; relatedJ
       </div>
 
       <div className="container-page py-6">
+        {closed && (
+          <div className="mb-5 flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950">
+            <span className="rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white">{t("job_closed")}</span>
+            <p className="text-sm text-amber-800 dark:text-amber-300">{t("job_closed_note")}</p>
+          </div>
+        )}
         <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
           <div>
             <div className={`rounded-2xl border bg-card p-5 sm:p-6 ${job.tier === "premium" ? "border-amber-300/60" : job.tier === "featured" ? "border-primary/30" : "border-border"}`}>
@@ -142,6 +156,12 @@ export default function JobDetailView({ job, relatedJobs }: { job: Job; relatedJ
           </div>
 
           <aside className="lg:sticky lg:top-20 lg:self-start">
+            {closed ? (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950">
+                <h3 className="font-heading text-base font-bold text-amber-800 dark:text-amber-300">{t("job_closed")}</h3>
+                <p className="mt-2 text-sm text-amber-800/80 dark:text-amber-300/80">{t("job_closed_note")}</p>
+              </div>
+            ) : (
             <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
               <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{t("choose_apply")}</p>
@@ -175,6 +195,7 @@ export default function JobDetailView({ job, relatedJobs }: { job: Job; relatedJ
                 <p className="mt-1">{t("trust_reviewed")}</p>
               </div>
             </div>
+            )}
           </aside>
         </div>
 
@@ -191,6 +212,11 @@ export default function JobDetailView({ job, relatedJobs }: { job: Job; relatedJ
       </div>
 
       <div className="fixed inset-x-0 bottom-16 z-30 border-t border-border bg-background/95 p-3 backdrop-blur-md md:hidden">
+        {closed ? (
+          <Button disabled className="w-full bg-amber-500 text-white">
+            {t("job_closed")}
+          </Button>
+        ) : (
         <div className="flex items-center gap-2">
           {wa ? (
             <Button asChild className="flex-1 bg-[#25D366] text-white hover:bg-[#1da851]">
@@ -212,6 +238,7 @@ export default function JobDetailView({ job, relatedJobs }: { job: Job; relatedJ
             </Button>
           ) : null}
         </div>
+        )}
       </div>
     </div>
   );
