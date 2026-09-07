@@ -772,3 +772,9 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 ### Dialog padding fix (2026-09-06)
 - Dialog component now defaults to p-5 + max-h-[85vh] overflow-y-auto; fixed zero-padding content in Refund Details, Manual Refund, and all admin CRUD dialogs (Admins, Categories, Banners, Translations, Companies, Locations, Packages). PaymentsList keeps its p-6 override; report-job opts out with p-0 (self-padded).
 - Validation: npm run build PASS.
+
+### Refund/Cancel unification (2026-09-06)
+- Model per Midtrans rules: refund = money-back after settlement; cancel (void) = money-back for captured-but-not-settled. Both return funds to the payer.
+- Added PaymentProvider.cancelPayment + Midtrans POST /v2/{id}/cancel implementation (tolerates already-cancelled 412).
+- Job rejection (requestRefundForPayment) and admin Retry now fall back automatically: refund refused (not settled / 412) -> gateway cancel -> refund row COMPLETED + payment CANCELLED. not_found still marks FAILED; challenge stays PROCESSING-free.
+- Validation: npm run build PASS.

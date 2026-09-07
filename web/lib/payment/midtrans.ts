@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type {
+  CancelResult,
   CreatePaymentInput,
   CreatePaymentResult,
   GatewayStatusResult,
@@ -254,5 +255,29 @@ export const midtransProvider: PaymentProvider = {
     // PROCESSING so reconciliation (§78) surfaces it, never auto-marked done.
     const accepted = data.refund_status !== "challenge";
     return { accepted, settled: true, message: accepted ? "Refund submitted to gateway." : "Refund requires manual approval (challenge)." };
+  },
+
+  async cancelPayment(externalId: string): Promise<CancelResult> {
+    const res = await fetch(`${apiHost()}/v2/${externalId}/cancel`, {
+      method: "POST",
+      headers: { Accept: "application/json", Authorization: authHeader() },
+    });
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    const statusCode = String(data.status_code ?? res.status);
+    const statusMessage = data.status_message ? String(data.status_message) : undefined;
+    const transactionStatus = data.transaction_status ? String(data.transaction_status) : undefined;
+
+    // Success: 200 with transaction_status "cancel". Also tolerate 412 when
+    // the transaction is already cancelled — the end state is the same.
+    if (statusCode === "200" || transactionStatus === "cancel") {
+      return { ok: true, message: statusMessage ?? "Transaction cancelled on gateway." };
+    }
+    if (res.status === 412 && statusMessage?.toLowerCase().includes("canceled")) {
+      return { ok: true, message: "Transaction was already cancelled on gateway." };
+    }
+    return {
+      ok: false,
+      message: `Gateway refused cancellation (status_code ${statusCode})${statusMessage ? `: ${statusMessage}` : ""}. If the transaction is already settled, use Retry to issue a proper refund instead.`,
+    };
   },
 };

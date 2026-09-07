@@ -163,6 +163,31 @@ export async function requestRefundForPayment(
     }
     // Not accepted (not settled / challenge / manual approval): stays REQUESTED
     // for reconciliation.
+    if (!result.accepted && result.message) {
+      const msg = result.message;
+      const isNotFound = msg.includes("not found on the Midtrans");
+      const isChallenge = msg.includes("challenge");
+      // Not settled / refused (412): the correct money-back path is a gateway
+      // cancellation (void). Funds return to the payer either way — via auth
+      // reversal for cards, balance reversal for e-wallets/QRIS.
+      if (!isNotFound && !isChallenge && provider.cancelPayment) {
+        const cancel = await provider.cancelPayment(payment.external_id);
+        if (cancel.ok) {
+          await supabaseAdmin
+            .from("refunds")
+            .update({
+              status: "COMPLETED",
+              raw_payload: { decision: "Funds returned to payer via gateway cancellation (void).", cancelled: true },
+            })
+            .eq("external_id", refundExternalId);
+          await supabaseAdmin
+            .from("payments")
+            .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
+            .eq("id", paymentId);
+          return { requested: true, externalId: refundExternalId };
+        }
+      }
+    }
   } catch (err) {
     console.error(`REFUND_PROVIDER_FAILED ${refundExternalId}:`, err);
   }

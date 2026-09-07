@@ -79,6 +79,12 @@ export interface RefundResult {
   message?: string;
 }
 
+export interface CancelResult {
+  /** True when the gateway cancelled/voided the transaction (funds returned). */
+  ok: boolean;
+  message?: string;
+}
+
 export interface PaymentProvider {
   readonly name: string;
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
@@ -94,4 +100,11 @@ export interface PaymentProvider {
    * May perform an optional settlement check first.
    */
   refundPayment?(input: RefundInput): Promise<RefundResult>;
+  /**
+   * Cancel/void a captured-but-not-settled transaction. Funds return to the
+   * payer via auth reversal (cards) or balance reversal (e-wallets/QRIS).
+   * This is the correct money-back path when settlement has not finalized —
+   * Midtrans only allows true refunds after settlement.
+   */
+  cancelPayment?(externalId: string): Promise<CancelResult>;
 }

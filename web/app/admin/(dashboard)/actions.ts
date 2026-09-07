@@ -985,12 +985,32 @@ export async function retryRefundAction(
       requireSettlementCheck: true,
     });
 
-    const newStatus = result.accepted ? "PROCESSING" : result.message?.includes("not found on the Midtrans") ? "FAILED" : "REQUESTED";
+    const isNotFound = result.message?.includes("not found on the Midtrans") ?? false;
+    const isChallenge = result.message?.includes("challenge") ?? false;
+    let newStatus = result.accepted ? "PROCESSING" : isNotFound ? "FAILED" : "REQUESTED";
+    let decision = result.message ?? "";
+
+    // Refund refused (e.g. captured-but-not-settled → gateway 412): fall back
+    // to a gateway cancellation (void) — funds still return to the payer.
+    if (!result.accepted && !isNotFound && !isChallenge && provider.cancelPayment) {
+      const cancel = await provider.cancelPayment(rawPayment.external_id);
+      if (cancel.ok) {
+        newStatus = "COMPLETED";
+        decision = `Funds returned to payer via gateway cancellation (void). ${cancel.message ?? ""}`.trim();
+        await supabaseAdmin
+          .from("payments")
+          .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
+          .eq("id", rawPayment.id);
+      } else {
+        decision = `${decision} Cancel fallback also failed: ${cancel.message ?? "unknown gateway error"}`;
+      }
+    }
+
     await supabaseAdmin
       .from("refunds")
       .update({
         status: newStatus,
-        ...(result.message ? { raw_payload: { decision: result.message, settled: result.settled } } : {}),
+        ...(decision ? { raw_payload: { decision, settled: result.settled } } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq("id", refund.id);
@@ -1006,9 +1026,12 @@ export async function retryRefundAction(
 
     revalidatePath("/admin/refunds");
     return {
-      success: result.accepted
-        ? "Refund dispatched to gateway (status: PROCESSING)."
-        : `Refund not dispatched. ${result.message ?? "Awaiting gateway processing."}`,
+      success:
+        newStatus === "COMPLETED"
+          ? `Money returned to payer via gateway cancellation (void). ${decision}`
+          : result.accepted
+            ? "Refund dispatched to gateway (status: PROCESSING)."
+            : `Refund not dispatched. ${decision || "Awaiting gateway processing."}`,
     };
   } catch (err) {
     return { error: `Gateway error: ${err instanceof Error ? err.message : "Provider refused refund request."}` };
