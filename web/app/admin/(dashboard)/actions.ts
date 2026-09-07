@@ -792,10 +792,14 @@ export async function reconcileRefundAction(
       };
     }
 
-    // Check if gateway reports refund
+    // Check if gateway reports money returned to the payer — either a real
+    // refund (settled transactions) or a cancellation/void (captured-but-
+    // not-settled transactions). Both return the funds, so both complete the
+    // refund ledger row.
     const rawObj = (gateway.raw ?? {}) as Record<string, unknown>;
     const refundsList = Array.isArray(rawObj.refunds) ? rawObj.refunds : [];
     const isRefundSettled = gateway.transactionStatus === "refund" || refundsList.length > 0;
+    const isCancelled = gateway.transactionStatus === "cancel";
 
     if (isRefundSettled && refund.status !== "COMPLETED") {
       await supabaseAdmin
@@ -822,6 +826,41 @@ export async function reconcileRefundAction(
       return {
         success: `Refund completed: Gateway confirmed refund settlement.`,
         details: { internalStatus: "COMPLETED", gatewayStatus: gateway.transactionStatus },
+      };
+    }
+
+    // Gateway reports the transaction as cancelled/voided — e.g. the admin
+    // (or the auto-fallback) cancelled it while it was captured-but-not-
+    // settled. Funds still return to the payer, so complete the refund row.
+    if (isCancelled && refund.status !== "COMPLETED") {
+      await supabaseAdmin
+        .from("refunds")
+        .update({
+          status: "COMPLETED",
+          raw_payload: { decision: "Funds returned to payer via gateway cancellation (void).", cancelled: true },
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", refund.id);
+
+      await supabaseAdmin
+        .from("payments")
+        .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
+        .eq("id", rawPayment.id);
+
+      await supabaseAdmin.from("audit_logs").insert({
+        admin_id: admin.id,
+        action: "RECONCILE_REFUND",
+        entity: "refund",
+        entity_id: refundId,
+        previous_value: { status: refund.status },
+        new_value: { status: "COMPLETED", gateway_status: "cancel", payment_id: rawPayment.id },
+      });
+
+      revalidatePath("/admin/refunds");
+      revalidatePath("/admin/payments");
+      return {
+        success: `Money returned to payer: Gateway reported the transaction as cancelled (void). Refund marked COMPLETED.`,
+        details: { internalStatus: "COMPLETED", gatewayStatus: "cancel" },
       };
     }
 

@@ -778,3 +778,7 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 - Added PaymentProvider.cancelPayment + Midtrans POST /v2/{id}/cancel implementation (tolerates already-cancelled 412).
 - Job rejection (requestRefundForPayment) and admin Retry now fall back automatically: refund refused (not settled / 412) -> gateway cancel -> refund row COMPLETED + payment CANCELLED. not_found still marks FAILED; challenge stays PROCESSING-free.
 - Validation: npm run build PASS.
+
+### Reconcile recognizes gateway cancellation (2026-09-06)
+- reconcileRefundAction now treats gateway transaction_status cancel as money-returned: refund row -> COMPLETED (void note), payment -> CANCELLED. Fixes mismatch where a dashboard/manual cancel left the refund row REQUESTED forever.
+- Validation: npm run build PASS.
