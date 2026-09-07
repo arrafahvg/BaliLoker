@@ -819,3 +819,11 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | 1 | Server-side FTS | DONE | /jobs?q= uses PostgREST .textSearch on the generated search_vector (title+description+company, GIN indexed) with websearch syntax; ILIKE fallback if the column is unavailable |
 | 2 | Search UX | DONE | Enter in the keyword box navigates to /jobs?q=... (deep search incl. descriptions); instant client filtering still works on the loaded list; shows results-for notice |
 | Validation | npm run build | PASS | No migration needed — search_vector + GIN index already exist in schema |
+
+### SEO landing pages (§73) — 2026-09-06
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Category landing SEO | DONE | /categories/[slug]: keyword-rich title/description/OG, visible content block (job count, how-to-apply, tips) + internal links to location pages |
+| 2 | Location landing SEO | DONE | /locations/[slug]: same pattern, internal links to top categories |
+| 3 | SeoBlock component | DONE | server-renderable, indexable content above the job grid |
+| Validation | npm run build | PASS | Sitemap already includes category/location routes |

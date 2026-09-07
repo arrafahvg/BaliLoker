@@ -6,20 +6,29 @@ import { useLang } from "@/lib/i18n/context";
 import type { Category, Job } from "@/types";
 import JobCard from "@/components/jobs/job-card";
 import PageHeader from "@/components/layout/page-header";
+import SeoBlock from "@/components/seo/seo-block";
 import { Frown } from "lucide-react";
 
-export default function CategoryView({ category: cat, jobs }: { category: Category; jobs: Job[] }) {
+export interface SeoContent {
+  title: string;
+  paragraphs: string[];
+  linksTitle?: string;
+  links?: { href: string; label: string }[];
+}
+
+export default function CategoryView({ category: cat, jobs, seo }: { category: Category; jobs: Job[]; seo?: SeoContent }) {
   const { t } = useLang();
   const list = jobs.filter((job) => job.categorySlug === cat.slug);
 
   return (
     <>
-      <PageHeader title={cat.name} subtitle={`${list.length} ${t("jobs_count")}`}>
+      <PageHeader title={cat.name} subtitle={list.length + " " + t("jobs_count")}>
         <Link href="/categories" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary">
           <ArrowLeft className="h-4 w-4" /> {t("nav_categories")}
         </Link>
       </PageHeader>
       <div className="container-page py-8">
+        {seo && <SeoBlock title={seo.title} paragraphs={seo.paragraphs} linksTitle={seo.linksTitle} links={seo.links} />}
         {list.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card py-16 text-center">
             <Frown className="mx-auto h-10 w-10 text-muted-foreground/50" />
