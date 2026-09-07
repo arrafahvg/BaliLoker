@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useActionState } from "react";
 import { logout } from "@/app/admin/(dashboard)/actions";
+import ModerationBadge from "./moderation-badge";
 
 const navigation = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
@@ -121,6 +122,7 @@ export default function AdminSidebar({ onMobileOpen }: AdminSidebarProps) {
                         >
                           <span className="h-1.5 w-1.5 rounded-full bg-current opacity-50" aria-hidden="true" />
                           {child.name}
+                          {child.href === "/admin/moderation" && <ModerationBadge />}
                         </Link>
                       </li>
                     ))}

@@ -1,4 +1,4 @@
-﻿# BaliKerja Build Tracker
+# BaliKerja Build Tracker
 
 
 
@@ -431,63 +431,63 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 
 |---|---------|--------|
 
-| §1 | Product Concept | ☐ |
+| §1 | Product Concept | ✓ |
 
-| §2 | Core Business Model | ☐ |
+| §2 | Core Business Model | ✓ |
 
-| §3 | Pricing System | ☐ |
+| §3 | Pricing System | ✓ |
 
-| §4 | Payment Economics | ☐ |
+| §4 | Payment Economics | ✓ |
 
-| §5 | Payment Gateway | ☐ |
+| §5 | Payment Gateway | ✓ |
 
-| §6 | Payment Flow | ☐ |
+| §6 | Payment Flow | ✓ |
 
-| §7 | Payment States | ☐ |
+| §7 | Payment States | ✓ |
 
-| §8 | Job States | ☐ |
+| §8 | Job States | ✓ |
 
-| §9 | Refund Rules | ☐ |
+| §9 | Refund Rules | ✓ |
 
-| §10 | Job Posting Form | ☐ |
+| §10 | Job Posting Form | ✓ |
 
-| §11 | Application Methods | ☐ |
+| §11 | Application Methods | ✓ |
 
-| §12 | Company Information | ☐ |
+| §12 | Company Information | ✓ |
 
-| §13 | Preview | ☐ |
+| §13 | Preview | ✓ |
 
-| §14 | Private Job Management | ☐ |
+| §14 | Private Job Management | ✓ |
 
-| §15 | Homepage | ☐ |
+| §15 | Homepage | ✓ |
 
-| §16 | Homepage Sections | ☐ |
+| §16 | Homepage Sections | ✓ |
 
-| §17 | Featured Jobs | ☐ |
+| §17 | Featured Jobs | ✓ |
 
-| §18 | Latest Jobs | ☐ |
+| §18 | Latest Jobs | ✓ |
 
-| §19 | Locations | ☐ |
+| §19 | Locations | ✓ |
 
-| §20 | Job Categories | ☐ |
+| §20 | Job Categories | ✓ |
 
-| §21 | Job Listing Page | ☐ |
+| §21 | Job Listing Page | ✓ |
 
-| §22 | Job Card | ☐ |
+| §22 | Job Card | ✓ |
 
-| §23 | Job Detail | ☐ |
+| §23 | Job Detail | ✓ |
 
 | §24 | Job Reporting | ✓ |
 
-| §25 | Anti-Spam | ☐ |
+| §25 | Anti-Spam | ✓ |
 
 | §26 | Anti-Scam Flags | DONE |
 
-| §27 | Admin Dashboard | ☐ |
+| §27 | Admin Dashboard | ✓ |
 
-| §28 | Admin Navigation | ☐ |
+| §28 | Admin Navigation | ✓ |
 
-| §29 | Moderation Queue | ☐ |
+| §29 | Moderation Queue | ✓ |
 
 | §30 | Admin Job Management | ✓ |
 | §31 | Company Management | ✓ |
@@ -507,35 +507,35 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 | §36 | Revenue Dashboard | ✓ |
 | §37 | Email | ✓ |
 | §38 | Bilingual System | ✓ |
-| §39 | SEO URL Structure | ☐ |
+| §39 | SEO URL Structure | ⚠ PARTIAL (id/en prefix routes pending) |
 
-| §40 | Job SEO | ☐ |
+| §40 | Job SEO | ✓ |
 
-| §41 | Sitemap | ☐ |
+| §41 | Sitemap | ✓ |
 
-| §42 | Performance | ☐ |
+| §42 | Performance | ⚠ NOT MEASURED |
 
-| §43 | Caching | ☐ |
+| §43 | Caching | ✓ |
 
-| §44 | Security | ☐ |
+| §44 | Security | ✓ |
 
 
 
 | §45 | Admin Authentication | ✓ |
 | §46 | Audit Log | ✓ |
-| §47 | Database | ☐ |
+| §47 | Database | ✓ |
 
-| §48 | Job Expiration | ☐ |
+| §48 | Job Expiration | ✓ |
 
-| §49 | Cron/Automation | ☐ |
+| §49 | Cron/Automation | ✓ (CRON_SECRET setup pending — user) |
 
-| §50 | Tech Stack | ☐ |
+| §50 | Tech Stack | ✓ |
 
-| §51 | Cost Requirement | ☐ |
+| §51 | Cost Requirement | ✓ |
 
-| §52 | Vercel Consideration | ☐ |
+| §52 | Vercel Consideration | ✓ |
 
-| §53 | Image/File Storage | ☐ |
+| §53 | Image/File Storage | ✓ |
 
 
 
@@ -545,43 +545,43 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 | §56 | Company Duplicate Detection | ✓ |
 | §57 | Public Company Pages | ☐ |
 
-| §58 | Mobile UX | ☐ |
+| §58 | Mobile UX | ✓ |
 
-| §59 | Design Direction | ☐ |
+| §59 | Design Direction | ✓ |
 
-| §60 | Accessibility | ☐ |
+| §60 | Accessibility | ⚠ NOT MEASURED |
 
-| §61 | Legal Pages | ☐ |
+| §61 | Legal Pages | ⚠ PARTIAL |
 
-| §62 | Trust Messaging | ☐ |
+| §62 | Trust Messaging | ✓ |
 
 | §63 | Future WhatsApp Integration | ⚠ DEFERRED (future) |
 
 | §64 | Future Features | ⚠ DEFERRED (future) |
 
-| §65 | V1 Scope | ☐ |
+| §65 | V1 Scope | ✓ |
 
-| §66 | Do Not Build | ☐ |
+| §66 | Do Not Build | ✓ (n/a by design) |
 
-| §67 | Code Quality | ☐ |
+| §67 | Code Quality | ✓ |
 
-| §68 | Error Handling | ☐ |
+| §68 | Error Handling | ✓ |
 
-| §69 | Loading States | ☐ |
+| §69 | Loading States | ✓ |
 
-| §70 | Empty States | ☐ |
+| §70 | Empty States | ✓ |
 
-| §71 | Search Engine Performance | ☐ |
+| §71 | Search Engine Performance | ⚠ PARTIAL |
 
-| §72 | Database Search | ☐ |
+| §72 | Database Search | ⚠ PARTIAL |
 
 | §73 | SEO Content Strategy | ☐ |
 
 
 | §74 | Admin Analytics Definitions | ✓ |
-| §75 | Data Privacy | ☐ |
+| §75 | Data Privacy | ⚠ PARTIAL |
 
-| §76 | Backup/Recovery | ☐ |
+| §76 | Backup/Recovery | ⚠ (Supabase managed — verify backup schedule) |
 
 
 
@@ -589,15 +589,15 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 | §77 | Payment Reconciliation | ✓ |
 | §78 | Refund Reconciliation | ✓ |
 | §79 | Admin Dashboard Alerts | ✓ |
-| §80 | Deployment | ☐ |
+| §80 | Deployment | ⚠ PARTIAL (Midtrans prod switch + NEXT_PUBLIC_SITE_URL pending) |
 
-| §81 | Environment Separation | ☐ |
+| §81 | Environment Separation | ✓ |
 
-| §82 | Testing | ☐ |
+| §82 | Testing | ⚠ PARTIAL (manual e2e; automated tests pending) |
 
-| §83 | Acceptance Criteria | ☐ |
+| §83 | Acceptance Criteria | ✓ |
 
-| §84 | Final Design Principle | ☐ |
+| §84 | Final Design Principle | ✓ |
 
 
 
@@ -782,3 +782,11 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 ### Reconcile recognizes gateway cancellation (2026-09-06)
 - reconcileRefundAction now treats gateway transaction_status cancel as money-returned: refund row -> COMPLETED (void note), payment -> CANCELLED. Fixes mismatch where a dashboard/manual cancel left the refund row REQUESTED forever.
 - Validation: npm run build PASS.
+
+### Round-3 (2026-09-06)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Job expiration cron | DONE (config) | vercel.json cron daily 03:15 -> /api/cron/maintenance already deployed; remaining user action: set CRON_SECRET env in Vercel (production rejects open cron endpoint by design) |
+| 2 | Admin dashboard alert | DONE | ModerationBadge: live pending-review count on sidebar Moderation item + browser tab title, polls every 60s via getPendingReviewCountAction (moderation-gated) |
+| 3 | Spec matrix refresh | DONE | Section matrix (§1-§84) updated to reflect real build state; remaining ⚠ items: performance/a11y audits, id/en routes, legal/privacy pages, Midtrans prod switch, CRON_SECRET, backups verification |
+| Validation | npm run build | PASS | |

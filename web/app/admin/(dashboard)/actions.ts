@@ -1077,6 +1077,24 @@ export async function retryRefundAction(
   }
 }
 
+/**
+ * Lightweight poll target for the admin sidebar alert (spec §79):
+ * number of jobs currently in PENDING_REVIEW. Returns 0 for callers
+ * without the moderation capability (or logged out) - count is not sensitive.
+ */
+export async function getPendingReviewCountAction(): Promise<number> {
+  try {
+    await requireAdmin("moderation");
+  } catch {
+    return 0;
+  }
+  const { count, error } = await supabaseAdmin
+    .from("jobs")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "PENDING_REVIEW");
+  if (error) return 0;
+  return count ?? 0;
+}
 
 /**
  * Bulk actions (§78): reconcile every selected row in one click.
