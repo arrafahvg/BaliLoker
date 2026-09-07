@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import JobsView from "@/components/jobs/jobs-view";
-import { getPublicCategories, getPublicJobTypes, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
+import { getPublicCategories, getPublicJobTypes, getPublicLocations, getPublishedJobs, searchPublishedJobs } from "@/lib/repositories/public-jobs";
 import { getPublicBanners } from "@/lib/repositories/public-content";
 
 export const metadata: Metadata = {
@@ -12,9 +12,15 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function JobsPage() {
+export default async function JobsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const { q } = await searchParams;
+  const keyword = (q ?? "").trim();
   const [jobs, locations, categories, jobTypes, banners] = await Promise.all([
-    getPublishedJobs(),
+    keyword ? searchPublishedJobs(keyword) : getPublishedJobs(),
     getPublicLocations(),
     getPublicCategories(),
     getPublicJobTypes(),
@@ -22,7 +28,15 @@ export default async function JobsPage() {
   ]);
   return (
     <Suspense fallback={<div className="container-page py-16 text-center text-muted-foreground">Loading…</div>}>
-      <JobsView jobs={jobs} locations={locations} categories={categories} jobTypes={jobTypes} sidebarBanners={banners} />
+      <JobsView
+        jobs={jobs}
+        locations={locations}
+        categories={categories}
+        jobTypes={jobTypes}
+        sidebarBanners={banners}
+        initialQuery={keyword}
+        serverSearched={Boolean(keyword)}
+      />
     </Suspense>
   );
 }

@@ -812,3 +812,10 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | 2 | Public company pages (§57) | DONE | /companies/[slug] renders company info + active published jobs; linked from job detail company name; slug = lowercased name w/ dashes; blacklisted companies excluded |
 | User action | Run migration 009 | PENDING | web/supabase/migrations/009_companies_public_read.sql — required for company pages to work (RLS select policy on companies) |
 | Validation | npm run build | PASS | |
+
+### Database full-text search for /jobs (§72) — 2026-09-06
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Server-side FTS | DONE | /jobs?q= uses PostgREST .textSearch on the generated search_vector (title+description+company, GIN indexed) with websearch syntax; ILIKE fallback if the column is unavailable |
+| 2 | Search UX | DONE | Enter in the keyword box navigates to /jobs?q=... (deep search incl. descriptions); instant client filtering still works on the loaded list; shows results-for notice |
+| Validation | npm run build | PASS | No migration needed — search_vector + GIN index already exist in schema |

@@ -62,6 +62,40 @@ export async function getPublishedJobs(): Promise<Job[]> {
   return (data as unknown as PublicJobRow[]).map(toPublicJob);
 }
 
+/**
+ * Full-text keyword search over published jobs (§72).
+ * Uses the generated `search_vector` (title + description + company) with the
+ * GIN index via PostgREST websearch syntax — supports multi-word queries,
+ * quoted phrases, and OR. Falls back to ILIKE if the column is unavailable.
+ */
+export async function searchPublishedJobs(q: string): Promise<Job[]> {
+  const supabase = await publicClient();
+  const trimmed = q.trim();
+  if (!trimmed) return getPublishedJobs();
+
+  const { data, error } = await supabase
+    .from("jobs")
+    .select(jobSelect)
+    .eq("status", "PUBLISHED")
+    .textSearch("search_vector", trimmed, { type: "websearch" })
+    .order("publication_start", { ascending: false });
+
+  if (error) {
+    // Fallback: substring search when the generated column / index is missing.
+    const pattern = `%${trimmed.replace(/[%_]/g, "")}%`;
+    const { data: fb, error: fbError } = await supabase
+      .from("jobs")
+      .select(jobSelect)
+      .eq("status", "PUBLISHED")
+      .or(`title.ilike.${pattern},company_name.ilike.${pattern},description.ilike.${pattern}`)
+      .order("publication_start", { ascending: false });
+    if (fbError) throw new Error(`JOB_SEARCH_FAILED: ${fbError.message}`);
+    return (fb as unknown as PublicJobRow[]).map(toPublicJob);
+  }
+
+  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+}
+
 export async function getPublishedJobBySlug(
   slug: string
 ): Promise<{ job: Job | null; closed: boolean }> {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Search, MapPin, Frown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { Category, Job, Location } from "@/types";
@@ -13,8 +13,9 @@ import { Button } from "@/components/ui/button";
 
 const PAGE_SIZE = 6;
 
-export default function JobsView({ jobs, locations, categories, jobTypes, sidebarBanners = [] }: { jobs: Job[]; locations: Location[]; categories: Category[]; jobTypes: string[]; sidebarBanners?: PublicBanner[] }) {
-  const { t } = useLang();
+export default function JobsView({ jobs, locations, categories, jobTypes, sidebarBanners = [], initialQuery = "", serverSearched = false }: { jobs: Job[]; locations: Location[]; categories: Category[]; jobTypes: string[]; sidebarBanners?: PublicBanner[]; initialQuery?: string; serverSearched?: boolean }) {
+  const { t, lang } = useLang();
+  const router = useRouter();
   const params = useSearchParams();
 
   const [filters, setFilters] = useState<JobFiltersState>({
@@ -22,9 +23,21 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
     locations: params.get("location") ? [params.get("location")!] : [],
     featuredOnly: params.get("featured") === "1",
   });
-  const [keyword, setKeyword] = useState(params.get("q") || "");
+  const [keyword, setKeyword] = useState(initialQuery || params.get("q") || "");
   const [sort, setSort] = useState("recommended");
   const [page, setPage] = useState(1);
+
+  // Keep the search box in sync when the server performs an FTS navigation.
+  useEffect(() => {
+    const q = params.get("q") ?? "";
+    setKeyword(q);
+  }, [params]);
+
+  /** Enter (or search submit) → server-side full-text search (§72). */
+  const runServerSearch = () => {
+    const q = keyword.trim();
+    router.push(q ? `/jobs?q=${encodeURIComponent(q)}` : "/jobs");
+  };
 
   const filtered = useMemo(() => {
     let list = [...jobs];
@@ -87,7 +100,11 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
                   setKeyword(e.target.value);
                   setPage(1);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") runServerSearch();
+                }}
                 placeholder={t("keyword")}
+                aria-label={t("keyword")}
                 className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-3 text-sm outline-none focus:border-primary"
               />
             </div>
@@ -107,6 +124,13 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
               </select>
             </div>
           </div>
+          {serverSearched && keyword && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {lang === "id"
+                ? `Hasil pencarian untuk "${keyword}"`
+                : `Search results for "${keyword}"`}
+            </p>
+          )}
         </div>
       </div>
 
