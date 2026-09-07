@@ -763,3 +763,8 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | 4 | Submit loading animation | DONE | spinner + processing label on submit button |
 | 5 | Bulk reconcile | DONE | Reconcile-all-on-page on /admin/payments and /admin/refunds via bulk server actions (max 50) |
 | Validation | npm run build | PASS | |
+
+### Root cause fix: stale NEXT_PUBLIC_SITE_URL (2026-09-06)
+- Wrong-job-after-payment root cause: NEXT_PUBLIC_SITE_URL in Vercel pointed to a pinned old deployment URL (web-kgbv46j34-...), so Midtrans finish redirects landed on an old deployment.
+- Fix: /api/payments/create now derives the finish-callback base URL from the live request host (x-forwarded-host), with NEXT_PUBLIC_SITE_URL only as fallback. TODO (owner): update NEXT_PUBLIC_SITE_URL to https://web-vegasproject.vercel.app in Vercel and redeploy.
+- Validation: npm run build PASS.

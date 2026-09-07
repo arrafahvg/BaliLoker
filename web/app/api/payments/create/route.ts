@@ -35,7 +35,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = await createProviderPayment(submissionId);
+    // Derive the public origin from the incoming request headers so the
+    // Midtrans finish callback matches the domain the user is actually on.
+    const forwardedHost = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
+    const baseUrl = forwardedHost ? `${forwardedProto}://${forwardedHost}` : undefined;
+
+    const result = await createProviderPayment(submissionId, baseUrl);
     return NextResponse.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : "UNKNOWN";

@@ -31,7 +31,10 @@ export interface PaymentInitResult {
  * When the provider is not configured (local dev), records a PENDING payment
  * and returns redirectUrl null — the flow continues via manual moderation.
  */
-export async function createProviderPayment(submissionId: string): Promise<PaymentInitResult> {
+export async function createProviderPayment(
+  submissionId: string,
+  baseUrlOverride?: string
+): Promise<PaymentInitResult> {
   const { data: submission } = await supabaseAdmin
     .from("job_submissions")
     .select("id, contact_name, contact_email, contact_phone, jobs!job_submissions_job_id_fkey(management_token), job_packages(code, price_idr)")
@@ -73,7 +76,14 @@ export async function createProviderPayment(submissionId: string): Promise<Payme
     return { externalId, redirectUrl: null, configured: false };
   }
 
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  // Prefer the live request origin (what the employer's browser is actually
+  // using) so Midtrans finish redirects always land on the correct, current
+  // domain. NEXT_PUBLIC_SITE_URL is only a fallback — a stale pinned
+  // deployment URL there caused redirects to old deployments.
+  const base =
+    baseUrlOverride?.replace(/\/$/, "") ||
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+    "http://localhost:3000";
   const result = await getProvider().createPayment({
     externalId,
     amountIdr: pkg.price_idr,
