@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, CreditCard } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CreditCard, Loader2 } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { Package } from "@/types";
 import PageHeader from "@/components/layout/page-header";
@@ -271,8 +271,16 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
                 {t("next")} <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (
-              <Button onClick={submit} disabled={!canNext() || submitting} className="rounded-full">
-                <CreditCard className="mr-1.5 h-4 w-4" /> {submitting ? "…" : t("submit")}
+              <Button onClick={() => submit()} disabled={!canNext() || submitting} aria-busy={submitting} className="rounded-full">
+                {submitting ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t("processing_payment")}
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="mr-1.5 h-4 w-4" /> {t("submit")}
+                  </>
+                )}
               </Button>
             )}
           </div>

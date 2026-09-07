@@ -1016,6 +1016,55 @@ export async function retryRefundAction(
 }
 
 
+/**
+ * Bulk actions (§78): reconcile every selected row in one click.
+ * They reuse the single-row actions so audit + status logic stays identical.
+ */
+export interface BulkActionResult {
+  total: number;
+  succeeded: number;
+  failed: number;
+  details: string[];
+}
+
+export async function bulkReconcilePaymentsAction(paymentIds: string[]): Promise<BulkActionResult> {
+  await requireAdmin("payments");
+  const ids = (paymentIds ?? []).filter(Boolean).slice(0, 50);
+  const result: BulkActionResult = { total: ids.length, succeeded: 0, failed: 0, details: [] };
+  for (const id of ids) {
+    const fd = new FormData();
+    fd.append("paymentId", id);
+    const res = await reconcilePaymentAction({}, fd);
+    if (res.error) {
+      result.failed += 1;
+      result.details.push(`Payment ${id.slice(0, 8)}: ${res.error}`);
+    } else {
+      result.succeeded += 1;
+    }
+  }
+  revalidatePath("/admin/payments");
+  return result;
+}
+
+export async function bulkReconcileRefundsAction(refundIds: string[]): Promise<BulkActionResult> {
+  await requireAdmin("refunds");
+  const ids = (refundIds ?? []).filter(Boolean).slice(0, 50);
+  const result: BulkActionResult = { total: ids.length, succeeded: 0, failed: 0, details: [] };
+  for (const id of ids) {
+    const fd = new FormData();
+    fd.append("refundId", id);
+    const res = await reconcileRefundAction({}, fd);
+    if (res.error) {
+      result.failed += 1;
+      result.details.push(`Refund ${id.slice(0, 8)}: ${res.error}`);
+    } else {
+      result.succeeded += 1;
+    }
+  }
+  revalidatePath("/admin/refunds");
+  return result;
+}
+
 /* ──────────────────────────────────────────────────────────────
    CMS Banners — spec §33
    ────────────────────────────────────────────────────────────── */

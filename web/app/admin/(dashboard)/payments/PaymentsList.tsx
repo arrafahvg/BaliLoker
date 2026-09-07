@@ -32,7 +32,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import PageHeader from "@/components/layout/page-header";
-import { reconcilePaymentAction, type PaymentManagementResult } from "../actions";
+import { reconcilePaymentAction, bulkReconcilePaymentsAction, type PaymentManagementResult } from "../actions";
 
 interface PaymentItem {
   id: string;
@@ -126,6 +126,7 @@ export default function PaymentsList({
   const [selectedPayment, setSelectedPayment] = useState<PaymentItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [reconcilingId, setReconcilingId] = useState<string | null>(null);
+  const [bulkRunning, setBulkRunning] = useState(false);
   const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -180,12 +181,48 @@ export default function PaymentsList({
     }
   };
 
+  const handleBulkReconcile = async () => {
+    setBulkRunning(true);
+    setActionNotice(null);
+    try {
+      const result = await bulkReconcilePaymentsAction(payments.map((p) => p.id));
+      setActionNotice({
+        type: result.failed > 0 ? "error" : "success",
+        message:
+          `Bulk reconcile: ${result.succeeded}/${result.total} succeeded` +
+          (result.failed > 0 ? `, ${result.failed} failed. ${result.details.slice(0, 3).join(" | ")}` : "."),
+      });
+    } catch (err) {
+      setActionNotice({ type: "error", message: err instanceof Error ? err.message : "Bulk reconcile failed." });
+    } finally {
+      setBulkRunning(false);
+      startTransition(() => router.refresh());
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Payment Ledger & Reconciliation"
         subtitle="Monitor transactions, gateway fee economics, and synchronize internal state with Midtrans (spec §4, §6, §77)."
       />
+
+      {/* Bulk actions */}
+      <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
+        <p className="text-xs text-muted-foreground">
+          Bulk action runs for all {payments.length} payments on this page.
+        </p>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={bulkRunning || isPending || payments.length === 0}
+          onClick={handleBulkReconcile}
+          className="flex items-center gap-1.5 text-xs"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${bulkRunning ? "animate-spin" : ""}`} />
+          {bulkRunning ? "Reconciling…" : "Reconcile all on this page"}
+        </Button>
+      </div>
 
       {/* Action Notification */}
       {actionNotice && (

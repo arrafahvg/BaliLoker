@@ -232,7 +232,24 @@ export const midtransProvider: PaymentProvider = {
 
     const data = (await res.json()) as { status_code?: string; refund_status?: string; transaction_status?: string };
     // 200 + refund accepted ("success" | "pending" | "challenge").
-    if (data.status_code !== "200") throw new Error(`MIDTRANS_REFUND_REJECTED: ${data.status_code}`);
+    if (data.status_code !== "200") {
+      // 412: gateway refuses the refund in the current state — typical causes:
+      // the transaction was already refunded, a refund is pending, or the
+      // payment method only allows refund after settlement (or cancel only).
+      if (data.status_code === "412") {
+        return {
+          accepted: false,
+          settled: false,
+          message:
+            "Midtrans refused this refund (412). The transaction may already be refunded, have a pending refund, or its payment method only allows refund after settlement (or cancel). Run Reconcile to re-check; if the money was returned manually (e.g. dashboard Cancel/transfer), use Mark as manually completed.",
+        };
+      }
+      return {
+        accepted: false,
+        settled: false,
+        message: `Midtrans returned status_code ${data.status_code ?? "unknown"} for the refund request. Run Reconcile to verify the transaction state, or handle manually.`,
+      };
+    }
     // "challenge" needs manual approval in the Midtrans dashboard → keep as
     // PROCESSING so reconciliation (§78) surfaces it, never auto-marked done.
     const accepted = data.refund_status !== "challenge";

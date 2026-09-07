@@ -27,6 +27,7 @@ import {
   reconcileRefundAction,
   markRefundManualAction,
   retryRefundAction,
+  bulkReconcileRefundsAction,
   type RefundManagementResult,
 } from "../actions";
 
@@ -131,6 +132,7 @@ export default function RefundsList({
   const [referenceNote, setReferenceNote] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [bulkRunning, setBulkRunning] = useState(false);
   const [actionNotice, setActionNotice] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -207,12 +209,48 @@ export default function RefundsList({
     setManualTarget(null);
   };
 
+  const handleBulkReconcile = async () => {
+    setBulkRunning(true);
+    setActionNotice(null);
+    try {
+      const result = await bulkReconcileRefundsAction(refunds.map((r) => r.id));
+      setActionNotice({
+        type: result.failed > 0 ? "error" : "success",
+        message:
+          `Bulk reconcile: ${result.succeeded}/${result.total} succeeded` +
+          (result.failed > 0 ? `, ${result.failed} failed. ${result.details.slice(0, 3).join(" | ")}` : "."),
+      });
+    } catch (err) {
+      setActionNotice({ type: "error", message: err instanceof Error ? err.message : "Bulk reconcile failed." });
+    } finally {
+      setBulkRunning(false);
+      startTransition(() => router.refresh());
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Refunds Management"
         subtitle="Track customer refunds, reconcile gateway settlement, and resolve manual refunds for non-auto-refundable methods (spec §9, §78)."
       />
+
+      {/* Bulk actions */}
+      <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
+        <p className="text-xs text-muted-foreground">
+          Bulk action runs for all {refunds.length} refunds on this page.
+        </p>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={bulkRunning || isPending || refunds.length === 0}
+          onClick={handleBulkReconcile}
+          className="flex items-center gap-1.5 text-xs"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${bulkRunning ? "animate-spin" : ""}`} />
+          {bulkRunning ? "Reconciling…" : "Reconcile all on this page"}
+        </Button>
+      </div>
 
       {/* Action Notification */}
       {actionNotice && (

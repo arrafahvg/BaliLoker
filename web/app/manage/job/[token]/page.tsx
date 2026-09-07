@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+// Always resolve fresh: the Midtrans finish redirect lands here with live
+// payment state, so static caching must never serve a stale job.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export default async function ManageJobPage({
   params,
   searchParams,
@@ -23,22 +28,34 @@ export default async function ManageJobPage({
   // employer to the correct management page instead of showing the wrong job.
   const orderId = typeof query.order_id === "string" ? query.order_id : "";
   if (orderId) {
+    // Two-step lookup (no embedded join) — far more robust than relying on
+    // PostgREST FK hint names. If the order belongs to a different job than
+    // the URL token (stale Snap session / old tab), always send the employer
+    // to the management page of the job the payment actually belongs to.
     const { data: payment } = await supabaseAdmin
       .from("payments")
-      .select("external_id, job_submissions!payments_submission_id_fkey(jobs(management_token))")
+      .select("submission_id")
       .eq("external_id", orderId)
       .maybeSingle();
-    if (payment) {
-      const join = payment.job_submissions as unknown as
-        | { jobs: { management_token: string } | { jobs: { management_token: string } }[] }
-        | null;
-      const node = Array.isArray(join) ? join[0] : join;
-      const jobRaw = node?.jobs as { management_token: string } | { management_token: string }[] | undefined;
-      const job = Array.isArray(jobRaw) ? jobRaw[0] : jobRaw;
-      const correctToken = job?.management_token;
-      if (correctToken && correctToken !== token) {
-        redirect(`/manage/job/${correctToken}`);
+
+    let ownedToken: string | null = null;
+    if (payment?.submission_id) {
+      const { data: sub } = await supabaseAdmin
+        .from("job_submissions")
+        .select("job_id")
+        .eq("id", payment.submission_id)
+        .maybeSingle();
+      if (sub?.job_id) {
+        const { data: owned } = await supabaseAdmin
+          .from("jobs")
+          .select("management_token")
+          .eq("id", sub.job_id)
+          .maybeSingle();
+        ownedToken = owned?.management_token ?? null;
       }
+    }
+    if (ownedToken && ownedToken !== token) {
+      redirect(`/manage/job/${ownedToken}`);
     }
   }
 

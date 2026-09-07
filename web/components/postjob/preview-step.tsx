@@ -58,7 +58,7 @@ export default function PreviewStep({
         />
         <p className="pt-1 text-xs text-muted-foreground">
           {t("agree_terms")}.{" "}
-          <Link href="/about" className="text-primary hover:underline">
+          <Link href="/about" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
             {t("footer_legal")}
           </Link>
         </p>
