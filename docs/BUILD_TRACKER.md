@@ -796,3 +796,11 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 - Code: archiveOldClosedJobs() in expiration.ts (cron); getPublishedJobBySlug now returns {job, closed} including EXPIRED; JobDetailView closed state (banner, sidebar, mobile bar).
 - REQUIRED migration on live Supabase: web/supabase/migrations/008_closed_jobs.sql (public read policy for EXPIRED jobs). Without it, closed detail pages return 404.
 - Validation: npm run build PASS.
+
+### Legal pages + Turnstile activation (2026-09-06)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Legal pages (§61) | DONE | /terms, /privacy, /faq — bilingual (id/en), footer links added; content matches actual product rules (auto-refund on rejection, 90-day closed retention, no-fee-for-seekers) |
+| 2 | Turnstile widget (§25/§44) | DONE | useTurnstileToken hook + invisible managed widget wired into post-job and report-job; sends turnstileToken to APIs which already verify. Inactive until env keys are set (graceful dev skip). |
+| User action | Vercel env | PENDING | NEXT_PUBLIC_TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY from Cloudflare dashboard to activate bot protection in production |
+| Validation | npm run build | PASS | |

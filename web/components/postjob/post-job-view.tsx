@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, CreditCard, Loader2 } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
+import { useTurnstileToken, TurnstileMount } from "@/components/ui/turnstile-widget";
 import type { Package } from "@/types";
 import PageHeader from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -90,6 +91,7 @@ const lines = (v: string) =>
 
 export default function PostJobView({ packages }: { packages: Package[] }) {
   const { t } = useLang();
+  const turnstile = useTurnstileToken();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<PostForm>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
@@ -160,6 +162,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
           contactEmail: form.contactEmail,
           contactPhone: form.contactPhone,
           agreeTerms: form.agreeTerms,
+          turnstileToken: turnstile.token,
         }),
       });
       const data = await res.json();
@@ -255,6 +258,8 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
           {step === 1 && <CompanyStep form={form} set={set} />}
           {step === 2 && <PackageStep packages={packages} selected={form.pkgId} onSelect={(id) => set("pkgId", id)} />}
           {step === 3 && <PreviewStep form={form} packages={packages} set={set} />}
+
+          <TurnstileMount containerRef={turnstile.containerRef} />
 
           {submitError ? (
             <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">

@@ -5,6 +5,7 @@ import { Flag } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { useTurnstileToken, TurnstileMount } from "@/components/ui/turnstile-widget";
 import { Textarea } from "@/components/ui/input";
 import type { Job, Lang } from "@/types";
 
@@ -21,6 +22,7 @@ export default function ReportJob({ job }: { job: Job }) {
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const turnstile = useTurnstileToken();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +33,7 @@ export default function ReportJob({ job }: { job: Job }) {
       const res = await fetch("/api/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobId: job.id, reason, details: details.trim() || undefined }),
+        body: JSON.stringify({ jobId: job.id, reason, details: details.trim() || undefined, turnstileToken: turnstile.token }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -64,6 +66,7 @@ export default function ReportJob({ job }: { job: Job }) {
       </button>
 
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} className="p-0">
+        <TurnstileMount containerRef={turnstile.containerRef} />
         {done ? (
           <div className="p-6 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
