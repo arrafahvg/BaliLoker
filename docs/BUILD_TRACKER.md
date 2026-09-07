@@ -753,3 +753,13 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 - Also verify the Midtrans production dashboard Payment Notification URL points to <prod-domain>/api/payments/midtrans/webhook.
 - Everything else (schema, refund flow, reconciliation) is environment-agnostic — no code change needed.
 
+
+### Round-2 fixes (2026-09-06)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Manage page order_id guard hardened | DONE | two-step payments→submission→job lookup + force-dynamic; wrong-job cause = stale Snap session link; guard always redirects to the paid job's own manage page |
+| 2 | Refund 412 handled | DONE | gateway status_code 412 (already refunded / not refundable yet) returns a clear manual-handling message; refund stays REQUESTED |
+| 3 | Legal link opens new tab | DONE | /about link in preview step opens in new tab so form state is preserved |
+| 4 | Submit loading animation | DONE | spinner + processing label on submit button |
+| 5 | Bulk reconcile | DONE | Reconcile-all-on-page on /admin/payments and /admin/refunds via bulk server actions (max 50) |
+| Validation | npm run build | PASS | |
