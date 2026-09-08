@@ -3,7 +3,9 @@ import { cookies } from "next/headers";
 import type { Lang } from "@/types";
 import "./globals.css";
 import Providers from "@/components/providers";
+import AnnouncementMarquee from "@/components/home/announcement-marquee";
 import { getPublicSettings, getPublicTranslations } from "@/lib/repositories/public-content";
+import { getPublicAnnouncements } from "@/lib/repositories/announcement-banners";
 
 export const metadata: Metadata = {
   title: {
@@ -25,10 +27,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // site-wide contact info via /admin/cms/settings + /admin/settings (§54/§81).
   // Both are fetched once server-side and passed through Providers so the same
   // payload reaches server + client RSC → no hydration mismatch.
-  const [translationOverrides, settings] = await Promise.all([getPublicTranslations(), getPublicSettings()]);
+  const [translationOverrides, settings, announcements] = await Promise.all([
+    getPublicTranslations(),
+    getPublicSettings(),
+    getPublicAnnouncements(lang),
+  ]);
   return (
     <html lang={lang}>
       <body className="antialiased">
+        <AnnouncementMarquee items={announcements} />
         <Providers initialLang={lang} translationOverrides={translationOverrides} settings={settings}>
           {children}
         </Providers>

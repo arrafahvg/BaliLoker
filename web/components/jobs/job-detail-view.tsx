@@ -9,6 +9,7 @@ import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
 import { waLink } from "@/lib/apply";
 import { LogoImage } from "@/components/ui/logo-image";
+import { categoryIcon } from "@/lib/category-icons";
 import { Button } from "@/components/ui/button";
 import JobCard from "./job-card";
 import ReportJob from "./report-job";
@@ -91,7 +92,7 @@ export default function JobDetailView({
             <div className={`rounded-2xl border bg-card p-5 sm:p-6 ${job.tier === "premium" ? "border-amber-300/60" : job.tier === "featured" ? "border-primary/30" : "border-border"}`}>
               <div className="flex items-start gap-4">
                 <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-border bg-secondary">
-                  <LogoImage src={job.logo} alt={job.company} name={job.company} />
+                  <LogoImage src={job.logo} alt={job.company} name={job.company} icon={categoryIcon(job.categorySlug)} />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">

@@ -373,6 +373,22 @@ create table if not exists public.banner_impressions (
 );
 create index if not exists idx_banner_impr on public.banner_impressions(banner_id, occurred_at);
 
+-- Running-text announcement marquee (admin-managed ticker at top of site).
+create table if not exists public.announcement_banners (
+  id          uuid primary key default gen_random_uuid(),
+  text_id     text not null,
+  text_en     text not null default '',
+  link_url    text,
+  is_active   boolean not null default true,
+  speed       text not null default 'normal',
+  style       text not null default 'default',
+  starts_at   timestamptz,
+  ends_at     timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists idx_announcement_active on public.announcement_banners(is_active, starts_at, ends_at);
+
 -- ---------------------------------------------------------------------------
 -- CMS + settings + translations (§32, §54, §61)
 -- ---------------------------------------------------------------------------
@@ -466,6 +482,7 @@ alter table public.job_packages       enable row level security;
 alter table public.companies          enable row level security;
 alter table public.cms_pages          enable row level security;
 alter table public.banners            enable row level security;
+alter table public.announcement_banners enable row level security;
 alter table public.translations       enable row level security;
 alter table public.admins             enable row level security;
 alter table public.audit_logs         enable row level security;
@@ -496,6 +513,9 @@ create policy "public read cms pages" on public.cms_pages
 drop policy if exists "public read active banners" on public.banners;
 create policy "public read active banners" on public.banners
   for select using (status = 'ACTIVE');
+drop policy if exists "public read announcement banners" on public.announcement_banners;
+create policy "public read announcement banners" on public.announcement_banners
+  for select using (is_active);
 drop policy if exists "public read translations" on public.translations;
 create policy "public read translations" on public.translations
   for select using (true);

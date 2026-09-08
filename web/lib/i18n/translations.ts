@@ -213,6 +213,12 @@ report_error: "Gagal mengirim laporan. Silakan coba lagi.",
   ok: "OK",
   languages: "Bahasa yang Diperlukan",
   positions: "Jumlah Lowongan",
+  err_required: "Wajib diisi",
+  err_select: "Wajib dipilih",
+  err_desc_min: "Deskripsi minimal 30 karakter agar cukup informatif.",
+  err_email: "Format email tidak valid.",
+  err_phone: "Masukkan nomor yang valid (minimal 9 digit).",
+  err_apply_method: "Pilih minimal satu cara melamar.",
 };
 export const en: Dict = {
   tagline: "Jobs in Bali",
@@ -425,6 +431,12 @@ report_error: "Failed to send report. Please try again.",
   ok: "OK",
   languages: "Languages Required",
   positions: "Openings",
+  err_required: "Required",
+  err_select: "Please select one",
+  err_desc_min: "Description must be at least 30 characters to be informative.",
+  err_email: "Invalid email format.",
+  err_phone: "Enter a valid number (at least 9 digits).",
+  err_apply_method: "Select at least one application method.",
 };
 
 export const translations: Record<Lang, Dict> = { id, en };

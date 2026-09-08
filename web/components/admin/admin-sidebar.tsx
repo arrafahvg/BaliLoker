@@ -48,6 +48,7 @@ const navigation = [
     children: [
       { name: "Pages", href: "/admin/cms/pages" },
       { name: "Banners", href: "/admin/cms/banners" },
+      { name: "Announcements", href: "/admin/cms/announcements" },
       { name: "Translations", href: "/admin/cms/translations" },
       { name: "Settings", href: "/admin/cms/settings" },
     ],

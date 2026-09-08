@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Input } from "@/components/ui/input";
-import { Field } from "./form-fields";
+import { Field, Err } from "./form-fields";
 import type { PostForm } from "./post-job-view";
 import type { SetFn } from "./job-info-step";
 
@@ -120,8 +120,19 @@ const methods: { key: string; label: string; tKey: string }[] = [
   { key: "url", label: "Website / External", tKey: "apply_via_web" },
 ];
 
-export default function CompanyStep({ form, set }: { form: PostForm; set: SetFn }) {
+export default function CompanyStep({
+  form,
+  set,
+  showErrors,
+}: {
+  form: PostForm;
+  set: SetFn;
+  showErrors?: boolean;
+}) {
   const { t } = useLang();
+
+  const emailOk = (v: string) => /.+@.+\..+/.test(v.trim());
+  const phoneOk = (v: string) => v.replace(/\D/g, "").length >= 9;
 
   const toggleMethod = (m: string) => {
     const has = form.applyMethods.includes(m);
@@ -152,16 +163,19 @@ export default function CompanyStep({ form, set }: { form: PostForm; set: SetFn 
           ))}
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground">{t("apply_methods_note")}</p>
+        {showErrors && form.applyMethods.length === 0 && <Err>{t("err_apply_method")}</Err>}
       </div>
 
       {form.applyMethods.includes("wa") && (
         <Field label={`${t("whatsapp")} (62...)`}>
           <Input value={form.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} placeholder="6281234567890" inputMode="tel" />
+          {showErrors && !phoneOk(form.whatsapp) && <Err>{t("err_phone")}</Err>}
         </Field>
       )}
       {form.applyMethods.includes("email") && (
         <Field label={t("email")}>
           <Input value={form.email} onChange={(e) => set("email", e.target.value)} type="email" placeholder="hr@perusahaan.com" />
+          {showErrors && !emailOk(form.email) && <Err>{t("err_email")}</Err>}
         </Field>
       )}
 
@@ -183,12 +197,15 @@ export default function CompanyStep({ form, set }: { form: PostForm; set: SetFn 
         <div className="space-y-4">
           <Field label={`${t("name")} *`}>
             <Input value={form.contactName} onChange={(e) => set("contactName", e.target.value)} placeholder="Nama Anda" />
+            {showErrors && !form.contactName.trim() && <Err>{t("err_required")}</Err>}
           </Field>
           <Field label={`${t("email")} *`}>
             <Input value={form.contactEmail} onChange={(e) => set("contactEmail", e.target.value)} type="email" placeholder="email@perusahaan.com" />
+            {showErrors && !emailOk(form.contactEmail) && <Err>{t("err_email")}</Err>}
           </Field>
           <Field label={`${t("whatsapp")} / ${t("phone")} *`}>
             <Input value={form.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} inputMode="tel" placeholder="6281234567890" />
+            {showErrors && !phoneOk(form.contactPhone) && <Err>{t("err_phone")}</Err>}
           </Field>
           <p className="text-xs text-muted-foreground">{t("contact_note") || "Digunakan untuk status persetujuan dan tautan kelola lowongan."}</p>
         </div>

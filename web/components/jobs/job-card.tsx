@@ -5,6 +5,7 @@ import { MapPin, Briefcase, Wallet, Clock, MessageCircle } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
 import { LogoImage } from "@/components/ui/logo-image";
+import { categoryIcon } from "@/lib/category-icons";
 import { cn } from "@/lib/utils";
 import type { Job } from "@/types";
 
@@ -55,7 +56,7 @@ export default function JobCard({ job, className }: { job: Job; className?: stri
     >
       <div className="flex items-start gap-3">
         <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-border bg-secondary">
-          <LogoImage src={job.logo} alt={job.company} name={job.company} />
+          <LogoImage src={job.logo} alt={job.company} name={job.company} icon={categoryIcon(job.categorySlug)} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

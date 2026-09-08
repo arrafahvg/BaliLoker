@@ -96,6 +96,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
   const [form, setForm] = useState<PostForm>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [showErrors, setShowErrors] = useState(false);
   const [result, setResult] = useState<{ managementToken: string; submissionId: string } | null>(null);
 
   const set = <K extends keyof PostForm>(key: K, val: PostForm[K]) => setForm((f) => ({ ...f, [key]: val }));
@@ -108,16 +109,26 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
   ];
 
   const canNext = () => {
-    if (step === 0) return form.title && form.company && form.categorySlug && form.type && form.regency && form.description;
+    if (step === 0)
+      return !!form.title && !!form.company && !!form.categorySlug && !!form.type && !!form.regency && form.description.trim().length >= 30;
     if (step === 1) {
       const hasApply = form.applyMethods.length > 0 &&
-        (form.applyMethods.includes("wa") ? form.whatsapp : true) &&
-        (form.applyMethods.includes("email") ? form.email : true);
-      return hasApply && form.contactName && form.contactEmail && form.contactPhone;
+        (form.applyMethods.includes("wa") ? form.whatsapp.trim().length >= 9 : true) &&
+        (form.applyMethods.includes("email") ? /.+@.+\..+/.test(form.email) : true);
+      return hasApply && !!form.contactName && /.+@.+\..+/.test(form.contactEmail) && form.contactPhone.trim().length >= 9;
     }
     if (step === 2) return !!form.pkgId;
     if (step === 3) return form.confirmAccurate && form.agreeTerms;
     return true;
+  };
+
+  const goNext = () => {
+    if (canNext()) {
+      setShowErrors(false);
+      setStep((s) => s + 1);
+    } else {
+      setShowErrors(true);
+    }
   };
 
   const submit = async () => {
@@ -254,8 +265,8 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
 
       <div className="container-page py-8">
         <div className="mx-auto max-w-2xl">
-          {step === 0 && <JobInfoStep form={form} set={set} />}
-          {step === 1 && <CompanyStep form={form} set={set} />}
+          {step === 0 && <JobInfoStep form={form} set={set} showErrors={showErrors} />}
+          {step === 1 && <CompanyStep form={form} set={set} showErrors={showErrors} />}
           {step === 2 && <PackageStep packages={packages} selected={form.pkgId} onSelect={(id) => set("pkgId", id)} />}
           {step === 3 && <PreviewStep form={form} packages={packages} set={set} />}
 
@@ -272,7 +283,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
               <ChevronLeft className="mr-1 h-4 w-4" /> {t("back")}
             </Button>
             {step < 3 ? (
-              <Button onClick={() => setStep((s) => s + 1)} disabled={!canNext()} className="rounded-full">
+              <Button onClick={goNext} className="rounded-full">
                 {t("next")} <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             ) : (

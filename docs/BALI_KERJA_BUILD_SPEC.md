@@ -450,6 +450,11 @@ Fields:
 
 Do not require employer accounts.
 
+**Logo fallback:** When a company does not upload a logo, the system shows an
+automatically generated category icon based on the job's category (see §22/§23) —
+never a blank/broken image or a broken URL. A letter monogram (company initials)
+may be used as an additional fallback if no category icon applies.
+
 ---
 
 # 13. PREVIEW
@@ -708,7 +713,7 @@ Newest approved jobs first.
 
 Display:
 
-- Company logo
+- Company logo *(if none uploaded, show an auto-generated category icon from the job's category — never an empty/broken box)*
 - Job title
 - Company
 - Location
@@ -744,7 +749,7 @@ Include:
 
 - Job title
 - Company
-- Logo
+- Logo *(same category-icon fallback as §22 when no logo is uploaded)*
 - Location
 - Salary
 - Job type

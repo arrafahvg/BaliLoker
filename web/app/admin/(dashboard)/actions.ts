@@ -1283,6 +1283,138 @@ export async function deleteBannerAction(_: BannerResult, formData: FormData): P
 }
 
 /* ──────────────────────────────────────────────────────────────
+   CMS Announcements — running-text marquee (admin-managed ticker)
+   ────────────────────────────────────────────────────────────── */
+
+export type AnnouncementResult = { error?: string; success?: string };
+
+const ANNOUNCEMENT_SPEEDS = ["slow", "normal", "fast"];
+const ANNOUNCEMENT_STYLES = ["default", "highlight", "urgent"];
+
+export async function createAnnouncementAction(_: AnnouncementResult, formData: FormData): Promise<AnnouncementResult> {
+  const admin = await requireAdmin("cms");
+  const textId = String(formData.get("textId") ?? "").trim();
+  const textEn = String(formData.get("textEn") ?? "").trim();
+  const linkUrl = String(formData.get("linkUrl") ?? "").trim();
+  const speed = String(formData.get("speed") ?? "normal").trim();
+  const style = String(formData.get("style") ?? "default").trim();
+  const isActive = formData.get("isActive") === "on";
+  const startsAt = parseDateInput(String(formData.get("startsAt") ?? ""));
+  const endsAt = parseDateInput(String(formData.get("endsAt") ?? ""));
+
+  if (!textId) return { error: "Announcement text (Indonesian) is required." };
+  if (!ANNOUNCEMENT_SPEEDS.includes(speed)) return { error: "Invalid scroll speed." };
+  if (!ANNOUNCEMENT_STYLES.includes(style)) return { error: "Invalid announcement style." };
+  if (startsAt && endsAt && endsAt < startsAt) return { error: "End date must be after the start date." };
+
+  const { data: created, error } = await supabaseAdmin
+    .from("announcement_banners")
+    .insert({
+      text_id: textId,
+      text_en: textEn,
+      link_url: linkUrl || null,
+      speed,
+      style,
+      is_active: isActive,
+      starts_at: startsAt,
+      ends_at: endsAt,
+    })
+    .select("id")
+    .single();
+  if (error) return { error: `Failed to create announcement: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "ANNOUNCEMENT_CREATE",
+    entity: "announcement_banner",
+    entity_id: created.id,
+    new_value: { text_id: textId, text_en: textEn, speed, style, is_active: isActive },
+  });
+  revalidatePath("/");
+  revalidatePath("/admin/cms/announcements");
+  return { success: `Announcement created and ${isActive ? "published" : "saved as inactive"}.` };
+}
+
+export async function updateAnnouncementAction(_: AnnouncementResult, formData: FormData): Promise<AnnouncementResult> {
+  const admin = await requireAdmin("cms");
+  const id = String(formData.get("id") ?? "").trim();
+  const textId = String(formData.get("textId") ?? "").trim();
+  const textEn = String(formData.get("textEn") ?? "").trim();
+  const linkUrl = String(formData.get("linkUrl") ?? "").trim();
+  const speed = String(formData.get("speed") ?? "normal").trim();
+  const style = String(formData.get("style") ?? "default").trim();
+  const isActive = formData.get("isActive") === "on";
+  const startsAt = parseDateInput(String(formData.get("startsAt") ?? ""));
+  const endsAt = parseDateInput(String(formData.get("endsAt") ?? ""));
+
+  if (!id) return { error: "Missing announcement identifier." };
+  if (!textId) return { error: "Announcement text (Indonesian) is required." };
+  if (!ANNOUNCEMENT_SPEEDS.includes(speed)) return { error: "Invalid scroll speed." };
+  if (!ANNOUNCEMENT_STYLES.includes(style)) return { error: "Invalid announcement style." };
+  if (startsAt && endsAt && endsAt < startsAt) return { error: "End date must be after the start date." };
+
+  const { data: prev } = await supabaseAdmin
+    .from("announcement_banners")
+    .select("text_id, text_en, link_url, speed, style, is_active, starts_at, ends_at")
+    .eq("id", id)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin
+    .from("announcement_banners")
+    .update({
+      text_id: textId,
+      text_en: textEn,
+      link_url: linkUrl || null,
+      speed,
+      style,
+      is_active: isActive,
+      starts_at: startsAt,
+      ends_at: endsAt,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (error) return { error: `Failed to update announcement: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "ANNOUNCEMENT_UPDATE",
+    entity: "announcement_banner",
+    entity_id: id,
+    previous_value: prev ?? null,
+    new_value: { text_id: textId, text_en: textEn, speed, style, is_active: isActive },
+  });
+  revalidatePath("/");
+  revalidatePath("/admin/cms/announcements");
+  return { success: "Announcement updated." };
+}
+
+export async function deleteAnnouncementAction(_: AnnouncementResult, formData: FormData): Promise<AnnouncementResult> {
+  const admin = await requireAdmin("cms");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Missing announcement identifier." };
+
+  const { data: prev } = await supabaseAdmin
+    .from("announcement_banners")
+    .select("text_id, is_active")
+    .eq("id", id)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin.from("announcement_banners").delete().eq("id", id);
+  if (error) return { error: `Failed to delete announcement: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "ANNOUNCEMENT_DELETE",
+    entity: "announcement_banner",
+    entity_id: id,
+    previous_value: prev ?? null,
+  });
+  revalidatePath("/");
+  revalidatePath("/admin/cms/announcements");
+  return { success: "Announcement deleted." };
+}
+
+/* ──────────────────────────────────────────────────────────────
    CMS Translations — spec §38
    ────────────────────────────────────────────────────────────── */
 

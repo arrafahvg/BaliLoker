@@ -5,11 +5,16 @@ interface LogoImageProps {
   src?: string;
   alt: string;
   name: string;
+  /** Optional category icon (Lucide component) shown when no logo is uploaded. */
+  icon?: React.ComponentType<{ className?: string }> | null;
   className?: string;
 }
 
-export function LogoImage({ src, alt, name, className }: LogoImageProps) {
+export function LogoImage({ src, alt, name, icon, className }: LogoImageProps) {
   if (!src) {
+    // No uploaded logo → show the job's category icon, falling back to the
+    // company monogram if no icon is available (spec §12/§22/§23).
+    const Icon = icon;
     return (
       <div
         className={cn(
@@ -17,7 +22,11 @@ export function LogoImage({ src, alt, name, className }: LogoImageProps) {
           className
         )}
       >
-        {name.slice(0, 2).toUpperCase()}
+        {Icon ? (
+          <Icon className="h-6 w-6" aria-hidden="true" />
+        ) : (
+          name.slice(0, 2).toUpperCase()
+        )}
       </div>
     );
   }

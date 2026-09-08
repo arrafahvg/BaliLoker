@@ -5,12 +5,20 @@ import { ChevronDown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { categories, jobTypes, locations } from "@/data/seed";
 import { Input, Textarea } from "@/components/ui/input";
-import { Field, Sel, CheckToggle } from "./form-fields";
+import { Field, Sel, CheckToggle, Err } from "./form-fields";
 import type { PostForm } from "./post-job-view";
 
 export type SetFn = <K extends keyof PostForm>(key: K, val: PostForm[K]) => void;
 
-export default function JobInfoStep({ form, set }: { form: PostForm; set: SetFn }) {
+export default function JobInfoStep({
+  form,
+  set,
+  showErrors,
+}: {
+  form: PostForm;
+  set: SetFn;
+  showErrors?: boolean;
+}) {
   const { t } = useLang();
   const [showMore, setShowMore] = useState(false);
 
@@ -20,10 +28,12 @@ export default function JobInfoStep({ form, set }: { form: PostForm; set: SetFn 
     <div className="space-y-5">
       <Field label={t("job_title")} required>
         <Input value={form.title} onChange={(e) => set("title", e.target.value)} placeholder={t("job_title")} />
+        {showErrors && !form.title.trim() && <Err>{t("err_required")}</Err>}
       </Field>
 
       <Field label={t("company_name")} required>
         <Input value={form.company} onChange={(e) => set("company", e.target.value)} placeholder={t("company_name")} />
+        {showErrors && !form.company.trim() && <Err>{t("err_required")}</Err>}
       </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -35,6 +45,7 @@ export default function JobInfoStep({ form, set }: { form: PostForm; set: SetFn 
               </option>
             ))}
           </Sel>
+          {showErrors && !form.categorySlug && <Err>{t("err_select")}</Err>}
         </Field>
         <Field label={t("job_type")} required>
           <Sel value={form.type} onChange={(v) => set("type", v)} placeholder={t("job_type")}>
@@ -44,6 +55,7 @@ export default function JobInfoStep({ form, set }: { form: PostForm; set: SetFn 
               </option>
             ))}
           </Sel>
+          {showErrors && !form.type && <Err>{t("err_select")}</Err>}
         </Field>
       </div>
 
@@ -55,6 +67,7 @@ export default function JobInfoStep({ form, set }: { form: PostForm; set: SetFn 
             </option>
           ))}
         </Sel>
+        {showErrors && !form.regency && <Err>{t("err_select")}</Err>}
       </Field>
 
       {regency && regency.areas.length > 0 && (
@@ -76,6 +89,7 @@ export default function JobInfoStep({ form, set }: { form: PostForm; set: SetFn 
           rows={5}
           maxLength={5000}
         />
+        {showErrors && form.description.trim().length < 30 && <Err>{t("err_desc_min")}</Err>}
         <p
           className={`mt-1 text-right text-xs ${
             form.description.length > 0 && form.description.length < 30

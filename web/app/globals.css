@@ -92,3 +92,21 @@ body {
     scrollbar-width: none;
   }
 }
+
+/* Announcement marquee — pure CSS running text (spec §33-adjacent ticker). */
+@keyframes marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee-track {
+  animation: marquee-scroll var(--marquee-duration, 30s) linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-reduced .marquee-track {
+    animation: none;
+  }
+}

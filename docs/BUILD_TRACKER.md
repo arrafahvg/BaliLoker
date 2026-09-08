@@ -53,6 +53,8 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 ## Recent verification
 
+- **Announcement marquee (running-text ticker)** — new admin-managed running-text promo bar at the very top of the public site. Adds `announcement_banners` table (migration `010_announcement_banners.sql` + mirrored in `schema.sql`) with bilingual copy (`text_id`/`text_en`), optional link, active toggle, style (neutral/highlight/urgent), speed (slow/normal/fast), and optional schedule window. New admin CRUD at `/admin/cms/announcements` (`page.tsx` + `AnnouncementsList.tsx`) with a **live marquee preview** that updates as you type, plus `createAnnouncementAction`/`updateAnnouncementAction`/`deleteAnnouncementAction` server actions (all writing `audit_logs` and revalidating `/`). Public render via `web/components/home/announcement-marquee.tsx` — pure CSS scroll (`marquee-scroll` keyframes in `globals.css`, `prefers-reduced-motion` respected, duplicate track copy `aria-hidden` for screen readers), resolved server-side for the active language in `web/app/layout.tsx`; sidebar nav entry added under CMS. `getPublicAnnouncements` degrades gracefully (returns `[]`) until the migration is applied so the site does not break. `npx tsc --noEmit`, eslint, and `npm run build` passed (build shows `/admin/cms/announcements`).
+
 - `ee6ad22` — **reports management admin page** (§24/§35): built complete report moderation interface at `/admin/reports` with status tabs (Open, In Review, Resolved, Dismissed, All) showing live badge counts, reason filter dropdown, search by job title or company, reporter details and contact view, linked job card with direct public/admin links, employer direct contact shortcuts (WhatsApp `wa.me` and mailto), and server actions (`dismissReport`, `markReportReviewing`, `resolveReport`, `removeJobFromReport`). All actions record `audit_logs` entries and revalidate public/admin cache. Added `/admin/moderation` redirect to `/admin` to fix sidebar navigation. `npm run build` passed.
 
 - `aa3131f` — job expiration automation (§48/§49) + refund state machine (§9): `web/lib/jobs/expiration.ts` flips PUBLISHED→EXPIRED past `publication_end` and PENDING payments >24h→EXPIRED; secret-protected `GET /api/cron/maintenance` (Vercel Cron, `web/vercel.json` hourly, `CRON_SECRET` env) + optional pg_cron migration `003_automation.sql` (run on the live project). Refunds now call the provider (Midtrans Refund API in `midtransProvider.refundPayment`), advancing REQUESTED→PROCESSING with webhook finalization COMPLETED/FAILED; unconfigured/refused refunds stay REQUESTED for manual reconciliation. `npm run build` passed; `/api/cron/maintenance` verified live on localhost (2 idempotent runs, 0 due records).
@@ -723,6 +725,23 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
    moderation queue produce NO admin alert (user-tested). Next build: in-app
    alert/bell on the dashboard showing pending-review count, plus email when
    RESEND_API_KEY is provisioned.
+6. **Job-card logo fallback (user note)** — when a company does not upload a logo, the
+   job card (and job detail) currently shows the company's two-letter initials. Desired:
+   show an **auto-generated icon based on the job's category** instead (e.g. a surfing
+   job → palm/anchor motif), reusing the existing `lib/category-icons.ts` map. Feasible:
+   `LogoImage` already has an `!src` branch; add an optional `icon` prop and pass
+   `categoryIcon(job.categorySlug)` from `job-card.tsx`, `job-detail-view.tsx` and the
+   companies page. Monogram initials stay as the last-resort fallback. (spec §12/§22/§23 —
+   added to spec with this note.)
+
+## Category-icon logo fallback + wizard inline validation (2026-09-08)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Category-icon logo fallback (UX note #6) | DONE | `LogoImage` accepts optional `icon` prop; when no logo it renders the category Lucide icon (via `lib/category-icons.ts`) with monogram initials as last-resort. Wired in `job-card.tsx` and `job-detail-view.tsx` |
+| 2 | Banner file upload (UX note #1) | DONE | `BannersList.tsx` replaced the image-URL text field with a file input → `POST /api/upload` (bucket `banners`) storing a Storage URL |
+| 3 | Post-job inline per-step validation (UX note #4, spec 10) | DONE | `post-job-view.tsx` keeps "Next" enabled; on click validates and shows per-field inline errors (`Err` in `form-fields.tsx`). Job step: title/company/category/type/regency required, description ≥ 30 chars. Company step: apply-method required, WA/phone ≥ 9 digits, email format, contact name/email/phone required. Bilingual error keys added to i18n |
+| Validation | `npx tsc --noEmit`, `npx eslint` | PASS | eslint clean after removing unused `CheckCircle2` import in BannersList |
 
 ## UX fixes + refund FAILED handling (2026-09-06, commit: see git log)
 

@@ -1,0 +1,70 @@
+import "server-only";
+
+import { createClient } from "@/lib/supabase/server";
+import type { Lang } from "@/types";
+
+/**
+ * Public read-only access to the announcement marquee (§33-adjacent, run as a
+ * running-text ticker at the top of the site). Managed from
+ * /admin/cms/announcements so admin can push short promos / notices.
+ *
+ * Uses the public (anon) client; RLS exposes only is_active rows, and the
+ * optional scheduling window is filtered in JS here.
+ */
+
+export type PublicAnnouncement = {
+  id: string;
+  text: string; // resolved for the requested language
+  linkUrl: string | null;
+  speed: "slow" | "normal" | "fast";
+  style: "default" | "highlight" | "urgent";
+};
+
+export const ANNOUNCEMENT_SPEEDS: string[] = ["slow", "normal", "fast"];
+export const ANNOUNCEMENT_STYLES: string[] = ["default", "highlight", "urgent"];
+
+/** Returns active announcements within their (optional) schedule window. */
+export async function getPublicAnnouncements(lang: Lang = "id"): Promise<PublicAnnouncement[]> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("announcement_banners")
+    .select("id, text_id, text_en, link_url, speed, style, starts_at, ends_at")
+    .eq("is_active", true)
+    .order("created_at", { ascending: true });
+
+  // Graceful degradation: if the table isn't provisioned yet (migration not yet
+  // applied to this Supabase project), return no announcements instead of
+  // breaking the entire site render (matches getPublicSettings behaviour).
+  if (error) return [];
+
+  const now = Date.now();
+  const rows = (data ?? []) as {
+    id: string;
+    text_id: string;
+    text_en: string | null;
+    link_url: string | null;
+    speed: string;
+    style: string;
+    starts_at: string | null;
+    ends_at: string | null;
+  }[];
+
+  const result: PublicAnnouncement[] = [];
+  for (const row of rows) {
+    const start = row.starts_at ? new Date(row.starts_at).getTime() : null;
+    const end = row.ends_at ? new Date(row.ends_at).getTime() : null;
+    if (start && start > now) continue;
+    if (end && end < now) continue;
+    const text = (lang === "en" && row.text_en?.trim()) ? row.text_en.trim() : row.text_id.trim();
+    if (!text) continue;
+    result.push({
+      id: row.id,
+      text,
+      linkUrl: row.link_url || null,
+      speed: ANNOUNCEMENT_SPEEDS.includes(row.speed) ? (row.speed as "slow" | "normal" | "fast") : "normal",
+      style: ANNOUNCEMENT_STYLES.includes(row.style) ? (row.style as "default" | "highlight" | "urgent") : "default",
+    });
+  }
+  return result;
+}
