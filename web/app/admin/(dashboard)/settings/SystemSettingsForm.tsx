@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import PageHeader from "@/components/layout/page-header";
 import { updateSystemSettingAction, deleteSystemSettingAction, type SystemSettingResult } from "../actions";
+import ValueEditor from "@/components/admin/setting-value-editor";
 
 interface SettingRow { key: string; value: unknown; updatedAt: string; updatedBy: string; }
 
@@ -90,7 +91,7 @@ export default function SystemSettingsForm({ settings }: { settings: SettingRow[
                   {editingKey === s.key ? (
                     <form onSubmit={handleSave} className="mt-3 space-y-2">
                       <input type="hidden" name="key" value={s.key} />
-                      <textarea name="value" defaultValue={prettyValue(s.value)} rows={4} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
+                      <ValueEditor value={s.value} />
                       <div className="flex items-center justify-end gap-2">
                         <Button type="button" variant="ghost" size="sm" onClick={() => setEditingKey(null)} disabled={busy || isPending}><X className="h-3.5 w-3.5" /> Cancel</Button>
                         <Button type="submit" size="sm" disabled={busy || isPending}><Check className="h-3.5 w-3.5" /> Save</Button>

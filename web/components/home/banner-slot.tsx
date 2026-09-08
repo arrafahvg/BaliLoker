@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
-import Image from "next/image";
-import Link from "next/link";
 import type { BannerPlacement, PublicBanner } from "@/lib/repositories/public-content";
+import BannerImage from "./banner-image";
 
 /**
  * Server component that renders the active banners for a given placement
@@ -42,50 +41,5 @@ export default function BannerSlot({
         <BannerImage key={b.id} banner={b} className="aspect-[1200/300] h-auto w-full rounded-2xl" priority={i === 0} />
       ))}
     </div>
-  );
-}
-
-function BannerImage({
-  banner,
-  className,
-  priority = false,
-}: {
-  banner: PublicBanner;
-  className: string;
-  priority?: boolean;
-}) {
-  const img = (
-    <Image
-      src={banner.imageUrl}
-      alt={banner.title}
-      fill
-      priority={priority}
-      className="object-cover"
-      sizes="(max-width: 768px) 100vw, 1200px"
-      unoptimized={banner.imageUrl.startsWith("http")}
-    />
-  );
-
-  if (!banner.linkUrl) {
-    return (
-      <div className={`relative overflow-hidden border border-border bg-muted ${className}`} role="img" aria-label={banner.title}>
-        {img}
-      </div>
-    );
-  }
-
-  // Only allow http(s) links; treat everything else as a plain image.
-  const safe = /^https?:\/\//i.test(banner.linkUrl);
-
-  return (
-    <Link
-      href={safe ? banner.linkUrl : "#"}
-      className={`relative block overflow-hidden border border-border bg-muted ${className}`}
-      aria-label={banner.title}
-      target={safe ? "_blank" : undefined}
-      rel={safe ? "noopener noreferrer" : undefined}
-    >
-      {img}
-    </Link>
   );
 }

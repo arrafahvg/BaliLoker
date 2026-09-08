@@ -146,6 +146,7 @@ export default function AdminSidebar({ onMobileOpen }: AdminSidebarProps) {
               >
                 <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                 {item.name}
+                {item.name === "Dashboard" && <ModerationBadge />}
               </Link>
             );
           })}

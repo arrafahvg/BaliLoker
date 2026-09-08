@@ -1,5 +1,8 @@
+"use client";
+
 /* eslint-disable @next/next/no-img-element */
 import { cn } from "@/lib/utils";
+import { useState } from "react";
 
 interface LogoImageProps {
   src?: string;
@@ -11,9 +14,12 @@ interface LogoImageProps {
 }
 
 export function LogoImage({ src, alt, name, icon, className }: LogoImageProps) {
-  if (!src) {
-    // No uploaded logo → show the job's category icon, falling back to the
-    // company monogram if no icon is available (spec §12/§22/§23).
+  const [broken, setBroken] = useState(false);
+
+  if (!src || broken) {
+    // No uploaded logo (or the URL failed to load) → show the job's category
+    // icon, falling back to the company monogram if no icon is available
+    // (spec §12/§22/§23).
     const Icon = icon;
     return (
       <div
@@ -30,5 +36,13 @@ export function LogoImage({ src, alt, name, icon, className }: LogoImageProps) {
       </div>
     );
   }
-  return <img src={src} alt={alt} loading="lazy" className={cn("h-full w-full object-cover", className)} />;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setBroken(true)}
+      className={cn("h-full w-full object-cover", className)}
+    />
+  );
 }

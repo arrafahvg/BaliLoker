@@ -743,6 +743,15 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
 | 3 | Post-job inline per-step validation (UX note #4, spec 10) | DONE | `post-job-view.tsx` keeps "Next" enabled; on click validates and shows per-field inline errors (`Err` in `form-fields.tsx`). Job step: title/company/category/type/regency required, description ≥ 30 chars. Company step: apply-method required, WA/phone ≥ 9 digits, email format, contact name/email/phone required. Bilingual error keys added to i18n |
 | Validation | `npx tsc --noEmit`, `npx eslint` | PASS | eslint clean after removing unused `CheckCircle2` import in BannersList |
 
+## Admin alerts, broken-image fallbacks, type-aware settings editors (2026-09-08)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Admin pending-review alert (UX note #5, §79) | DONE | `ModerationBadge` already live on the sidebar Moderation item + tab title (polls every 60s via `getPendingReviewCountAction`); this pass also shows the badge on the sidebar Dashboard link |
+| 2 | Broken-image fallbacks (UX note #2) | DONE | New client `components/home/banner-image.tsx`: `next/image` onError renders a labelled `ImageOff` placeholder instead of an empty fill box (link suppressed when broken). `LogoImage` now also falls back to category icon/monogram when its URL fails to load |
+| 3 | Type-aware settings editors (UX note #3, §54/§55) | DONE | New shared `components/admin/setting-value-editor.tsx`: string→text, number→number, boolean→toggle, list→one-per-line, flat object→labeled per-key rows, plus "Raw JSON" mode and live "stored value" preview. Serialized JSON emitted via hidden `value` field so `updateCmsSettingAction`/`updateSystemSettingAction` are unchanged. Wired into both `/admin/cms/settings` and `/admin/settings` edit forms. Packages page already uses labeled form fields |
+| Validation | `npx tsc --noEmit`, `npx eslint`, `npm run build` | PASS | All clean |
+
 ## UX fixes + refund FAILED handling (2026-09-06, commit: see git log)
 
 | # | Item | Status | Note |

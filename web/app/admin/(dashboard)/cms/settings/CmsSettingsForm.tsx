@@ -1,5 +1,7 @@
 "use client";
 
+import ValueEditor from "@/components/admin/setting-value-editor";
+
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Settings, Plus, Trash2, Check, AlertCircle, Pencil, X } from "lucide-react";
@@ -157,13 +159,7 @@ export default function CmsSettingsForm({ settings }: { settings: SettingRow[] }
                   </div>
                   {editingKey === s.key ? (
                     <form onSubmit={handleSave} className="mt-3 space-y-2">
-                      <input type="hidden" name="key" value={s.key} />
-                      <textarea
-                        name="value"
-                        defaultValue={prettyValue(s.value)}
-                        rows={4}
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                      />
+                      <input type="hidden" name="key" value={s.key} /> <ValueEditor value={s.value} />
                       <div className="flex items-center justify-end gap-2">
                         <Button type="button" variant="ghost" size="sm" onClick={() => setEditingKey(null)} disabled={busy || isPending}>
                           <X className="h-3.5 w-3.5" /> Cancel
