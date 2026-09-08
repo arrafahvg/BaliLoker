@@ -733,6 +733,50 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
    `categoryIcon(job.categorySlug)` from `job-card.tsx`, `job-detail-view.tsx` and the
    companies page. Monogram initials stay as the last-resort fallback. (spec §12/§22/§23 —
    added to spec with this note.)
+7. **Employer management-link email (user note, 2026-09-08)** — the private
+   `/manage/job/<management_token>` page is the employer's ONLY credential (no account,
+   no password). It is currently shown once on the payment-success screen; if the
+   employer closes the tab the link is lost forever and support must recover it from
+   the DB. Requirement: email the management link to `job_submissions.contact_email`.
+   Spec §37 updated with this notification type. Design + free-provider options below.
+
+## Planned: employer management-link email (free tier) — design notes (2026-09-08)
+
+**Trigger points**
+1. **Primary:** payment settles (`PAYMENT_SETTLED`, webhook + reconcile paths) — at this
+   point the job is a real, paid submission; this is the "receipt + your link" email.
+2. **Optional/secondary:** on job submission creation (before payment), so the employer
+   has the link even if they abandon payment. Send max once per job per trigger type —
+   dedupe by checking for an existing SENT notification with the same
+   `template_key` + `recipient` + `payload->management_token`.
+
+**Provider — free options compared (recommendation: Resend)**
+| Option | Free tier | Notes |
+|---|---|---|
+| **Resend (spec stack)** | 3,000 emails/mo, 100/day | Already mandated by spec §37/§63 + env vars reserved (`RESEND_API_KEY`, `EMAIL_FROM`). Simple REST API — no SDK needed. **Caveat:** free tier can only send from `onboarding@resend.dev` until a domain is verified (domain verification itself is free; requires adding DNS records for balikerja domain) |
+| Brevo | 300 emails/day (~9k/mo) | Good fallback if Resend limits are hit; REST API + SMTP |
+| Supabase auth emails | included | NOT suitable — only for auth flows, no arbitrary templates |
+| Gmail SMTP | ~500/day | Not recommended: violates ToS for transactional sending, deliverability poor |
+
+Expected volume (paid jobs, tens per month at most) fits comfortably in Resend Free.
+
+**Implementation sketch (matches existing §37 architecture, nothing new to invent)**
+1. `email_templates` seed row: key `job_manage_link` (bilingual subject/body; body
+   includes `{{job_title}}`, `{{manage_url}}`, `{{status}}`; security note "jangan
+   bagikan tautan ini").
+2. On trigger, insert into `notifications`:
+   `{ channel: 'email', recipient: submission.contact_email, template_key: 'job_manage_link',
+      payload: { management_token, job_title, manage_url } }` (status QUEUED).
+3. Send inline right after enqueueing via Resend REST (`POST https://api.resend.com/emails`,
+   `Authorization: Bearer RESEND_API_KEY`, `from: EMAIL_FROM`); mark row SENT/FAILED
+   (+error). The existing `/admin/notifications` viewer + `retryNotificationAction`
+   already give admin visibility and manual retries — no new admin UI needed.
+4. `manage_url` must be built from the site origin (`NEXT_PUBLIC_SITE_URL` or request
+   headers), NOT hardcoded localhost.
+5. Security: the manage link is a bearer credential — the email must state it grants
+   full control of the job; consider a brief caution + never include the token twice.
+6. Env: `RESEND_API_KEY` + `EMAIL_FROM` (already listed in the env matrix below as
+   NOT_STARTED) + optional `NEXT_PUBLIC_SITE_URL`.
 
 ## Category-icon logo fallback + wizard inline validation (2026-09-08)
 

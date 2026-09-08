@@ -1150,6 +1150,7 @@ Initial notification types:
 - Refund completed
 - Job expiring soon
 - Job expired
+- Management link (the private `/manage/job/<token>` URL is the employer's only credential for editing/monitoring the job — it must also be emailed so it is not lost when the browser closes)
 
 ### Admin
 
