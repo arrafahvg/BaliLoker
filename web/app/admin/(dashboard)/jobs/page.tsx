@@ -45,6 +45,24 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
 
   if (error) throw new Error(`JOBS_LOAD_FAILED: ${error.message}`);
 
+  // Open risk flags (§26) for the jobs on this page, batched in one query.
+  const jobIds = (data ?? []).map((job) => job.id);
+  const flagsByJob: Record<string, { count: number; high: boolean; label: string }> = {};
+  if (jobIds.length > 0) {
+    const { data: allFlags } = await supabaseAdmin
+      .from("risk_flags")
+      .select("job_id, flag, severity")
+      .in("job_id", jobIds)
+      .eq("resolved", false);
+    for (const f of allFlags ?? []) {
+      const entry = flagsByJob[f.job_id] ?? { count: 0, high: false, label: "" };
+      entry.count += 1;
+      entry.high = entry.high || f.severity === "HIGH";
+      entry.label = entry.label ? `${entry.label}, ${f.flag}` : f.flag;
+      flagsByJob[f.job_id] = entry;
+    }
+  }
+
   const jobs = (data ?? []).map((job) => {
     const category = Array.isArray(job.job_categories) ? job.job_categories[0] : job.job_categories;
     const location = Array.isArray(job.job_locations) ? job.job_locations[0] : job.job_locations;
@@ -64,6 +82,9 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
       publishedAt: job.publication_start,
       expiresAt: job.publication_end,
       featuredEnd: job.featured_end,
+      riskFlagCount: flagsByJob[job.id]?.count ?? 0,
+      riskHigh: flagsByJob[job.id]?.high ?? false,
+      riskLabel: flagsByJob[job.id]?.label ?? "",
     };
   });
 

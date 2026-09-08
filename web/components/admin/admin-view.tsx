@@ -1,11 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
-import { ClipboardCheck, Check, X, PencilLine } from "lucide-react";
+import { ClipboardCheck, Check, X, PencilLine, Flag } from "lucide-react";
 import PageHeader from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { approveJob, rejectJob, requestChanges, dismissRiskFlagAction, type ModerationResult } from "@/app/admin/(dashboard)/actions";
+import { approveJob, rejectJob, requestChanges, flagJobAction, dismissRiskFlagAction, type ModerationResult } from "@/app/admin/(dashboard)/actions";
 import { RiskFlag } from "@/lib/risk";
 
 export interface AdminReviewJob {
@@ -56,7 +56,8 @@ function ModerationForm({ job }: { job: AdminReviewJob }) {
   const [approveState, approveAction, approving] = useActionState(approveJob, initialResult);
   const [rejectState, rejectAction, rejecting] = useActionState(rejectJob, initialResult);
   const [changesState, changesAction, requesting] = useActionState(requestChanges, initialResult);
-  const busy = approving || rejecting || requesting;
+  const [flagState, flagAction, flagging] = useActionState(flagJobAction, initialResult);
+  const busy = approving || rejecting || requesting || flagging;
   const [, dismissAction, dismissing] = useActionState(dismissRiskFlagAction, initialResult);
 
   return (
@@ -127,6 +128,12 @@ function ModerationForm({ job }: { job: AdminReviewJob }) {
         <Button type="submit" disabled={busy} variant="outline" className="shrink-0"><PencilLine className="h-4 w-4" /> Request changes</Button>
       </form>
 
+      <form action={flagAction} className="mt-2 flex gap-2">
+        <input type="hidden" name="jobId" value={job.id} />
+        <Input name="reason" disabled={busy} placeholder="Flag reason… e.g. suspected scam, verify company" aria-label={"Flag reason for " + job.title} />
+        <Button type="submit" disabled={busy} variant="outline" className="shrink-0 border-amber-300 text-amber-700 hover:bg-amber-50"><Flag className="h-4 w-4" /> Flag</Button>
+      </form>
+
       {job.riskFlags.length > 0 && (
         <details className="mt-3">
           <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
@@ -146,11 +153,11 @@ function ModerationForm({ job }: { job: AdminReviewJob }) {
         </details>
       )}
 
-      {(approveState.error || rejectState.error || changesState.error) && (
-        <p role="alert" className="mt-3 text-sm text-destructive">{approveState.error ?? rejectState.error ?? changesState.error}</p>
+      {(approveState.error || rejectState.error || changesState.error || flagState.error) && (
+        <p role="alert" className="mt-3 text-sm text-destructive">{approveState.error ?? rejectState.error ?? changesState.error ?? flagState.error}</p>
       )}
-      {(approveState.success || rejectState.success || changesState.success) && (
-        <p role="status" className="mt-3 text-sm text-emerald-700">{approveState.success ?? rejectState.success ?? changesState.success}</p>
+      {(approveState.success || rejectState.success || changesState.success || flagState.success) && (
+        <p role="status" className="mt-3 text-sm text-emerald-700">{approveState.success ?? rejectState.success ?? changesState.success ?? flagState.success}</p>
       )}
     </article>
   );

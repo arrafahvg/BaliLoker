@@ -149,7 +149,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 | 2 | Dashboard + alerts | §27, §79 | DONE (mock) | Claude | overview cards + moderation queue render with seed data |
 
-| 3 | Moderation queue | §29 | IN PROGRESS | Codex | Real Supabase PENDING_REVIEW queue: role-protected approve/reject + new request-changes action (§29, status CHANGES_REQUESTED + REQUEST_CHANGES audit), payment amount + employer contact + description shown in the review card. Remaining: employer edit/resubmit flow, flagging/risk flags (§26), full review metadata. Requires migration `004_moderation_requests.sql` to add the CHANGES_REQUESTED enum value. |
+| 3 | Moderation queue | §29 | DONE | Claude + Codex | Real Supabase PENDING_REVIEW queue: role-protected approve/reject/request-changes (§29, CHANGES_REQUESTED + REQUEST_CHANGES audit), payment amount + employer contact + description in the review card. Employer edit/resubmit flow DONE (`PUT /api/manage/[token]` + EditJobForm, verified on production). Risk flags (§26): severity badges + per-flag resolve in the review card, manual Flag button, flags badge in /admin/jobs. Remaining: full review metadata polish; moderation E2E rows 8-11 below still need a live sandbox pass. |
 
 | 4 | Job management | §30 | DONE (UI) | Claude | Full job management page at `/admin/jobs` with search, status filters (All/Draft/Pending/Published/Rejected/Expired/Removed), pagination, extend expiration, remove actions. Server actions `removeJob` and `extendJobExpiration` with audit logging. Navigation cleanup: removed top nav bar, added "Back to Website" button in sidebar and top bar. |
 
@@ -750,6 +750,19 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
 | 1 | Admin pending-review alert (UX note #5, §79) | DONE | `ModerationBadge` already live on the sidebar Moderation item + tab title (polls every 60s via `getPendingReviewCountAction`); this pass also shows the badge on the sidebar Dashboard link |
 | 2 | Broken-image fallbacks (UX note #2) | DONE | New client `components/home/banner-image.tsx`: `next/image` onError renders a labelled `ImageOff` placeholder instead of an empty fill box (link suppressed when broken). `LogoImage` now also falls back to category icon/monogram when its URL fails to load |
 | 3 | Type-aware settings editors (UX note #3, §54/§55) | DONE | New shared `components/admin/setting-value-editor.tsx`: string→text, number→number, boolean→toggle, list→one-per-line, flat object→labeled per-key rows, plus "Raw JSON" mode and live "stored value" preview. Serialized JSON emitted via hidden `value` field so `updateCmsSettingAction`/`updateSystemSettingAction` are unchanged. Wired into both `/admin/cms/settings` and `/admin/settings` edit forms. Packages page already uses labeled form fields |
+| Validation | `npx tsc --noEmit`, `npx eslint`, `npm run build` | PASS | All clean |
+
+## Moderation §29/§26 audit: manual flag button + risk flags in job management (2026-09-08)
+
+Context: audit found the employer edit/resubmit flow (PUT /api/manage/[token] + EditJobForm,
+commit 544db1c/0f0eabd) and risk-flag display/resolve in the review card were already built;
+`flagJobAction` existed as a server action but was wired into no UI. This pass closed the gaps:
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Manual "Flag job" button in moderation card | DONE | `admin-view.tsx`: reason input + amber Flag button → `flagJobAction` (MANUAL_FLAG, HIGH severity), included in busy/error/success handling; appears in the open-flags list immediately |
+| 2 | Risk flags visible in /admin/jobs | DONE | `jobs/page.tsx` batch-fetches open risk_flags per page; `JobsList.tsx` shows a 🚩 count badge next to status (red when any HIGH severity, amber otherwise; tooltip lists flag names) |
+| 3 | Stale tracker row refreshed | DONE | Moderation queue §29 row moved from IN PROGRESS to DONE (edit/resubmit + flags built; E2E sandbox rows 8-11 remain) |
 | Validation | `npx tsc --noEmit`, `npx eslint`, `npm run build` | PASS | All clean |
 
 ## UX fixes + refund FAILED handling (2026-09-06, commit: see git log)

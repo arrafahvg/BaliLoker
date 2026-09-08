@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical } from "lucide-react";
+import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,6 +26,9 @@ interface Job {
   publishedAt: string | null;
   expiresAt: string | null;
   featuredEnd: string | null;
+  riskFlagCount: number;
+  riskHigh: boolean;
+  riskLabel: string;
 }
 
 interface JobsListProps {
@@ -165,7 +168,17 @@ export default function JobsList({
                     <td className="p-4"><div className="max-w-xs"><p className="font-medium text-sm truncate">{job.title}</p><p className="text-xs text-muted-foreground truncate">{job.company}</p></div></td>
                     <td className="p-4 text-sm hidden md:table-cell">{job.category}</td>
                     <td className="p-4 text-sm text-muted-foreground hidden lg:table-cell">{job.location || "—"}</td>
-                    <td className="p-4 text-center"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[job.status] ?? "bg-gray-100 text-gray-800"}`}>{statusLabels[job.status] ?? job.status}</span></td>
+                    <td className="p-4 text-center">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[job.status] ?? "bg-gray-100 text-gray-800"}`}>{statusLabels[job.status] ?? job.status}</span>
+                      {job.riskFlagCount > 0 && (
+                        <span
+                          title={`Open risk flags: ${job.riskLabel}`}
+                          className={`ml-1.5 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-medium ${job.riskHigh ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}
+                        >
+                          <Flag className="h-3 w-3" aria-hidden="true" /> {job.riskFlagCount}
+                        </span>
+                      )}
+                    </td>
                     <td className="p-4 text-center hidden sm:table-cell"><Badge variant={job.tier === "premium" ? "default" : job.tier === "featured" ? "secondary" : "outline"}>{job.packageCode}</Badge></td>
                     <td className="p-4 text-sm text-muted-foreground hidden xl:table-cell">{job.expiresAt ? new Date(job.expiresAt).toLocaleDateString("id-ID") : "—"}</td>
                     <td className="p-4 text-right relative">
