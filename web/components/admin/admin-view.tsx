@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { approveJob, rejectJob, requestChanges, flagJobAction, dismissRiskFlagAction, type ModerationResult } from "@/app/admin/(dashboard)/actions";
 import { RiskFlag } from "@/lib/risk";
+import { RichHtml } from "@/components/ui/rich-html";
 
 export interface AdminReviewJob {
   id: string;
@@ -107,7 +108,10 @@ function ModerationForm({ job }: { job: AdminReviewJob }) {
       )}
 
       {job.description && (
-        <p className="mt-3 rounded-lg border border-border bg-card/50 px-3 py-2 text-sm text-muted-foreground">{job.description}</p>
+        <div className="mt-3 rounded-lg border border-border bg-card/50 px-4 py-3">
+          {/* Description is sanitized rich HTML at save time — render formatted. */}
+          <RichHtml html={job.description} className="richtext-content text-sm" />
+        </div>
       )}
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2">

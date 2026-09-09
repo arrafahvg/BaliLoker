@@ -372,8 +372,8 @@ create table if not exists public.job_seeker_applications (
   id          uuid primary key default gen_random_uuid(),
   job_id      uuid not null references public.jobs(id) on delete cascade,
   full_name   text not null,
-  email       text not null,
-  phone       text not null default '',
+  email       text,
+  phone       text default '',
   note        text not null default '',
   cv_path     text not null,
   cv_name     text not null default '',
@@ -948,6 +948,10 @@ create index if not exists idx_seeker_apps_job on public.job_seeker_applications
 -- Private bucket for CVs (served only via server-generated signed URLs)
 insert into storage.buckets (id, name, public) values ('cvs', 'cvs', false)
 on conflict (id) do nothing;
+
+-- Applicant email/phone are each optional (at least one contact required)
+alter table public.job_seeker_applications alter column email drop not null;
+alter table public.job_seeker_applications alter column phone drop not null;
 
 -- Reads/writes of applicant rows + CV objects happen server-side through the
 -- service-role key, so lock both tables/objects down to admins. RLS is

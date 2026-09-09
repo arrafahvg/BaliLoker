@@ -40,36 +40,37 @@ export function useTurnstileToken() {
     waiter?.(t);
   }, []);
 
+  /** Render the widget if the script is ready and it is not rendered yet. */
+  const renderWidget = useCallback(() => {
+    const tw = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+    if (!tw || !containerRef.current || widgetIdRef.current !== null) return;
+    widgetIdRef.current = tw.render(containerRef.current, {
+      sitekey: siteKey,
+      callback: acceptToken,
+      "expired-callback": () => {
+        tokenRef.current = null;
+        setToken(undefined);
+      },
+      "error-callback": () => {
+        tokenRef.current = null;
+        setToken(undefined);
+      },
+    });
+  }, [siteKey, acceptToken]);
+
   useEffect(() => {
     if (!siteKey || !containerRef.current) return;
 
-    const render = () => {
-      const tw = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
-      if (!tw || !containerRef.current || widgetIdRef.current !== null) return;
-      widgetIdRef.current = tw.render(containerRef.current, {
-        sitekey: siteKey,
-        callback: acceptToken,
-        "expired-callback": () => {
-          tokenRef.current = null;
-          setToken(undefined);
-        },
-        "error-callback": () => {
-          tokenRef.current = null;
-          setToken(undefined);
-        },
-      });
-    };
-
     const existing = document.querySelector<HTMLScriptElement>("script[data-turnstile='1']");
     if (existing) {
-      render();
+      renderWidget();
     } else {
       const script = document.createElement("script");
       script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
       script.async = true;
       script.defer = true;
       script.dataset.turnstile = "1";
-      script.onload = render;
+      script.onload = renderWidget;
       document.head.appendChild(script);
     }
 
@@ -80,7 +81,7 @@ export function useTurnstileToken() {
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey, acceptToken]);
+  }, [siteKey, renderWidget]);
 
   const reset = useCallback(() => {
     tokenRef.current = null;
@@ -100,6 +101,10 @@ export function useTurnstileToken() {
 
       const current = tokenRef.current;
       if (current && Date.now() - current.at < TOKEN_MAX_AGE_MS) return current.value;
+
+      // Widget not rendered yet (mount may appear late, e.g. inside a dialog)?
+      // Render it now, then wait for the solved token below.
+      renderWidget();
 
       // Stale or missing — re-run the widget and wait for the new token.
       if (widgetIdRef.current !== null) tw.reset(widgetIdRef.current);
@@ -122,7 +127,7 @@ export function useTurnstileToken() {
         };
       });
     },
-    [siteKey],
+    [siteKey, renderWidget],
   );
 
   return { containerRef, token, reset, getToken, enabled: Boolean(siteKey) };

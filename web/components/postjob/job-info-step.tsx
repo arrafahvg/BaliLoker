@@ -131,7 +131,7 @@ export default function JobInfoStep({
               : "text-muted-foreground"
           }`}
         >
-          {t("desc_rich_note")}
+          {plainTextLength(form.description)} {t("desc_char_count")} · {t("desc_rich_note")}
         </p>
       </Field>
 

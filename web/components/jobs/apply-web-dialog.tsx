@@ -48,10 +48,16 @@ export default function ApplyWebDialog({
         : ""
     : "";
 
+  const emailOk = email.trim() === "" || /.+@.+\..+/.test(email.trim());
+  const phoneOk = phone.trim() === "" || phone.replace(/\D/g, "").length >= 9;
+  // Email and WhatsApp are each optional — but at least ONE contact is required.
+  const contactOk = email.trim() !== "" || phone.trim() !== "";
+
   const valid =
     name.trim().length >= 2 &&
-    /.+@.+\..+/.test(email.trim()) &&
-    phone.replace(/\D/g, "").length >= 9 &&
+    emailOk &&
+    phoneOk &&
+    contactOk &&
     file !== null &&
     !cvError;
 
@@ -102,7 +108,12 @@ export default function ApplyWebDialog({
 
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+      {/* Mounted outside the Dialog so the widget exists even while it's closed —
+          otherwise the token can never be solved and submit fails TURNSTILE_FAILED. */}
+      <TurnstileMount containerRef={turnstile.containerRef} />
+
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogHeader>
           <DialogTitle>{t("apply_web_title")}</DialogTitle>
           <p className="text-sm text-muted-foreground">{jobTitle}</p>
@@ -122,11 +133,16 @@ export default function ApplyWebDialog({
             <Field label={t("apply_name")} required>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("apply_name")} />
             </Field>
-            <Field label={t("email")} required>
+            <Field label={t("email")}>
               <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="nama@email.com" />
+              {!emailOk && <Err>{t("err_email")}</Err>}
             </Field>
-            <Field label={t("apply_phone")} required>
+            <Field label={t("apply_phone")}>
               <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="6281234567890" />
+              {!phoneOk && <Err>{t("err_phone")}</Err>}
+              <p className={`mt-1 text-xs ${contactOk ? "text-muted-foreground" : "text-destructive"}`}>
+                {t("apply_contact_note")}
+              </p>
             </Field>
             <Field label={t("apply_note")}>
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
@@ -147,8 +163,6 @@ export default function ApplyWebDialog({
               )}
               {cvError && <Err>{cvError}</Err>}
             </Field>
-
-            <TurnstileMount containerRef={turnstile.containerRef} />
 
             {phase === "sending" && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -173,6 +187,7 @@ export default function ApplyWebDialog({
             </Button>
           </div>
         )}
-    </Dialog>
+      </Dialog>
+    </>
   );
 }

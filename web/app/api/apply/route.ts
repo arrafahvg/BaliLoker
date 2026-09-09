@@ -61,8 +61,10 @@ export async function POST(request: NextRequest) {
 
   if (!slug) return bad("JOB_REQUIRED");
   if (fullName.length < 2 || fullName.length > 120) return bad("NAME_INVALID");
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad("CONTACT_EMAIL_INVALID");
-  if (phone.replace(/\D/g, "").length < 9) return bad("PHONE_INVALID");
+  // Email and WhatsApp are each optional, but at least ONE contact is required.
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad("CONTACT_EMAIL_INVALID");
+  if (phone && phone.replace(/\D/g, "").length < 9) return bad("PHONE_INVALID");
+  if (!email && !phone) return bad("CONTACT_REQUIRED");
   if (!(cv instanceof File) || cv.size === 0) return bad("CV_REQUIRED");
   if (cv.size > CV_MAX_BYTES) return bad("CV_TOO_LARGE");
   const ext = CV_MIME.get(cv.type);
@@ -90,8 +92,8 @@ export async function POST(request: NextRequest) {
   const { error: insertError } = await supabaseAdmin.from("job_seeker_applications").insert({
     job_id: job.id,
     full_name: fullName,
-    email,
-    phone,
+    email: email || null,
+    phone: phone || null,
     note,
     cv_path: cvPath,
     cv_name: cv instanceof File && cv.name ? cv.name.slice(0, 120) : `cv.${ext}`,
