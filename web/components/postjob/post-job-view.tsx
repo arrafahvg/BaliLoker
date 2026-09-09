@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, CreditCard, Loader2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, CreditCard, Loader2, ShieldAlert } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { useTurnstileToken, TurnstileMount } from "@/components/ui/turnstile-widget";
 import type { Package } from "@/types";
@@ -98,8 +98,19 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
   const [submitError, setSubmitError] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const [result, setResult] = useState<{ managementToken: string; submissionId: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const set = <K extends keyof PostForm>(key: K, val: PostForm[K]) => setForm((f) => ({ ...f, [key]: val }));
+
+  const copyManageLink = async (token: string) => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/manage/job/${token}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
 
   const steps = [
     { key: "job", label: t("step_job") },
@@ -168,6 +179,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
           applyWhatsapp: form.applyMethods.includes("wa") ? form.whatsapp : "",
           applyEmail: form.applyMethods.includes("email") ? form.email : "",
           applyUrl: "",
+          applyWeb: form.applyMethods.includes("web"),
           packageCode: form.pkgId,
           contactName: form.contactName,
           contactEmail: form.contactEmail,
@@ -219,8 +231,25 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
             <p className="text-muted-foreground">{t("submission_id")}</p>
             <p className="font-mono font-semibold text-foreground">BK-{result.submissionId.slice(0, 8).toUpperCase()}</p>
           </div>
+          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-left dark:border-amber-800 dark:bg-amber-950">
+            <p className="flex items-center gap-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">
+              <ShieldAlert className="h-4 w-4" />
+              {t("manage_link_warning_title")}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-amber-800/90 dark:text-amber-300/90">
+              {t("manage_link_warning_body")} {t("manage_link_emailed")}
+            </p>
+          </div>
           <Button asChild className="mt-5 w-full">
             <Link href={`/manage/job/${result.managementToken}`}>{t("manage_title")}</Link>
+          </Button>
+          <Button
+            variant="outline"
+            className="mt-2 w-full"
+            onClick={() => void copyManageLink(result.managementToken)}
+          >
+            {copied ? <Check className="mr-1.5 h-4 w-4" /> : <Copy className="mr-1.5 h-4 w-4" />}
+            {copied ? t("copied") : t("copy_link")}
           </Button>
         </div>
       </div>

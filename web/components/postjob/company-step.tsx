@@ -1,9 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { Check, CheckCircle2, Globe, Loader2, Mail, MessageCircle, ShieldAlert, XCircle } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Field, Err } from "./form-fields";
 import type { PostForm } from "./post-job-view";
 import type { SetFn } from "./job-info-step";
@@ -114,10 +116,11 @@ function LogoUpload({ value, onChange }: { value: string; onChange: (url: string
   );
 }
 
-const methods: { key: string; label: string; tKey: string }[] = [
-  { key: "wa", label: "WhatsApp", tKey: "whatsapp" },
-  { key: "email", label: "Email", tKey: "email" },
-  { key: "url", label: "Website / External", tKey: "apply_via_web" },
+const methods: { key: string; label: string; tKey: string; descKey: string; icon: typeof Globe }[] = [
+  { key: "wa", label: "WhatsApp", tKey: "whatsapp", descKey: "apply_method_whatsapp_desc", icon: MessageCircle },
+  { key: "email", label: "Email", tKey: "email", descKey: "apply_method_email_desc", icon: Mail },
+  { key: "web", label: "Website / External", tKey: "apply_method_web", descKey: "apply_method_web_desc", icon: Globe },
+  { key: "url", label: "Website / External", tKey: "apply_via_web", descKey: "apply_method_email_desc", icon: Globe },
 ];
 
 export default function CompanyStep({
@@ -134,8 +137,21 @@ export default function CompanyStep({
   const emailOk = (v: string) => /.+@.+\..+/.test(v.trim());
   const phoneOk = (v: string) => v.replace(/\D/g, "").length >= 9;
 
+  /** "web" selection opens a keep-link-safe warning that must be confirmed. */
+  const [webWarnOpen, setWebWarnOpen] = useState(false);
+  const confirmWebMethod = () => {
+    if (!form.applyMethods.includes("web")) {
+      set("applyMethods", [...form.applyMethods, "web"]);
+    }
+    setWebWarnOpen(false);
+  };
+
   const toggleMethod = (m: string) => {
     const has = form.applyMethods.includes(m);
+    if (m === "web" && !has) {
+      setWebWarnOpen(true);
+      return;
+    }
     set(
       "applyMethods",
       has ? form.applyMethods.filter((x) => x !== m) : [...form.applyMethods, m]
@@ -146,25 +162,65 @@ export default function CompanyStep({
     <div className="space-y-5">
       <div>
         <p className="mb-2 text-sm font-medium text-foreground">{t("apply_methods")}</p>
-        <div className="grid grid-cols-3 gap-2">
-          {methods.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              onClick={() => toggleMethod(m.key)}
-              className={`rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors ${
-                form.applyMethods.includes(m.key)
-                  ? "border-primary bg-primary/5 text-primary"
-                  : "border-border text-foreground hover:bg-secondary"
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
+        <div className="grid grid-cols-2 gap-2">
+          {methods.map((m) => {
+            const selected = form.applyMethods.includes(m.key);
+            const Icon = m.icon;
+            return (
+              <button
+                key={m.key}
+                type="button"
+                onClick={() => toggleMethod(m.key)}
+                aria-pressed={selected}
+                className={`relative rounded-xl border px-3 py-3 text-left transition-colors ${
+                  selected
+                    ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary"
+                    : "border-border text-foreground hover:bg-secondary"
+                }`}
+              >
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <Icon className={`h-4 w-4 shrink-0 ${selected ? "text-primary" : "text-muted-foreground"}`} />
+                  <span className={selected ? "text-primary" : ""}>{t(m.tKey) || m.label}</span>
+                  {selected && (
+                    <span className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check className="h-3 w-3" strokeWidth={3} />
+                    </span>
+                  )}
+                </span>
+                <span className="mt-1 block text-xs leading-snug text-muted-foreground">{t(m.descKey)}</span>
+              </button>
+            );
+          })}
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground">{t("apply_methods_note")}</p>
         {showErrors && form.applyMethods.length === 0 && <Err>{t("err_apply_method")}</Err>}
+
+        <Dialog open={webWarnOpen} onOpenChange={setWebWarnOpen}>
+          <DialogHeader>
+            <DialogTitle>
+              <ShieldAlert className="mr-1.5 inline h-5 w-5 text-amber-500" />
+              {t("apply_web_warning_title")}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="px-5 text-sm leading-relaxed text-muted-foreground">{t("apply_web_warning_body")}</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setWebWarnOpen(false)}>
+              {t("admin_cancel")}
+            </Button>
+            <Button onClick={confirmWebMethod}>
+              <Check className="mr-1.5 h-4 w-4" />
+              {t("apply_web_warning_confirm")}
+            </Button>
+          </DialogFooter>
+        </Dialog>
       </div>
+
+      {form.applyMethods.includes("web") && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
+          <span className="font-semibold">{t("apply_web_warning_title")} </span>
+          {t("manage_link_warning_body")}
+        </div>
+      )}
 
       {form.applyMethods.includes("wa") && (
         <Field label={`${t("whatsapp")} (62...)`}>

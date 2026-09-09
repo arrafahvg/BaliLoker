@@ -39,7 +39,7 @@ export default async function AnalyticsPage() {
     supabaseAdmin.from("jobs").select("id", { count: "exact", head: true }).eq("status", "PENDING_REVIEW"),
     supabaseAdmin.from("job_views").select("id", { count: "exact", head: true }),
     supabaseAdmin.from("job_views").select("id", { count: "exact", head: true }).gte("viewed_at", todayISO),
-    supabaseAdmin.from("job_applications").select("id", { count: "exact", head: true }),
+    supabaseAdmin.from("job_seeker_applications").select("id", { count: "exact", head: true }),
     supabaseAdmin.from("payments").select("id", { count: "exact", head: true }).eq("status", "PAID"),
     supabaseAdmin.from("payments").select("id", { count: "exact", head: true }).eq("status", "PENDING"),
     supabaseAdmin.from("refunds").select("id", { count: "exact", head: true }).eq("status", "COMPLETED"),

@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getActivePackages } from "@/lib/repositories/posting";
 import type { JobCategory, JobLocation, JobType, JobPackage } from "@/types/database";
+import { ShieldAlert, Users, FileText, Eye, Download } from "lucide-react";
 import PageHeader from "@/components/layout/page-header";
 import EditJobForm from "./edit-job-form";
 
@@ -21,6 +22,17 @@ interface JobRow {
   job_submissions: Submission[] | Submission | null;
 }
 
+interface Applicant {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  note: string;
+  cv_path: string;
+  cv_name: string;
+  created_at: string;
+}
+
 interface ManageJobPageProps { token: string; }
 
 export default async function ManageJobView({ token }: ManageJobPageProps) {
@@ -32,7 +44,7 @@ export default async function ManageJobView({ token }: ManageJobPageProps) {
       description, responsibilities, requirements, benefits, skills, languages,
       salary_min, salary_max, salary_visible, experience, education, positions,
       work_mode, deadline, area,
-      apply_whatsapp, apply_email, apply_url,
+      apply_whatsapp, apply_email, apply_url, apply_web,
       category_id, type_id, location_id,
       job_submissions!job_submissions_job_id_fkey(id, contact_name, contact_email, contact_phone, payments(status, external_id, amount_idr))
     `)
@@ -48,11 +60,28 @@ export default async function ManageJobView({ token }: ManageJobPageProps) {
     );
   }
 
-  const j = job as unknown as JobRow;
+  const j = job as unknown as JobRow & { apply_web: boolean };
   const subs = Array.isArray(j.job_submissions) ? j.job_submissions : (j.job_submissions ? [j.job_submissions] : []);
   const submission = subs[0] ?? null;
   const payments = submission?.payments ?? [];
   const payment = Array.isArray(payments) ? payments[0] ?? null : null;
+
+  // Applicants (only exist when the employer enabled apply-via-website).
+  let applicants: (Applicant & { cvUrl: string | null })[] = [];
+  if (j.apply_web) {
+    const { data: apps } = await supabaseAdmin
+      .from("job_seeker_applications")
+      .select("id, full_name, email, phone, note, cv_path, cv_name, created_at")
+      .eq("job_id", j.id)
+      .order("created_at", { ascending: false });
+    const rows = (apps ?? []) as Applicant[];
+    applicants = await Promise.all(
+      rows.map(async (a) => {
+        const { data } = await supabaseAdmin.storage.from("cvs").createSignedUrl(a.cv_path, 3600);
+        return { ...a, cvUrl: data?.signedUrl ?? null };
+      })
+    );
+  }
 
   const [{ data: categories }, { data: types }, { data: locations }, packagesRaw] = await Promise.all([
     supabaseAdmin.from("job_categories").select("id,slug,name").eq("is_active", true).order("sort_order"),
@@ -123,6 +152,83 @@ export default async function ManageJobView({ token }: ManageJobPageProps) {
           )}
 
           <p className="text-center text-xs text-muted-foreground">Simpan link ini: link ini adalah akses Anda untuk mengelola lowongan.</p>
+
+          {j.apply_web && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950">
+              <p className="flex items-center gap-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">
+                <ShieldAlert className="h-4 w-4" />
+                Jaga Link Ini Tetap Rahasia!
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-amber-800/90 dark:text-amber-300/90">
+                Link ini adalah satu-satunya akses untuk mengelola lowongan dan melihat data pelamar.
+                Siapa pun yang memiliki link ini dapat melihat data pelamar. Jangan bagikan ke siapa pun —
+                link ini juga telah dikirim ke email Anda.
+              </p>
+            </div>
+          )}
+
+          {j.apply_web && (
+            <div className="rounded-2xl border border-border bg-card p-5">
+              <h2 className="flex items-center gap-2 font-heading text-base font-bold">
+                <Users className="h-5 w-5 text-primary" />
+                Daftar Pelamar
+                <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
+                  {applicants.length} pelamar
+                </span>
+              </h2>
+              {applicants.length === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Belum ada pelamar yang masuk melalui situs.
+                </p>
+              ) : (
+                <ul className="mt-4 space-y-3">
+                  {applicants.map((a) => (
+                    <li key={a.id} className="rounded-xl border border-border p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-foreground">{a.full_name}</p>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {a.email}{a.phone ? ` · ${a.phone}` : ""}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            Melamar pada {new Date(a.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
+                          </p>
+                        </div>
+                      </div>
+                      {a.note && (
+                        <p className="mt-2 rounded-lg bg-secondary/60 p-2.5 text-xs text-foreground">{a.note}</p>
+                      )}
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {a.cvUrl ? (
+                          <>
+                            <a
+                              href={a.cvUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                            >
+                              <Eye className="h-3.5 w-3.5" /> Lihat CV
+                            </a>
+                            <a
+                              href={a.cvUrl}
+                              download={a.cv_name || "cv"}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-secondary"
+                            >
+                              <Download className="h-3.5 w-3.5" /> Unduh
+                            </a>
+                          </>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <FileText className="h-3.5 w-3.5" /> {a.cv_name || "CV tidak tersedia"}
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </>

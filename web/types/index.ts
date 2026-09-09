@@ -29,6 +29,8 @@ export interface ApplyMethods {
   whatsapp: string;
   email: string;
   url: string;
+  /** Applicants can apply directly on the site with a CV upload. */
+  web: boolean;
 }
 
 export interface Job {

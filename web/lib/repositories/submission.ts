@@ -71,6 +71,7 @@ export interface CreateSubmissionInput {
   applyWhatsapp: string | null;
   applyEmail: string | null;
   applyUrl: string | null;
+  applyWeb: boolean;
   companyName: string;
   companyWebsite: string;
   companyInstagram: string;
@@ -135,6 +136,7 @@ export async function createJobSubmission(
       apply_whatsapp: input.applyWhatsapp,
       apply_email: input.applyEmail,
       apply_url: input.applyUrl,
+      apply_web: input.applyWeb,
       company_id: company.id,
       company_name: input.companyName.trim(),
       company_logo_url: input.companyLogoUrl ?? null,

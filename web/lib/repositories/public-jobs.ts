@@ -10,7 +10,7 @@ type PublicJobRow = {
   requirements: string[] | null; benefits: string[] | null; skills: string[] | null; languages: string[] | null;
   salary_min: number | null; salary_max: number | null; salary_visible: boolean; experience: string | null;
   education: string | null; positions: number; work_mode: Job["workMode"]; deadline: string | null;
-  area: string; apply_whatsapp: string | null; apply_email: string | null; apply_url: string | null;
+  area: string; apply_whatsapp: string | null; apply_email: string | null; apply_url: string | null; apply_web: boolean;
   company_name: string; company_logo_url: string | null; publication_start: string | null; created_at: string;
   job_categories: Relation<{ slug: string; name: string }>;
   job_types: Relation<{ name: string }>;
@@ -21,7 +21,7 @@ type PublicJobRow = {
 
 const jobSelect = `id, slug, status, title, description, responsibilities, requirements, benefits, skills, languages,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
-  apply_whatsapp, apply_email, apply_url, company_name, company_logo_url, publication_start, created_at,
+  apply_whatsapp, apply_email, apply_url, apply_web, company_name, company_logo_url, publication_start, created_at,
   job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
   companies(description, logo_url, website, instagram)`;
 
@@ -46,7 +46,7 @@ export function toPublicJob(row: PublicJobRow): Job {
     workMode: row.work_mode, tier: pkg?.tier ?? "normal", publishedDaysAgo, deadline: row.deadline ?? "",
     description: row.description, responsibilities: row.responsibilities ?? [], requirements: row.requirements ?? [],
     benefits: row.benefits ?? [], skills: row.skills ?? [], languages: row.languages ?? [],
-    applyMethods: { whatsapp: row.apply_whatsapp ?? "", email: row.apply_email ?? "", url: row.apply_url ?? "" },
+    applyMethods: { whatsapp: row.apply_whatsapp ?? "", email: row.apply_email ?? "", url: row.apply_url ?? "", web: row.apply_web ?? false },
     companyDesc: company?.description ?? "", website: company?.website ?? "", instagram: company?.instagram ?? "",
   };
 }

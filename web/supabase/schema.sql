@@ -182,7 +182,8 @@ create table if not exists public.jobs (
   apply_whatsapp    text,
   apply_email       text,
   apply_url         text,
-  check (coalesce(apply_whatsapp,'') <> '' or coalesce(apply_email,'') <> '' or coalesce(apply_url,'') <> ''),
+  apply_web         boolean not null default false,  -- applicants apply on-site with CV upload
+  check (coalesce(apply_whatsapp,'') <> '' or coalesce(apply_email,'') <> '' or coalesce(apply_url,'') <> '' or apply_web),
 
   -- Company (§12)
   company_id        uuid references public.companies(id),
@@ -341,13 +342,19 @@ create table if not exists public.job_views (
 );
 create index if not exists idx_views_job on public.job_views(job_id, viewed_at);
 
-create table if not exists public.job_applications (
+create table if not exists public.job_seeker_applications (
   id          uuid primary key default gen_random_uuid(),
   job_id      uuid not null references public.jobs(id) on delete cascade,
-  method      text not null check (method in ('whatsapp','email','url')),
-  clicked_at  timestamptz not null default now()
+  full_name   text not null,
+  email       text not null,
+  phone       text not null default '',
+  note        text not null default '',
+  cv_path     text not null,
+  cv_name     text not null default '',
+  status      text not null default 'NEW',
+  created_at  timestamptz not null default now()
 );
-create index if not exists idx_applications_job on public.job_applications(job_id, clicked_at);
+create index if not exists idx_seeker_apps_job on public.job_seeker_applications(job_id, created_at);
 
 -- ---------------------------------------------------------------------------
 -- Banners (§33) + impressions
@@ -489,6 +496,7 @@ alter table public.audit_logs         enable row level security;
 alter table public.payments           enable row level security;
 alter table public.refunds            enable row level security;
 alter table public.job_submissions    enable row level security;
+alter table public.job_seeker_applications enable row level security;
 alter table public.risk_flags          enable row level security;
 
 -- Public reads
@@ -600,6 +608,10 @@ drop policy if exists "admin read submissions" on public.job_submissions;
 create policy "admin read submissions" on public.job_submissions
   for select to authenticated using (public.is_admin());
 
+drop policy if exists "admin read seeker applications" on public.job_seeker_applications;
+create policy "admin read seeker applications" on public.job_seeker_applications
+  for select to authenticated using (public.is_admin());
+
 drop policy if exists "admin read risk_flags" on public.risk_flags;
 create policy "admin read risk_flags" on public.risk_flags
   for select to authenticated using (public.is_admin());
@@ -629,7 +641,7 @@ insert into public.job_packages (code, price_idr, duration_days, featured_days, 
 on conflict (code) do nothing;
 
 insert into public.job_types (name, sort_order) values
-  ('Full-time',1),('Part-time',2),('Contract',3),('Temporary',4),('Internship',5),('Freelance',6)
+  ('Full-time',1),('Part-time',2),('Contract',3),('Temporary',4),('Internship',5),('Freelance',6),('Daily Worker',7)
 on conflict (name) do nothing;
 
 insert into public.job_categories (slug, name, icon, sort_order) values

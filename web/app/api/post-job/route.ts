@@ -84,10 +84,11 @@ export async function POST(request: NextRequest) {
   if (salaryMin !== null && salaryMax !== null && salaryMax < salaryMin) return bad("SALARY_RANGE");
 
   // Application methods (§11) — at least one valid
+  const applyWeb = body.applyWeb === true;
   const whatsapp = str("applyWhatsapp").replace(/[^0-9+]/g, "");
   const applyEmail = str("applyEmail");
   const applyUrl = str("applyUrl");
-  const hasApply = Boolean(whatsapp) || Boolean(applyEmail) || Boolean(applyUrl);
+  const hasApply = Boolean(whatsapp) || Boolean(applyEmail) || Boolean(applyUrl) || applyWeb;
   if (!hasApply) return bad("APPLY_METHOD_REQUIRED");
   if (applyUrl && !/^https?:\/\//.test(applyUrl)) return bad("APPLY_URL_INVALID");
 
@@ -133,6 +134,7 @@ export async function POST(request: NextRequest) {
       applyWhatsapp: whatsapp || null,
       applyEmail: applyEmail || null,
       applyUrl: applyUrl || null,
+      applyWeb,
       companyName,
       companyWebsite: str("companyWebsite"),
       companyInstagram: str("companyInstagram"),

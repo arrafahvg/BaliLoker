@@ -10,6 +10,27 @@ import type { PostForm } from "./post-job-view";
 
 export type SetFn = <K extends keyof PostForm>(key: K, val: PostForm[K]) => void;
 
+/** Benefit presets offered as quick checkboxes (stored into the benefits list). */
+export const BENEFIT_OPTIONS = [
+  "BPJS Kesehatan",
+  "BPJS Ketenagakerjaan",
+  "Tunjangan Transport",
+  "Tunjangan Makan",
+  "Tunjangan",
+  "Bonus / THR",
+  "Seragam",
+  "Tip / Service Charge",
+  "Cuti Tahunan",
+  "Mess",
+  "Pelatihan",
+];
+
+const benefitLines = (v: string) =>
+  v
+    .split("\n")
+    .map((s) => s.trim().replace(/^[-•*]\s*/, ""))
+    .filter(Boolean);
+
 export default function JobInfoStep({
   form,
   set,
@@ -120,6 +141,40 @@ export default function JobInfoStep({
             <Field label={t("salary_max")}>
               <Input value={form.salaryMax} onChange={(e) => set("salaryMax", e.target.value)} inputMode="numeric" />
             </Field>
+          </div>
+
+          <div>
+            <p className="mb-2 text-sm font-medium text-foreground">{t("benefit_checklist")}</p>
+            <div className="flex flex-wrap gap-2">
+              {BENEFIT_OPTIONS.map((opt) => {
+                const on = benefitLines(form.benefits).includes(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => {
+                      const current = benefitLines(form.benefits);
+                      set(
+                        "benefits",
+                        on
+                          ? current.filter((b) => b !== opt).join("\n")
+                          : [...current, opt].join("\n")
+                      );
+                    }}
+                    aria-pressed={on}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      on
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-foreground hover:bg-secondary"
+                    }`}
+                  >
+                    {on && <span aria-hidden>✓</span>}
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-xs text-muted-foreground">{t("benefit_checklist_note")}</p>
           </div>
 
           <Field label={t("experience_level")}>

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import {
   MapPin, Briefcase, Wallet, Clock, Calendar, GraduationCap, Users, Globe,
-  Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft,
+  Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft, FileText,
 } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
@@ -13,6 +14,7 @@ import { categoryIcon } from "@/lib/category-icons";
 import { Button } from "@/components/ui/button";
 import JobCard from "./job-card";
 import ReportJob from "./report-job";
+import ApplyWebDialog from "./apply-web-dialog";
 import { companySlug } from "@/lib/utils";
 import type { Job } from "@/types";
 
@@ -57,6 +59,8 @@ export default function JobDetailView({
   closed?: boolean;
 }) {
   const { t, lang } = useLang();
+  const [applyOpen, setApplyOpen] = useState(false);
+  const applyWeb = job.applyMethods?.web === true;
 
   const salary =
     job.salaryVisible && job.salaryMin
@@ -171,6 +175,11 @@ export default function JobDetailView({
               <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{t("choose_apply")}</p>
               <div className="mt-4 space-y-2.5">
+                {applyWeb && (
+                  <Button className="w-full" onClick={() => setApplyOpen(true)}>
+                    <FileText className="h-4 w-4" /> {t("apply_via_web")}
+                  </Button>
+                )}
                 {wa && (
                   <Button asChild className="w-full bg-[#25D366] text-white hover:bg-[#1da851]">
                     <a href={wa} target="_blank" rel="noopener noreferrer">
@@ -223,7 +232,11 @@ export default function JobDetailView({
           </Button>
         ) : (
         <div className="flex items-center gap-2">
-          {wa ? (
+          {applyWeb ? (
+            <Button className="flex-1" onClick={() => setApplyOpen(true)}>
+              <FileText className="h-4 w-4" /> {t("apply_now")}
+            </Button>
+          ) : wa ? (
             <Button asChild className="flex-1 bg-[#25D366] text-white hover:bg-[#1da851]">
               <a href={wa} target="_blank" rel="noopener noreferrer">
                 <MessageCircle className="h-4 w-4" /> {t("apply_now")}
@@ -245,6 +258,8 @@ export default function JobDetailView({
         </div>
         )}
       </div>
+
+      <ApplyWebDialog jobSlug={job.slug} jobTitle={job.title} open={applyOpen} onOpenChange={setApplyOpen} />
     </div>
   );
 }

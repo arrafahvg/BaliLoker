@@ -1,0 +1,174 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { CheckCircle2, FileText, Loader2, XCircle } from "lucide-react";
+import { useLang } from "@/lib/i18n/context";
+import { useTurnstileToken, TurnstileMount } from "@/components/ui/turnstile-widget";
+import { Input, Textarea } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, Err } from "@/components/postjob/form-fields";
+
+const CV_TYPES = ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+const CV_MAX_BYTES = 5 * 1024 * 1024;
+
+
+export default function ApplyWebDialog({
+  jobSlug,
+  jobTitle,
+  open,
+  onOpenChange,
+}: {
+  jobSlug: string;
+  jobTitle: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useLang();
+  const turnstile = useTurnstileToken();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [note, setNote] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [phase, setPhase] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState("");
+
+  const cvError = file
+    ? !CV_TYPES.includes(file.type)
+      ? t("err_cv_type")
+      : file.size > CV_MAX_BYTES
+        ? t("err_cv_size")
+        : ""
+    : "";
+
+  const valid =
+    name.trim().length >= 2 &&
+    /.+@.+\..+/.test(email.trim()) &&
+    phone.replace(/\D/g, "").length >= 9 &&
+    file !== null &&
+    !cvError;
+
+  const send = () => {
+    if (!valid || !file) return;
+    setPhase("sending");
+    setError("");
+    setProgress(0);
+
+    const body = new FormData();
+    body.append("slug", jobSlug);
+    body.append("fullName", name.trim());
+    body.append("email", email.trim());
+    body.append("phone", phone.trim());
+    body.append("note", note.trim());
+    body.append("cv", file);
+    body.append("turnstileToken", turnstile.token ?? "");
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/apply");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText) as { ok?: boolean; error?: string };
+        if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
+          setPhase("done");
+        } else {
+          setPhase("error");
+          setError(data.error ?? t("err_apply_failed"));
+        }
+      } catch {
+        setPhase("error");
+        setError(t("err_apply_failed"));
+      }
+    };
+    xhr.onerror = () => {
+      setPhase("error");
+      setError(t("err_apply_failed"));
+    };
+    xhr.send(body);
+  };
+
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogHeader>
+          <DialogTitle>{t("apply_web_title")}</DialogTitle>
+          <p className="text-sm text-muted-foreground">{jobTitle}</p>
+        </DialogHeader>
+
+        {phase === "done" ? (
+          <div className="flex flex-col items-center py-6 text-center">
+            <CheckCircle2 className="h-12 w-12 text-emerald-500" />
+            <h3 className="mt-3 font-heading text-lg font-bold">{t("apply_success_title")}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{t("apply_success_body")}</p>
+            <Button className="mt-5" onClick={() => onOpenChange(false)}>
+              OK
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <Field label={t("apply_name")} required>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("apply_name")} />
+            </Field>
+            <Field label={t("email")} required>
+              <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="nama@email.com" />
+            </Field>
+            <Field label={t("apply_phone")} required>
+              <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="6281234567890" />
+            </Field>
+            <Field label={t("apply_note")}>
+              <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
+            </Field>
+            <Field label={t("apply_cv")} required>
+              <Input
+                ref={fileRef}
+                type="file"
+                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                className="py-2"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+              {file && (
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <FileText className="h-3.5 w-3.5" />
+                  {file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB
+                </p>
+              )}
+              {cvError && <Err>{cvError}</Err>}
+            </Field>
+
+            <TurnstileMount containerRef={turnstile.containerRef} />
+
+            {phase === "sending" && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
+                  <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
+                </div>
+                <span className="w-10 text-right font-medium">{progress}%</span>
+              </div>
+            )}
+
+            {phase === "error" && (
+              <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
+                <XCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <Button className="w-full" onClick={send} disabled={!valid || phase === "sending"}>
+              {phase === "sending" ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+              {t("apply_submit")}
+            </Button>
+          </div>
+        )}
+    </Dialog>
+  );
+}
