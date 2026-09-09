@@ -24,17 +24,35 @@ export interface ExpirationResult {
   ranAt: string;
 }
 
+/**
+ * Reads a positive numeric setting from `system_settings` (admin-editable via
+ * /admin/settings, spec §81). Falls back to `fallback` when missing/invalid.
+ */
+async function getNumericSetting(key: string, fallback: number): Promise<number> {
+  const { data, error } = await supabaseAdmin
+    .from("system_settings")
+    .select("value")
+    .eq("key", key)
+    .maybeSingle();
+  if (error) return fallback;
+  const v = data?.value;
+  if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
+  return fallback;
+}
+
 /** How long a closed (EXPIRED) job stays publicly visible before archiving. */
-const ARCHIVE_AFTER_DAYS = 90;
+const DEFAULT_ARCHIVE_AFTER_DAYS = 90;
 
 /**
  * Closed (EXPIRED) jobs leave the active listings immediately, but their
  * detail page stays publicly visible as "Lowongan Ditutup" (§48) so seekers
- * and employers keep a permanent record. After ARCHIVE_AFTER_DAYS days the
- * record is archived (REMOVED) and disappears from the public site entirely.
+ * and employers keep a permanent record. After the configured number of days
+ * (`job_archive_after_days`, default 90) the record is archived (REMOVED) and
+ * disappears from the public site entirely.
  */
 export async function archiveOldClosedJobs(): Promise<number> {
-  const cutoff = new Date(Date.now() - ARCHIVE_AFTER_DAYS * 86_400_000).toISOString();
+  const days = await getNumericSetting("job_archive_after_days", DEFAULT_ARCHIVE_AFTER_DAYS);
+  const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
   const { data, error } = await supabaseAdmin
     .from("jobs")
     .update({ status: "REMOVED", updated_at: new Date().toISOString() })
@@ -60,9 +78,10 @@ export async function expireDueJobs(): Promise<number> {
   return data?.length ?? 0;
 }
 
-/** Stale PENDING payments (> 24h, matching the provider transaction expiry). */
+/** Stale PENDING payments (older than the configured expiry, default 24h). */
 export async function expireStalePayments(): Promise<number> {
-  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const hours = await getNumericSetting("payment_expiry_hours", 24);
+  const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
   const { data, error } = await supabaseAdmin
     .from("payments")
     .update({ status: "EXPIRED" })

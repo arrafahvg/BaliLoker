@@ -1949,6 +1949,82 @@ export async function deleteSystemSettingAction(_: SystemSettingResult, formData
   revalidatePath("/"); revalidatePath("/admin/settings");
   return { success: `System setting "${key}" deleted.` };
 }
+/* ──────────────────────────────────────────────────────────────
+   Typed Settings — unified admin settings form (spec §54, §81).
+   Maps friendly form fields to cms_settings / system_settings so
+   admins never type raw JSON.
+   ────────────────────────────────────────────────────────────── */
+
+export type SettingsResult = { error?: string; success?: string };
+
+export async function updateSettingsAction(_: SettingsResult, formData: FormData): Promise<SettingsResult> {
+  const admin = await requireAdmin("settings");
+  const section = String(formData.get("section") ?? "").trim();
+
+  const upsertAndAudit = async (
+    table: "cms_settings" | "system_settings",
+    key: string,
+    value: unknown,
+    action: "CMS_SETTING_UPDATE" | "SYSTEM_SETTING_UPDATE"
+  ): Promise<string | null> => {
+    const { data: prev } = await supabaseAdmin
+      .from(table)
+      .select("value")
+      .eq("key", key)
+      .maybeSingle();
+    const { error } = await supabaseAdmin
+      .from(table)
+      .upsert({ key, value, updated_by: admin.id, updated_at: new Date().toISOString() });
+    if (error) return error.message;
+    await supabaseAdmin.from("audit_logs").insert({
+      admin_id: admin.id,
+      action,
+      entity: table === "cms_settings" ? "cms_setting" : "system_setting",
+      entity_id: key,
+      previous_value: prev ?? null,
+      new_value: { value },
+    });
+    return null;
+  };
+
+  if (section === "general") {
+    const fields: [string, string][] = [
+      ["site_name", "Site name"],
+      ["site_tagline", "Tagline"],
+      ["contact_email", "Contact email"],
+      ["contact_address", "Contact address"],
+      ["contact_whatsapp", "WhatsApp number"],
+      ["contact_instagram", "Instagram"],
+    ];
+    for (const [key, label] of fields) {
+      const value = String(formData.get(key) ?? "").trim();
+      const err = await upsertAndAudit("cms_settings", key, value, "CMS_SETTING_UPDATE");
+      if (err) return { error: `Failed to save ${label}: ${err}` };
+    }
+  } else if (section === "lifecycle") {
+    const fields: [string, string][] = [
+      ["job_archive_after_days", "Days a closed listing stays visible before archiving"],
+      ["payment_expiry_hours", "Hours before an unpaid payment expires"],
+      ["posting_max_active_per_company", "Max active listings per company"],
+      ["posting_max_positions", "Max positions per submission"],
+    ];
+    for (const [key, label] of fields) {
+      const raw = String(formData.get(key) ?? "").trim();
+      if (raw === "") continue;
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0) return { error: `${label} must be a non-negative number.` };
+      const err = await upsertAndAudit("system_settings", key, n, "SYSTEM_SETTING_UPDATE");
+      if (err) return { error: `Failed to save ${label}: ${err}` };
+    }
+  } else {
+    return { error: "Unknown settings section." };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin/cms/settings");
+  return { success: "Settings saved." };
+}
 
 /* ──────────────────────────────────────────────────────────────
    Notifications — ops view (spec §37)

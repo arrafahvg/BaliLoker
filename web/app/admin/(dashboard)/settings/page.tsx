@@ -2,31 +2,68 @@ import type { Metadata } from "next";
 import AdminDashboardLayout from "../admin-shell";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin-auth";
-import SystemSettingsForm from "./SystemSettingsForm";
+import SettingsForm from "./SettingsForm";
 
 export const metadata: Metadata = {
   title: "Settings — BaliKerja Admin",
   robots: { index: false, follow: false },
 };
 
-/** Platform settings (spec §81): JSONB key/value in system_settings. */
+/** Pulls the current value of a setting key from the given rows. */
+function readSetting(rows: { key: string; value: unknown }[], key: string, fallback: unknown = "") {
+  const row = rows.find((r) => r.key === key);
+  return row ? row.value : fallback;
+}
+
+/**
+ * Unified platform + site settings (spec §54/§81). Presents an admin-friendly,
+ * form-based view over cms_settings / system_settings instead of raw JSON.
+ */
 export default async function SettingsPage() {
   await requireAdmin("settings");
 
-  const { data: settings, error } = await supabaseAdmin
-    .from("system_settings")
-    .select("key, value, updated_at, admins(email, full_name)")
-    .order("key", { ascending: true });
-  if (error) throw new Error(`SYSTEM_SETTINGS_FAILED: ${error.message}`);
+  const [cmsRes, sysRes, pkgRes] = await Promise.all([
+    supabaseAdmin.from("cms_settings").select("key, value"),
+    supabaseAdmin.from("system_settings").select("key, value"),
+    supabaseAdmin
+      .from("job_packages")
+      .select("code, price_idr, duration_days, featured_days, tier, tagline, is_active")
+      .order("sort_order", { ascending: true })
+      .order("price_idr", { ascending: true }),
+  ]);
+  if (cmsRes.error) throw new Error(`CMS_SETTINGS_FAILED: ${cmsRes.error.message}`);
+  if (sysRes.error) throw new Error(`SYSTEM_SETTINGS_FAILED: ${sysRes.error.message}`);
+  if (pkgRes.error) throw new Error(`PACKAGES_FAILED: ${pkgRes.error.message}`);
 
-  const rows = (settings ?? []).map((s) => {
-    const adminRow = Array.isArray(s.admins) ? s.admins[0] : s.admins;
-    return { key: s.key, value: s.value, updatedAt: s.updated_at, updatedBy: adminRow?.full_name || adminRow?.email || "—" };
-  });
+  const cms = cmsRes.data ?? [];
+  const sys = sysRes.data ?? [];
+
+  const current = {
+    siteName: String(readSetting(cms, "site_name", "BaliKerja")),
+    siteTagline: String(readSetting(cms, "site_tagline", "")),
+    contactEmail: String(readSetting(cms, "contact_email", "")),
+    contactAddress: String(readSetting(cms, "contact_address", "")),
+    contactWhatsapp: String(readSetting(cms, "contact_whatsapp", "")),
+    contactInstagram: String(readSetting(cms, "contact_instagram", "")),
+    jobArchiveAfterDays: readSetting(sys, "job_archive_after_days", 90),
+    paymentExpiryHours: readSetting(sys, "payment_expiry_hours", 24),
+    postingMaxActivePerCompany: readSetting(sys, "posting_max_active_per_company", 50),
+    postingMaxPositions: readSetting(sys, "posting_max_positions", 99),
+  };
+
+  const packages = (pkgRes.data ?? []).map((p) => ({
+    code: p.code,
+    priceIdr: p.price_idr,
+    durationDays: p.duration_days,
+    featuredDays: p.featured_days,
+    tier: p.tier,
+    tagline: p.tagline,
+    isActive: p.is_active,
+  }));
 
   return (
     <AdminDashboardLayout>
-      <SystemSettingsForm settings={rows} />
+      <SettingsForm current={current} packages={packages} />
     </AdminDashboardLayout>
   );
 }

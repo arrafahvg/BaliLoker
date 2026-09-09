@@ -4,6 +4,16 @@
 - **Deployment promotion ledger (2026-09-09):** new `docs/DEPLOY_TRACKER.md` — every push to `staging` adds a `PENDING` entry (date, commit hashes, what changed); pushing the change to production (`main`) deletes the entry. See that file's header for the full rule set.
 
 ---
+## Admin sidebar collapsible + unified settings revamp (2026-09-09, commit: see git log)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Collapsible admin sidebar (desktop icon-rail) | DONE | admin-sidebar.tsx rewritten: grouped sections (Overview / Listings / Finance / Insights / Content / Operations / System), submenus collapse in place; desktop collapses to an icons-only rail with a hover flyout for submenus. State persisted in localStorage; admin-shell.tsx reserves pl-64 or pl-16 accordingly. |
+| 2 | Mobile drawer fixed (was never hidden) | DONE | Drawer is now off-canvas (translate-x-full base) and slides in via an overlay; closes on route change, body scroll frozen while open. |
+| 3 | Settings revamped to friendly forms (no raw JSON) | DONE | /admin/settings is a typed, sectioned form (SettingsForm.tsx) over cms_settings/system_settings: Site Details (name, tagline, contact email/address/WhatsApp/Instagram), Listings & Payments (closed-listing retention days, unpaid-payment expiry hours, posting limits), Pricing & Packages (read-only summary + Manage Packages link). New typed updateSettingsAction (audit-logged, revalidates). |
+| 4 | CMS settings consolidated | DONE | /admin/cms/settings redirects to /admin/settings; removed old JSON editors SystemSettingsForm.tsx and CmsSettingsForm.tsx. |
+| 5 | Lifecycle rules now data-driven | DONE | expiration.ts reads job_archive_after_days (default 90) and payment_expiry_hours (default 24) from system_settings instead of hardcoded constants. |
+| Validation | tsc --noEmit, eslint, build | PASS | tsc 0 errors; eslint 0 errors (10 pre-existing warnings); production build passes. IN PROGRESS = live admin-session walkthrough pending. |
 
 ## Deployment environments — Staging vs Production (2026-09-09, Option A)
 
