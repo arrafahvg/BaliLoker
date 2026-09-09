@@ -37,6 +37,7 @@ export type AuditAction =
   | "REJECT"
   | "REQUEST_CHANGES"
   | "EDIT_JOB"
+  | "CREATE_JOB"
   | "DELETE_JOB"
   | "HIDE_JOB"
   | "REFUND"

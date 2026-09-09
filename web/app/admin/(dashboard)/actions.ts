@@ -9,6 +9,9 @@ import { requestRefundForPayment } from "@/lib/payment/webhook";
 import { getProvider } from "@/lib/payment/service";
 import { flagJob, resolveFlag } from "@/lib/risk";
 import { sanitizeRichText } from "@/lib/rich-text";
+import { parseJobBody, resolveTaxonomies } from "@/lib/job-validation";
+import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
+import { upsertCompany } from "@/lib/repositories/submission";
 import { revalidatePath } from "next/cache";
 
 export type ModerationResult = { error?: string; success?: string };
@@ -2071,4 +2074,113 @@ export async function toggleAdminActiveAction(_: AdminUserResult, formData: Form
   });
   revalidatePath("/admin/admins");
   return { success: active ? "Admin activated." : "Admin deactivated (cannot sign in)." };
+}
+
+export type AdminCreateJobResult = { error?: string; success?: string; jobId?: string; slug?: string };
+
+/**
+ * Admin-only job creation that bypasses the payment gateway (§ admin).
+ * The job is inserted directly as PUBLISHED (immediately live) with no
+ * payments / job_submissions rows. Authorization is enforced server-side via
+ * requireAdmin("jobs") — only SUPER_ADMIN/ADMIN roles carry the "jobs"
+ * capability, so a logged-out visitor or a MODERATOR/FINANCE cannot call this.
+ * Content is sanitized at the server boundary (same path as the public flow),
+ * and every creation is written to audit_logs attributed to the admin.
+ */
+export async function createAdminJobAction(
+  _prev: AdminCreateJobResult,
+  formData: FormData
+): Promise<AdminCreateJobResult> {
+  const admin = await requireAdmin("jobs");
+
+  let payload: Record<string, unknown>;
+  try {
+    payload = JSON.parse(String(formData.get("payload") ?? "{}"));
+  } catch {
+    return { error: "Invalid form data." };
+  }
+
+  const parsed = parseJobBody(payload);
+  if (parsed.errors) {
+    const fields = parsed.errors.map((e) => e.field).join(", ");
+    return { error: `Invalid input at: ${fields}.` };
+  }
+
+  const tax = await resolveTaxonomies(parsed.data!);
+  if (tax.error) return { error: `Invalid ${tax.error.field}.` };
+  const { category, jobType, location } = tax.resolved!;
+
+  const d = parsed.data!;
+  const pkg = await getPackageByCode(d.packageCode ?? "");
+  if (!pkg) return { error: "The selected package is unavailable." };
+
+  // Attach/create a company snapshot + FK so the job renders a full listing.
+  const company = await upsertCompany({
+    name: d.companyName,
+    website: "",
+    instagram: "",
+    description: "",
+    contactPhone: "",
+  });
+  if (!company) return { error: "Could not create the company record." };
+
+  const slug = await generateUniqueSlug(d.title, d.area);
+  const dates = moderationDates(pkg.duration_days, pkg.featured_days);
+
+  const { data: job, error: insertErr } = await supabaseAdmin
+    .from("jobs")
+    .insert({
+      slug,
+      status: "PUBLISHED",
+      title: d.title.trim(),
+      category_id: category.id,
+      type_id: jobType.id,
+      description: d.description.trim(),
+      responsibilities: d.responsibilities,
+      requirements: d.requirements,
+      benefits: d.benefits,
+      skills: d.skills,
+      languages: d.languages,
+      salary_min: d.salaryMin,
+      salary_max: d.salaryMax,
+      salary_visible: d.salaryVisible,
+      experience: d.experience,
+      education: d.education,
+      positions: d.positions,
+      work_mode: d.workMode,
+      deadline: d.deadline,
+      location_id: location.id,
+      area: d.area,
+      apply_whatsapp: d.applyWhatsapp,
+      apply_email: d.applyEmail,
+      apply_url: d.applyUrl,
+      apply_web: false,
+      company_id: company.id,
+      company_name: d.companyName.trim(),
+      package_id: pkg.id,
+      reviewed_by: admin.id,
+      reviewed_at: new Date().toISOString(),
+      rejection_reason: null,
+      ...dates,
+    })
+    .select("id, slug")
+    .single();
+  if (insertErr || !job) return { error: `Could not publish the job: ${insertErr?.message ?? "unknown error"}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CREATE_JOB",
+    entity: "job",
+    entity_id: job.id,
+    new_value: { status: "PUBLISHED", bypassed_payment: true, package: pkg.code, ...dates },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/jobs");
+  revalidatePath(`/jobs/${job.slug}`);
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/admin");
+  revalidatePath("/admin/jobs");
+
+  return { success: "Job created and published.", jobId: job.id, slug: job.slug };
 }

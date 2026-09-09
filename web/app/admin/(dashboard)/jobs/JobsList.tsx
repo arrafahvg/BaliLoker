@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical, Flag } from "lucide-react";
+import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical, Flag, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -131,13 +131,18 @@ export default function JobsList({
   return (
     <>
       <PageHeader title="Job Management" subtitle={`Total: ${totalCount} jobs`}>
-        <form onSubmit={handleSearch} className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input type="search" placeholder="Search title or company..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)} className="pl-9 w-64" />
-          </div>
-          <Button type="submit" variant="outline" size="sm">Search</Button>
-        </form>
+        <div className="flex items-center gap-2">
+          <Link href="/admin/jobs/new" className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+            <Plus className="h-4 w-4" /> New Job
+          </Link>
+          <form onSubmit={handleSearch} className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input type="search" placeholder="Search title or company..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)} className="pl-9 w-64" />
+            </div>
+            <Button type="submit" variant="outline" size="sm">Search</Button>
+          </form>
+        </div>
       </PageHeader>
       <main className="container-page py-8">
         <div className="flex flex-wrap gap-2 mb-6">

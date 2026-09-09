@@ -31,6 +31,7 @@ const navigation = [
     icon: Briefcase,
     children: [
       { name: "All Jobs", href: "/admin/jobs" },
+      { name: "New Job", href: "/admin/jobs/new" },
       { name: "Moderation", href: "/admin/moderation" },
       { name: "Packages", href: "/admin/packages" },
       { name: "Categories", href: "/admin/categories" },

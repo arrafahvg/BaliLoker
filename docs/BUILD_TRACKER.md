@@ -1,6 +1,31 @@
 # BaliKerja Build Tracker
 
 
+## Deployment environments — Staging vs Production (2026-09-09, Option A)
+
+**Setup chosen:** one Vercel project, two branches, **separate Supabase databases**. Staging (Preview env, `staging` branch) = original project with today's seed/test data + **sandbox** Midtrans. Production (main branch, `web-vegasproject.vercel.app`) = fresh dedicated Supabase project + **production** Midtrans (real transactions). Admin login is shared logically — the same email/role is recreated in the production project so the same people administer both.
+
+- Env is data-driven, no code switch: `web/lib/payment/midtrans.ts` picks the host/API by `MIDTRANS_ENVIRONMENT` (`sandbox` → `app.sandbox.midtrans.com` / `api.sandbox.midtrans.com`; `production` → `app.midtrans.com` / `api.midtrans.com`).
+- Reference files added (never commit real values): `web/.env.staging.example` and `web/.env.production.example` (Vercel remains the source of truth for live env vars).
+- Contract: **Production must run `MIDTRANS_SERVER_KEY`/`MIDTRANS_CLIENT_KEY` from the live (non-sandbox) Midtrans dashboard and `MIDTRANS_ENVIRONMENT=production`**. Payments on `web-vegasproject.vercel.app` were still sandbox because production env currently holds the sandbox keys.
+- Webhook URL per environment: `<env-domain>/api/payments/midtrans/webhook` (set in the respective Midtrans dashboard).
+- FINAL owner steps required (not doable from code) are itemized in the runbook below; everything else is environment-agnostic.
+
+---
+
+## Admin-created job — immediate publish, bypasses payment (2026-09-09)
+
+**Feature:** SUPER_ADMIN/ADMIN can create a job from `/admin/jobs/new` that goes **live immediately (PUBLISHED)** with **no payments / job_submissions rows** — a controlled "no-fee" posting path. Secure + audited.
+
+- Server action `createAdminJobAction` in `web/app/admin/(dashboard)/actions.ts`: `requireAdmin("jobs")` gate (only SUPER_ADMIN/ADMIN carry `jobs`; MODERATOR/FINANCE and logged-out users are denied server-side). Reuses `parseJobBody` + `resolveTaxonomies` (same validation/sanitize boundary as the public flow), resolves the package, attaches a company, computes `publication_start/end` + featured windows via `moderationDates`, inserts as `PUBLISHED` with `reviewed_by/reviewed_at` = the admin. Writes `audit_logs` (`CREATE_JOB`, `bypassed_payment: true`), revalidates public/admin caches.
+- `web/app/admin/(dashboard)/jobs/new/page.tsx` (server gated) + `NewJobForm.tsx` (client, `useActionState`) with rich-text description, taxonomy/area selects, apply methods, package picker.
+- Nav: sidebar "New Job" entry + "＋ New Job" button on `/admin/jobs`.
+- `web/types/database.ts`: added `CREATE_JOB` to `AuditAction`.
+- Validation: `npx tsc --noEmit` clean, `npm run lint` 0 errors, `npm run build` passes (`/admin/jobs/new` in route table). Status: IN PROGRESS — pending live admin sign-in on the PRODUCTION Supabase project to verify an end-to-end publish + audit row.
+
+---
+
+
 - **Rich-text formatting for job description + CMS announcements** (2026-09-09): shared contentEditable `RichTextEditor` (`web/components/ui/rich-text-editor.tsx`, zero new deps) with bold/italic/underline/strikethrough + bullet/numbered lists, paste-preserving (ChatGPT/email formatting survives via contentEditable paste). Shared server sanitizer `web/lib/rich-text.ts` (`sanitize-html`, server-only) allows only p/br/strong/em/u/s/ul/ol/li/blockquote/a/h3/h4 + a[href http(s)/mailto]; visible-text length validation (30–50,000). Applied to: post-job wizard description step (`job-info-step.tsx`), live preview step, public job detail (`RichHtml` renderer), and employer manage edit form (`edit-job-form.tsx`). Sanitized at the boundary in `api/post-job/route.ts` and `lib/job-validation.ts` (manage PUT now stores sanitized HTML too). CMS announcements (`AnnouncementsList.tsx`) use an inline-only compact editor for text_id/text_en; `createAnnouncementAction`/`updateAnnouncementAction` sanitize before persist; marquee renders sanitized inline HTML (`richtext-inline` styles + `.richtext-area`/`.richtext-content` in globals.css). Validation: `npx tsc --noEmit` clean, eslint 0 errors, `npm run build` passes. Status: DONE (live paste-format spot check recommended).
 
 
