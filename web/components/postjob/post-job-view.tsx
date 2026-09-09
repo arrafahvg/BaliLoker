@@ -95,6 +95,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<PostForm>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
+  const [verifyingTurnstile, setVerifyingTurnstile] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const [result, setResult] = useState<{ managementToken: string; submissionId: string } | null>(null);
@@ -148,7 +149,9 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
     try {
       // Get a fresh token right before submitting — Turnstile tokens expire
       // after ~5 minutes, so one solved on page load is stale by now.
+      setVerifyingTurnstile(true);
       const turnstileToken = await turnstile.getToken();
+      setVerifyingTurnstile(false);
       const send = async (token: string | undefined) =>
         fetch("/api/post-job", {
           method: "POST",
@@ -188,7 +191,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
           contactEmail: form.contactEmail,
           contactPhone: form.contactPhone,
           agreeTerms: form.agreeTerms,
-          turnstileToken,
+          turnstileToken: token ?? "",
         }),
       });
 
@@ -196,7 +199,9 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
       let data = await res.json();
       // One automatic retry with a fresh token if the first one was rejected.
       if (!res.ok && data.error === "TURNSTILE_FAILED") {
+        setVerifyingTurnstile(true);
         const retryToken = await turnstile.getToken();
+        setVerifyingTurnstile(false);
         const retryRes = await send(retryToken);
         data = await retryRes.json();
         if (retryRes.ok) {
@@ -334,7 +339,11 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
               </Button>
             ) : (
               <Button onClick={() => submit()} disabled={!canNext() || submitting} aria-busy={submitting} className="rounded-full">
-                {submitting ? (
+                {submitting && verifyingTurnstile ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t("verifying_turnstile")}
+                  </>
+                ) : submitting ? (
                   <>
                     <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t("processing_payment")}
                   </>

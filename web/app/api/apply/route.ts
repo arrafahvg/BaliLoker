@@ -47,7 +47,9 @@ export async function POST(request: NextRequest) {
     return bad("INVALID_FORM");
   }
 
-  const turnstileOk = await verifyTurnstile(String(form.get("turnstileToken") ?? ""), ip);
+  const rawToken = String(form.get("turnstileToken") ?? "").trim();
+  if (!rawToken) return bad("INVALID_TURNSTILE_TOKEN", 400);
+  const turnstileOk = await verifyTurnstile(rawToken, ip);
   if (!turnstileOk) return bad("TURNSTILE_FAILED", 403);
 
   if (rateLimited(ip)) return bad("RATE_LIMITED", 429);

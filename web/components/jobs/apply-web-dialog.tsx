@@ -38,6 +38,7 @@ export default function ApplyWebDialog({
   const [file, setFile] = useState<File | null>(null);
   const [phase, setPhase] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [progress, setProgress] = useState(0);
+  const [verifyingTurnstile, setVerifyingTurnstile] = useState(false);
   const [error, setError] = useState("");
 
   const cvError = file
@@ -61,49 +62,81 @@ export default function ApplyWebDialog({
     file !== null &&
     !cvError;
 
+    // Upload the CV + token, surfacing live progress. Returns the parsed result so
+  // the caller can retry a transient TURNSTILE_FAILED with a fresh token.
+  const submitOnce = (cv: File, turnstileToken: string): Promise<{ ok: boolean; error?: string }> =>
+    new Promise((resolve) => {
+      const body = new FormData();
+      body.append("slug", jobSlug);
+      body.append("fullName", name.trim());
+      body.append("email", email.trim());
+      body.append("phone", phone.trim());
+      body.append("note", note.trim());
+      body.append("cv", cv);
+      body.append("turnstileToken", turnstileToken);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/apply");
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100));
+      };
+      xhr.onload = () => {
+        try {
+          const data = JSON.parse(xhr.responseText) as { ok?: boolean; error?: string };
+          resolve({
+            ok: xhr.status >= 200 && xhr.status < 300 && data.ok === true,
+            error: data.error,
+          });
+        } catch {
+          resolve({ ok: false, error: t("err_apply_failed") });
+        }
+      };
+      xhr.onerror = () => resolve({ ok: false, error: t("err_apply_failed") });
+      xhr.send(body);
+    });
+
   const send = async () => {
     if (!valid || !file) return;
+    const cvFile = file; // File (narrowed); lock it so retries stay typed.
     setPhase("sending");
     setError("");
     setProgress(0);
 
     // Fresh token at submit time — the dialog can stay open a long time while
     // the user writes a note / picks a CV, and Turnstile tokens expire in ~5 min.
+    // getToken() now also WAITs for the script to load, so a slow connection
+    // no longer sends an empty token (the root cause of intermittent failures).
+    // Show the security-verification step while getToken() awaits the challenge
+    // (slow/blocked networks can take a few seconds to load the Turnstile script).
+    setVerifyingTurnstile(true);
     const turnstileToken = await turnstile.getToken();
-
-    const body = new FormData();
-    body.append("slug", jobSlug);
-    body.append("fullName", name.trim());
-    body.append("email", email.trim());
-    body.append("phone", phone.trim());
-    body.append("note", note.trim());
-    body.append("cv", file);
-    body.append("turnstileToken", turnstileToken ?? "");
-
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/apply");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => {
-      try {
-        const data = JSON.parse(xhr.responseText) as { ok?: boolean; error?: string };
-        if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
-          setPhase("done");
-        } else {
-          setPhase("error");
-          setError(data.error ?? t("err_apply_failed"));
-        }
-      } catch {
-        setPhase("error");
-        setError(t("err_apply_failed"));
-      }
-    };
-    xhr.onerror = () => {
+    setVerifyingTurnstile(false);
+    if (turnstile.enabled && !turnstileToken) {
+      // Script failed to load / challenge timed out on a slow or blocked network.
       setPhase("error");
-      setError(t("err_apply_failed"));
-    };
-    xhr.send(body);
+      setError(t("err_turnstile_failed"));
+      return;
+    }
+
+    let result = await submitOnce(cvFile, turnstileToken ?? "");
+    // One retry with a freshly-solved token to ride out a transient challenge
+    // timeout or a token invalidated between solve and server verification.
+    if (!result.ok && result.error === "TURNSTILE_FAILED" && turnstileToken) {
+      setVerifyingTurnstile(true);
+      const retryToken = await turnstile.getToken();
+      setVerifyingTurnstile(false);
+      setProgress(0);
+      if (retryToken) {
+        result = await submitOnce(cvFile, retryToken);
+      }
+    }
+
+    if (result.ok) {
+      setPhase("done");
+    } else {
+      setPhase("error");
+      setError(result.error ?? t("err_apply_failed"));
+    }
   };
 
 
@@ -166,11 +199,20 @@ export default function ApplyWebDialog({
 
             {phase === "sending" && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
-                  <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
-                </div>
-                <span className="w-10 text-right font-medium">{progress}%</span>
+                {verifyingTurnstile ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    {t("verifying_turnstile")}
+                  </>
+                ) : (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
+                      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
+                    </div>
+                    <span className="w-10 text-right font-medium">{progress}%</span>
+                  </>
+                )}
               </div>
             )}
 

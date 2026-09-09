@@ -23,6 +23,8 @@ type TurnstileApi = {
  */
 
 const TOKEN_MAX_AGE_MS = 4 * 60 * 1000; // refresh before the 5-minute expiry
+const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+const SCRIPT_LOAD_TIMEOUT_MS = 10_000; // stop waiting for the script after this
 
 export function useTurnstileToken() {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -30,6 +32,10 @@ export function useTurnstileToken() {
   const widgetIdRef = useRef<string | null>(null);
   const tokenRef = useRef<{ value: string; at: number } | null>(null);
   const waiterRef = useRef<((t: string) => void) | null>(null);
+  // Cached promise for the Turnstile script load. Shared across calls so the
+  // <script> is injected only once and getToken() can await the global when the
+  // connection is slow (root cause of intermittent TURNSTILE_FAILED on staging).
+  const loadPromiseRef = useRef<Promise<TurnstileApi | undefined> | null>(null);
   const [token, setToken] = useState<string | undefined>(undefined);
 
   const acceptToken = useCallback((t: string) => {
@@ -58,30 +64,91 @@ export function useTurnstileToken() {
     });
   }, [siteKey, acceptToken]);
 
-  useEffect(() => {
-    if (!siteKey || !containerRef.current) return;
+  /**
+   * Load the Turnstile script (only once per page) and resolve once
+   * `window.turnstile` is available. Subsequent calls return the cached promise,
+   * so getToken() can wait for the global even when the user submits before the
+   * async script has finished downloading on a slow connection.
+  */
+  const ensureLoaded = useCallback(() => {
+    if (loadPromiseRef.current) return loadPromiseRef.current;
 
-    const existing = document.querySelector<HTMLScriptElement>("script[data-turnstile='1']");
-    if (existing) {
+    const existingGlobal = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+    if (existingGlobal) {
+      const p = Promise.resolve(existingGlobal);
+      loadPromiseRef.current = p;
       renderWidget();
-    } else {
-      const script = document.createElement("script");
-      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-      script.async = true;
-      script.defer = true;
-      script.dataset.turnstile = "1";
-      script.onload = renderWidget;
-      document.head.appendChild(script);
+      return p;
     }
 
+    const p = new Promise<TurnstileApi | undefined>((resolve) => {
+      let settled = false;
+      const done = (api: TurnstileApi | undefined) => {
+        if (settled) return;
+        settled = true;
+        resolve(api);
+      };
+
+      const onScriptReady = () => {
+        const api = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+        if (api) {
+          renderWidget();
+          done(api);
+        } else {
+          // onload fired but the global wasn't attached yet (slow parse) — poll.
+          const start = Date.now();
+          const iv = setInterval(() => {
+            const a = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+            if (a) {
+              clearInterval(iv);
+              renderWidget();
+              done(a);
+            } else if (Date.now() - start > SCRIPT_LOAD_TIMEOUT_MS) {
+              clearInterval(iv);
+              done(undefined);
+            }
+          }, 50);
+        }
+      };
+
+      const tag = document.querySelector<HTMLScriptElement>("script[data-turnstile='1']");
+      if (tag) {
+        // Tag already injected by another instance and still loading — wait for
+        // its load event (an already-loaded tag is handled earlier by existingGlobal).
+        tag.addEventListener("load", onScriptReady);
+        tag.addEventListener("error", () => done(undefined));
+      } else {
+        const script = document.createElement("script");
+        script.src = SCRIPT_URL;
+        script.async = true;
+        script.defer = true;
+        script.dataset.turnstile = "1";
+        script.onload = onScriptReady;
+        script.onerror = () => done(undefined);
+        document.head.appendChild(script);
+      }
+
+      // Hard cap so a stalled/blocked network never hangs the UI.
+      setTimeout(() => done(undefined), SCRIPT_LOAD_TIMEOUT_MS);
+    });
+
+    loadPromiseRef.current = p;
+    return p;
+  }, [renderWidget]);
+
+  useEffect(() => {
+    if (!siteKey || !containerRef.current) return;
+    ensureLoaded();
     return () => {
       if (widgetIdRef.current !== null) {
         const tw = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
         tw?.remove(widgetIdRef.current);
         widgetIdRef.current = null;
       }
+      // Keep the cached loadPromise + <script> — other hook instances
+      // (post-job, report, apply) share window.turnstile and may still need it.
     };
-  }, [siteKey, renderWidget]);
+  }, [siteKey, ensureLoaded]);
 
   const reset = useCallback(() => {
     tokenRef.current = null;
@@ -96,8 +163,13 @@ export function useTurnstileToken() {
   const getToken = useCallback(
     async (timeoutMs = 10_000): Promise<string | undefined> => {
       if (!siteKey) return undefined; // disabled — server skips verification too
-      const tw = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
-      if (!tw) return undefined;
+
+      // Wait for the Cloudflare script + global to be ready before touching the
+      // API. On slow connections the script (loaded async/defer) can still be
+      // fetching when the user submits, and previously getToken() returned
+      // undefined immediately -> an empty token -> 403 TURNSTILE_FAILED.
+      const tw = await ensureLoaded();
+      if (!tw) return undefined; // script failed to load within timeout
 
       const current = tokenRef.current;
       if (current && Date.now() - current.at < TOKEN_MAX_AGE_MS) return current.value;
@@ -127,7 +199,7 @@ export function useTurnstileToken() {
         };
       });
     },
-    [siteKey, renderWidget],
+    [siteKey, ensureLoaded, renderWidget],
   );
 
   return { containerRef, token, reset, getToken, enabled: Boolean(siteKey) };
