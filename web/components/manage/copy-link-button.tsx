@@ -29,7 +29,7 @@ export default function CopyLinkButton({ token }: { token: string }) {
 
   return (
     <div className="mt-3 rounded-xl border border-amber-300 bg-background/80 p-3 dark:border-amber-700">
-      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-950 dark:text-amber-200">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#7a2718]">
         <Link2 className="h-3.5 w-3.5" /> Link Kelola Lowongan
       </p>
       <div className="mt-1.5 flex items-center gap-2">
