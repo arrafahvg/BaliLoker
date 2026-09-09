@@ -146,11 +146,14 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
     setSubmitting(true);
     setSubmitError("");
     try {
-      // 1) Create the submission
-      const res = await fetch("/api/post-job", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      // Get a fresh token right before submitting — Turnstile tokens expire
+      // after ~5 minutes, so one solved on page load is stale by now.
+      const turnstileToken = await turnstile.getToken();
+      const send = async (token: string | undefined) =>
+        fetch("/api/post-job", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
           title: form.title,
           company: form.company,
           companyWebsite: form.website,
@@ -185,10 +188,24 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
           contactEmail: form.contactEmail,
           contactPhone: form.contactPhone,
           agreeTerms: form.agreeTerms,
-          turnstileToken: turnstile.token,
+          turnstileToken,
         }),
       });
-      const data = await res.json();
+
+      let res = await send(turnstileToken);
+      let data = await res.json();
+      // One automatic retry with a fresh token if the first one was rejected.
+      if (!res.ok && data.error === "TURNSTILE_FAILED") {
+        const retryToken = await turnstile.getToken();
+        const retryRes = await send(retryToken);
+        data = await retryRes.json();
+        if (retryRes.ok) {
+          res = retryRes;
+        } else {
+          setSubmitError(data.error ?? "SUBMIT_FAILED");
+          return;
+        }
+      }
       if (!res.ok) {
         setSubmitError(data.error ?? "SUBMIT_FAILED");
         return;

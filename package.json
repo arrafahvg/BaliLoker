@@ -9,7 +9,10 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "vercel",
+    "deploy:main": "vercel --prod",
+    "deploy:staging": "vercel --branch staging"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.44",
@@ -95,6 +98,7 @@
     "postcss": "^8.5.3",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.2",
+    "vercel": "^59.13.1",
     "vite": "^6.1.0"
   }
 }

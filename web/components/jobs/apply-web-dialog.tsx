@@ -55,11 +55,15 @@ export default function ApplyWebDialog({
     file !== null &&
     !cvError;
 
-  const send = () => {
+  const send = async () => {
     if (!valid || !file) return;
     setPhase("sending");
     setError("");
     setProgress(0);
+
+    // Fresh token at submit time — the dialog can stay open a long time while
+    // the user writes a note / picks a CV, and Turnstile tokens expire in ~5 min.
+    const turnstileToken = await turnstile.getToken();
 
     const body = new FormData();
     body.append("slug", jobSlug);
@@ -68,7 +72,7 @@ export default function ApplyWebDialog({
     body.append("phone", phone.trim());
     body.append("note", note.trim());
     body.append("cv", file);
-    body.append("turnstileToken", turnstile.token ?? "");
+    body.append("turnstileToken", turnstileToken ?? "");
 
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/apply");

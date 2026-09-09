@@ -30,10 +30,11 @@ export default function ReportJob({ job }: { job: Job }) {
     setSubmitting(true);
     setError("");
     try {
+      const turnstileToken = await turnstile.getToken();
       const res = await fetch("/api/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobId: job.id, reason, details: details.trim() || undefined, turnstileToken: turnstile.token }),
+        body: JSON.stringify({ jobId: job.id, reason, details: details.trim() || undefined, turnstileToken }),
       });
       const data = await res.json();
       if (!res.ok) {
