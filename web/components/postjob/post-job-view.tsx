@@ -6,6 +6,7 @@ import { Check, ChevronLeft, ChevronRight, Copy, CreditCard, Loader2, ShieldAler
 import { useLang } from "@/lib/i18n/context";
 import { useTurnstileToken, TurnstileMount } from "@/components/ui/turnstile-widget";
 import type { Package } from "@/types";
+import { shortenUrl, copyText } from "@/lib/short-link";
 import PageHeader from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -99,17 +100,18 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
   const [submitError, setSubmitError] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const [result, setResult] = useState<{ managementToken: string; submissionId: string } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<null | "short" | "full">(null);
 
   const set = <K extends keyof PostForm>(key: K, val: PostForm[K]) => setForm((f) => ({ ...f, [key]: val }));
 
   const copyManageLink = async (token: string) => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/manage/job/${token}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* clipboard unavailable */
+    const full = `${window.location.origin}/manage/job/${token}`;
+    // Prefer a short link (is.gd via /api/shorten); fall back to the full URL.
+    const short = await shortenUrl(full);
+    const ok = await copyText(short ?? full);
+    if (ok) {
+      setCopied(short ? "short" : "full");
+      setTimeout(() => setCopied(null), 2500);
     }
   };
 
@@ -271,7 +273,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
             onClick={() => void copyManageLink(result.managementToken)}
           >
             {copied ? <Check className="mr-1.5 h-4 w-4" /> : <Copy className="mr-1.5 h-4 w-4" />}
-            {copied ? t("copied") : t("copy_link")}
+            {copied ? (copied === "short" ? t("copied_short") : t("copied")) : t("copy_link")}
           </Button>
         </div>
       </div>
