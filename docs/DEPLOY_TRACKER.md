@@ -13,12 +13,9 @@
 
 | Date | Commit(s) | What | Status |
 |------|-----------|------|--------|
-| 2026-09-09 | `4b06245` | BUILD_TRACKER: staging 404 RESOLVED entry (preview `NEXT_PUBLIC_SITE_URL` missing `https://` caused `Invalid URL` build failure; fixed via Vercel CLI, verified 200) | PENDING |
-| 2026-09-09 | `e9c74c1` | (empty) trigger commit for the staging preview deploy that fixed staging | PENDING |
-| 2026-09-09 | `91a2de3` | BUILD_TRACKER: pinned staging 404 to missing-supabase-env build failure + owner deploy runbook; root `vercel.json` accuracy note | PENDING |
-| 2026-09-09 | `9551529` | BUILD_TRACKER: recorded staging 404 `DEPLOYMENT_NOT_FOUND` diagnosis + owner deploy runbook | PENDING |
+| 2026-09-09 | `3b98573` | `docs/DEPLOY_TRACKER.md` promotion ledger created + BUILD_TRACKER note; **same push promoted `9551529`, `91a2de3`, `e9c74c1`, `4b06245` to production** (`staging:main` ff `2bd8c22..3b98573`) — those four entries removed per the promotion rule | PENDING |
 
-*(No application-code changes pending — all four are documentation/tracker commits.)*
+*(No application-code changes pending — documentation/tracker commits only.)*
 
 ---
 
