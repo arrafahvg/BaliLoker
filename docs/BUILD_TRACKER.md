@@ -1,6 +1,10 @@
 # BaliKerja Build Tracker
 
 
+- **Deployment promotion ledger (2026-09-09):** new `docs/DEPLOY_TRACKER.md` — every push to `staging` adds a `PENDING` entry (date, commit hashes, what changed); pushing the change to production (`main`) deletes the entry. See that file's header for the full rule set.
+
+---
+
 ## Deployment environments — Staging vs Production (2026-09-09, Option A)
 
 **Setup chosen:** one Vercel project, two branches, **separate Supabase databases**. Staging (Preview env, `staging` branch) = original project with today's seed/test data + **sandbox** Midtrans. Production (main branch, `web-vegasproject.vercel.app`) = fresh dedicated Supabase project + **production** Midtrans (real transactions). Admin login is shared logically — the same email/role is recreated in the production project so the same people administer both.
