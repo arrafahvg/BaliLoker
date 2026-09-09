@@ -7,17 +7,23 @@ import AnnouncementMarquee from "@/components/home/announcement-marquee";
 import { getPublicSettings, getPublicTranslations } from "@/lib/repositories/public-content";
 import { getPublicAnnouncements } from "@/lib/repositories/announcement-banners";
 
-export const metadata: Metadata = {
-  title: {
-    default: "BaliKerja — Lowongan Kerja di Bali",
-    template: "%s · BaliKerja",
-  },
-  description: "Temukan lowongan kerja terbaru di Bali. Gratis untuk pencari kerja, pasang lowongan mulai Rp5.000.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
-  alternates: {
-    canonical: "/",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // Favicon is admin-manageable via /admin/settings → Branding (cms_settings.favicon_url).
+  const settings = await getPublicSettings();
+  const favicon = typeof settings.favicon_url === "string" ? settings.favicon_url : "";
+  return {
+    title: {
+      default: "BaliKerja — Lowongan Kerja di Bali",
+      template: "%s · BaliKerja",
+    },
+    description: "Temukan lowongan kerja terbaru di Bali. Gratis untuk pencari kerja, pasang lowongan mulai Rp5.000.",
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+    alternates: {
+      canonical: "/",
+    },
+    ...(favicon ? { icons: { icon: favicon } } : {}),
+  };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // The language cookie is shared between server and client, so the first

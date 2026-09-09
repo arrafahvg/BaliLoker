@@ -3,6 +3,7 @@ import { getActivePackages } from "@/lib/repositories/posting";
 import type { JobCategory, JobLocation, JobType, JobPackage } from "@/types/database";
 import { ShieldAlert, Users, FileText, Eye, Download } from "lucide-react";
 import PageHeader from "@/components/layout/page-header";
+import CopyLinkButton from "./copy-link-button";
 import EditJobForm from "./edit-job-form";
 
 interface Submission {
@@ -162,8 +163,9 @@ export default async function ManageJobView({ token }: ManageJobPageProps) {
               <p className="mt-1 text-xs leading-relaxed text-amber-800/90 dark:text-amber-300/90">
                 Link ini adalah satu-satunya akses untuk mengelola lowongan dan melihat data pelamar.
                 Siapa pun yang memiliki link ini dapat melihat data pelamar. Jangan bagikan ke siapa pun —
-                link ini juga telah dikirim ke email Anda.
+                link ini juga telah dikirim ke email Anda. Salin dan simpan link di bawah di tempat aman.
               </p>
+              <CopyLinkButton token={token} />
             </div>
           )}
 

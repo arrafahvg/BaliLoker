@@ -2001,6 +2001,19 @@ export async function updateSettingsAction(_: SettingsResult, formData: FormData
       const err = await upsertAndAudit("cms_settings", key, value, "CMS_SETTING_UPDATE");
       if (err) return { error: `Failed to save ${label}: ${err}` };
     }
+  } else if (section === "branding") {
+    const fields: [string, string][] = [
+      ["site_logo_url", "Site logo URL"],
+      ["favicon_url", "Favicon URL"],
+    ];
+    for (const [key, label] of fields) {
+      const value = String(formData.get(key) ?? "").trim();
+      if (value && !/^https?:\/\//i.test(value)) {
+        return { error: `${label} must be a valid http(s) URL.` };
+      }
+      const err = await upsertAndAudit("cms_settings", key, value, "CMS_SETTING_UPDATE");
+      if (err) return { error: `Failed to save ${label}: ${err}` };
+    }
   } else if (section === "lifecycle") {
     const fields: [string, string][] = [
       ["job_archive_after_days", "Days a closed listing stays visible before archiving"],

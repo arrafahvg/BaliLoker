@@ -41,6 +41,8 @@ export default async function SettingsPage() {
   const current = {
     siteName: String(readSetting(cms, "site_name", "BaliKerja")),
     siteTagline: String(readSetting(cms, "site_tagline", "")),
+    siteLogoUrl: String(readSetting(cms, "site_logo_url", "")),
+    faviconUrl: String(readSetting(cms, "favicon_url", "")),
     contactEmail: String(readSetting(cms, "contact_email", "")),
     contactAddress: String(readSetting(cms, "contact_address", "")),
     contactWhatsapp: String(readSetting(cms, "contact_whatsapp", "")),

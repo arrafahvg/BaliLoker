@@ -37,6 +37,7 @@ export default function Providers({
 }) {
   const pathname = usePathname();
   const overrides = translationOverrides ?? {};
+  const siteLogoUrl = typeof settings?.site_logo_url === "string" ? settings.site_logo_url : "";
 
   if (isAdminRoute(pathname)) {
     return <LanguageProvider initialLang={initialLang}>{children}</LanguageProvider>;
@@ -45,7 +46,7 @@ export default function Providers({
   return (
     <LanguageProvider initialLang={initialLang} overrides={overrides}>
       <div className="flex min-h-screen flex-col bg-background">
-        <Header />
+        <Header siteLogoUrl={siteLogoUrl} />
         <main className="flex-1 pb-bottomnav">{children}</main>
         <Footer settings={settings} />
         <BottomNav />

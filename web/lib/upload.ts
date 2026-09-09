@@ -13,6 +13,8 @@ const ALLOWED_MIME = new Set([
   "image/jpeg",
   "image/png",
   "image/webp",
+  "image/x-icon",
+  "image/svg+xml",
 ]);
 
 const MAX_BYTES: Record<Bucket, number> = {
@@ -36,17 +38,24 @@ export async function uploadImage(
 
   // Validate MIME type — both the declared type and a magic-byte sniff.
   if (!ALLOWED_MIME.has(file.type)) {
-    throw new UploadError("Format tidak didukung. Gunakan JPG, PNG, atau WebP.");
+    throw new UploadError("Format tidak didukung. Gunakan JPG, PNG, WebP, ICO, atau SVG.");
   }
   const isPng = file.type === "image/png";
+  const isIco = file.type === "image/x-icon";
+  const isSvg = file.type === "image/svg+xml";
   const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
   const pngMagic = [0x89, 0x50, 0x4e, 0x47];
   const jpegMagic = [0xff, 0xd8, 0xff];
+  const icoMagic = [0x00, 0x00, 0x01, 0x00];
   const magicOk =
     isPng
       ? pngMagic.every((b, i) => head[i] === b)
-      : jpegMagic.every((b, i) => head[i] === b) ||
-        file.type === "image/webp"; // webp sniff omitted; MIME already checked
+      : isIco
+        ? icoMagic.every((b, i) => head[i] === b)
+        : isSvg
+          ? head[0] === 0x3c // '<'
+          : jpegMagic.every((b, i) => head[i] === b) ||
+            file.type === "image/webp"; // webp sniff omitted; MIME already checked
   if (!magicOk) {
     throw new UploadError("Isi file tidak cocok dengan formatnya.");
   }
@@ -58,7 +67,12 @@ export async function uploadImage(
   }
 
   // Sanitized, collision-safe path
-  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const ext =
+    file.type === "image/png" ? "png"
+    : file.type === "image/webp" ? "webp"
+    : file.type === "image/x-icon" ? "ico"
+    : file.type === "image/svg+xml" ? "svg"
+    : "jpg";
   const path = `${crypto.randomUUID()}.${ext}`;
 
   const { error } = await supabaseAdmin.storage

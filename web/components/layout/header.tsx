@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import LanguageSwitcher from "./language-switcher";
 
-export default function Header() {
+export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -57,12 +57,20 @@ export default function Header() {
     <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/80 backdrop-blur-md">
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 font-heading text-lg font-extrabold tracking-tight">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Waves className="h-5 w-5" />
-          </span>
-          <span>
-            Bali<span className="text-primary">Kerja</span>
-          </span>
+          {siteLogoUrl ? (
+            // Admin-uploaded logo via /admin/settings → Branding.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={siteLogoUrl} alt="BaliKerja" className="h-9 w-auto max-w-[160px] object-contain" />
+          ) : (
+            <>
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <Waves className="h-5 w-5" />
+              </span>
+              <span>
+                Bali<span className="text-primary">Kerja</span>
+              </span>
+            </>
+          )}
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">

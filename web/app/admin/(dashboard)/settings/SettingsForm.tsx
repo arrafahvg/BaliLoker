@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, AlertCircle, Globe, CalendarClock, CreditCard, ArrowRight } from "lucide-react";
+import { Check, AlertCircle, Globe, CalendarClock, CreditCard, ArrowRight, Image as ImageIcon, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,8 @@ import { updateSettingsAction, type SettingsResult } from "../actions";
 interface CurrentSettings {
   siteName: string;
   siteTagline: string;
+  siteLogoUrl: string;
+  faviconUrl: string;
   contactEmail: string;
   contactAddress: string;
   contactWhatsapp: string;
@@ -47,6 +49,122 @@ const TIER_COLORS: Record<string, string> = {
 
 type Notice = { type: "success" | "error"; message: string } | null;
 
+/** Two branding upload fields sharing one form (hidden inputs carry the URLs). */
+function BrandingFields({ initialLogo, initialFavicon }: { initialLogo: string; initialFavicon: string }) {
+  const [logo, setLogo] = useState(initialLogo);
+  const [favicon, setFavicon] = useState(initialFavicon);
+  return (
+    <>
+      <ImageUploadField
+        label="Platform logo"
+        hint="Shown in the site header next to the site name. PNG/WebP, max 1 MB."
+        name="site_logo_url"
+        initialUrl={logo}
+        onUploaded={setLogo}
+      />
+      <ImageUploadField
+        label="Favicon"
+        hint="Browser tab icon. PNG/ICO works best, max 1 MB."
+        name="favicon_url"
+        initialUrl={favicon}
+        onUploaded={setFavicon}
+      />
+    </>
+  );
+}
+
+/**
+ * Uploads an image via POST /api/upload (bucket=logos) and keeps the resulting
+ * public URL in a hidden input of the surrounding branding form.
+ */
+function ImageUploadField({
+  label,
+  hint,
+  name,
+  initialUrl,
+  onUploaded,
+}: {
+  label: string;
+  hint: string;
+  name: string;
+  initialUrl: string;
+  onUploaded: (url: string) => void;
+}) {
+  const [url, setUrl] = useState(initialUrl);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+
+  const upload = (file: File) => {
+    setError("");
+    if (!["image/png", "image/jpeg", "image/webp", "image/x-icon", "image/svg+xml"].includes(file.type)) {
+      setError("Use PNG, JPG, WebP, or ICO.");
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setError("Max file size is 1 MB.");
+      return;
+    }
+    setUploading(true);
+    const body = new FormData();
+    body.append("file", file);
+    body.append("bucket", "logos");
+    fetch("/api/upload", { method: "POST", body })
+      .then((r) => r.json() as Promise<{ url?: string; error?: string }>)
+      .then((data) => {
+        if (data.url) {
+          setUrl(data.url);
+          onUploaded(data.url);
+        } else setError(data.error ?? "Upload failed.");
+      })
+      .catch(() => setError("Upload failed."))
+      .finally(() => setUploading(false));
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      <div className="flex items-center gap-3">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-secondary/50">
+          {url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={url} alt={label} className="h-full w-full object-contain" />
+          ) : (
+            <ImageIcon className="h-5 w-5 text-muted-foreground" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <Input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/x-icon,image/svg+xml"
+            className="py-1.5 text-xs"
+            disabled={uploading}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) upload(f);
+            }}
+          />
+          {url && (
+            <button
+              type="button"
+              className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive"
+              onClick={() => {
+                setUrl("");
+                onUploaded("");
+              }}
+            >
+              <X className="h-3 w-3" /> Remove (revert to default)
+            </button>
+          )}
+        </div>
+        {uploading && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
+      </div>
+      <input type="hidden" name={name} value={url} />
+      <p className="text-xs text-muted-foreground">{hint}</p>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
+
 export default function SettingsForm({
   current,
   packages,
@@ -76,7 +194,7 @@ export default function SettingsForm({
     }
   };
 
-  const submitSection = (section: "general" | "lifecycle") => (e: React.FormEvent<HTMLFormElement>) => {
+  const submitSection = (section: "general" | "branding" | "lifecycle") => (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     fd.append("section", section);
@@ -147,6 +265,26 @@ export default function SettingsForm({
             {field("WhatsApp number", "contact-whatsapp", "contact_whatsapp", current.contactWhatsapp)}
             {field("Instagram handle", "contact-instagram", "contact_instagram", current.contactInstagram)}
             <div className="sm:col-span-2 flex justify-end">{saveButton()}</div>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* ── Branding: platform logo + favicon (writes cms_settings) ── */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ImageIcon className="h-4 w-4 text-primary" /> Branding
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={submitSection("branding")} className="grid gap-4 sm:grid-cols-2">
+            <BrandingFields initialLogo={current.siteLogoUrl} initialFavicon={current.faviconUrl} />
+            <div className="sm:col-span-2 flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">
+                Changes apply site-wide after saving (header logo + browser tab icon).
+              </p>
+              {saveButton()}
+            </div>
           </form>
         </CardContent>
       </Card>
