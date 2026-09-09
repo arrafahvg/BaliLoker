@@ -9,6 +9,7 @@
 - Reference files added (never commit real values): `web/.env.staging.example` and `web/.env.production.example` (Vercel remains the source of truth for live env vars).
 - Contract: **Production must run `MIDTRANS_SERVER_KEY`/`MIDTRANS_CLIENT_KEY` from the live (non-sandbox) Midtrans dashboard and `MIDTRANS_ENVIRONMENT=production`**. Payments on `web-vegasproject.vercel.app` were still sandbox because production env currently holds the sandbox keys.
 - Webhook URL per environment: `<env-domain>/api/payments/midtrans/webhook` (set in the respective Midtrans dashboard).
+- ⚠ **Domain-change reminder:** if you ever change a deployment domain (e.g. away from the default `…vercel.app`, or rename the staging alias), the production/staging **Midtrans Payment Notification URL** must be updated in the matching Midtrans dashboard to the new domain's `/api/payments/midtrans/webhook`. An outdated webhook URL = payments that never flip jobs to `PENDING_REVIEW`.
 - FINAL owner steps required (not doable from code) are itemized in the runbook below; everything else is environment-agnostic.
 
 ---
