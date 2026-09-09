@@ -59,7 +59,8 @@ export default function AnnouncementMarquee({ items }: { items: MarqueeItem[] })
           rel={item.linkUrl ? "noopener noreferrer" : undefined}
         >
           <PrefixDot />
-          <span className="tracking-wide">{item.text}</span>
+          {/* `text` is sanitized inline-only rich HTML at save time. */}
+          <span className="tracking-wide richtext-inline" dangerouslySetInnerHTML={{ __html: item.text }} />
         </a>
       ))}
     </span>
@@ -68,7 +69,7 @@ export default function AnnouncementMarquee({ items }: { items: MarqueeItem[] })
   return (
     <div
       role="status"
-      aria-label={items.map((i) => i.text).join(" · ")}
+      aria-label={items.map((i) => i.text.replace(/<[^>]*>/g, "")).join(" · ")}
       className={`relative w-full overflow-hidden ${STYLE_BG[items[0]?.style ?? "default"]} marquee-reduced`}
     >
       <div

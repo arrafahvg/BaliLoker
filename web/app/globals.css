@@ -110,3 +110,51 @@ body {
     animation: none;
   }
 }
+
+/* Rich-text content (job descriptions, CMS pages) — mirrors the editor output. */
+.richtext-content {
+  font-size: 0.875rem;
+  line-height: 1.7;
+  color: var(--muted-foreground);
+  overflow-wrap: break-word;
+}
+.richtext-content > *:first-child { margin-top: 0; }
+.richtext-content > *:last-child { margin-bottom: 0; }
+.richtext-content p { margin: 0 0 0.6em; }
+.richtext-content strong, .richtext-content b { font-weight: 700; color: var(--foreground); }
+.richtext-content em, .richtext-content i { font-style: italic; }
+.richtext-content u { text-decoration: underline; }
+.richtext-content s, .richtext-content strike, .richtext-content del { text-decoration: line-through; }
+.richtext-content ul, .richtext-content ol { margin: 0 0 0.6em; padding-left: 1.35em; }
+.richtext-content ul { list-style: disc; }
+.richtext-content ol { list-style: decimal; }
+.richtext-content li { margin: 0.2em 0; }
+.richtext-content li > ul, .richtext-content li > ol { margin-bottom: 0; }
+.richtext-content blockquote {
+  margin: 0 0 0.6em;
+  padding-left: 0.9em;
+  border-left: 3px solid var(--border);
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.richtext-content a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.richtext-content h3, .richtext-content h4 { font-family: var(--font-heading); font-weight: 700; color: var(--foreground); margin: 0.9em 0 0.4em; }
+.richtext-content h3 { font-size: 1.05rem; }
+.richtext-content h4 { font-size: 0.95rem; }
+
+/* Inline rich text inside the announcement ticker — stays on one line. */
+.marquee-track .richtext-inline { display: inline; font: inherit; color: inherit; }
+.marquee-track .richtext-inline p { display: inline; margin: 0; }
+.marquee-track .richtext-inline strong, .marquee-track .richtext-inline b { font-weight: 700; }
+.marquee-track .richtext-inline em, .marquee-track .richtext-inline i { font-style: italic; }
+.marquee-track .richtext-inline u { text-decoration: underline; }
+.marquee-track .richtext-inline s, .marquee-track .richtext-inline strike, .marquee-track .richtext-inline del { text-decoration: line-through; }
+.marquee-track .richtext-inline a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Editable area mirrors the rendered content styles while typing. */
+.richtext-area ul { list-style: disc; padding-left: 1.35em; margin: 0 0 0.6em; }
+.richtext-area ol { list-style: decimal; padding-left: 1.35em; margin: 0 0 0.6em; }
+.richtext-area li { margin: 0.2em 0; }
+.richtext-area blockquote { margin: 0 0 0.6em; padding-left: 0.9em; border-left: 3px solid var(--border); font-style: italic; }
+.richtext-area a { color: var(--primary); text-decoration: underline; }
+.richtext-area p { margin: 0 0 0.6em; }

@@ -1,6 +1,8 @@
 # BaliKerja Build Tracker
 
 
+- **Rich-text formatting for job description + CMS announcements** (2026-09-09): shared contentEditable `RichTextEditor` (`web/components/ui/rich-text-editor.tsx`, zero new deps) with bold/italic/underline/strikethrough + bullet/numbered lists, paste-preserving (ChatGPT/email formatting survives via contentEditable paste). Shared server sanitizer `web/lib/rich-text.ts` (`sanitize-html`, server-only) allows only p/br/strong/em/u/s/ul/ol/li/blockquote/a/h3/h4 + a[href http(s)/mailto]; visible-text length validation (30–50,000). Applied to: post-job wizard description step (`job-info-step.tsx`), live preview step, public job detail (`RichHtml` renderer), and employer manage edit form (`edit-job-form.tsx`). Sanitized at the boundary in `api/post-job/route.ts` and `lib/job-validation.ts` (manage PUT now stores sanitized HTML too). CMS announcements (`AnnouncementsList.tsx`) use an inline-only compact editor for text_id/text_en; `createAnnouncementAction`/`updateAnnouncementAction` sanitize before persist; marquee renders sanitized inline HTML (`richtext-inline` styles + `.richtext-area`/`.richtext-content` in globals.css). Validation: `npx tsc --noEmit` clean, eslint 0 errors, `npm run build` passes. Status: DONE (live paste-format spot check recommended).
+
 
 - `a9e9d2e` — Vercel deployment target changed from `src/` (Vite) to `web/` (Next.js):
   - `vercel.json`: Updated to build from `web/` directory using Next.js framework

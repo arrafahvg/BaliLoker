@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { headers } from "next/headers";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { sanitizeRichText, validateRichText } from "@/lib/rich-text";
 import { createJobSubmission } from "@/lib/repositories/submission";
 import { getCategoryBySlug, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
 import { detectRiskSignals, persistRiskFlags } from "@/lib/risk";
@@ -69,8 +70,9 @@ export async function POST(request: NextRequest) {
 
   if (title.length < 5 || title.length > 120) return bad("TITLE_LENGTH");
   if (!companyName || companyName.length > 120) return bad("COMPANY_REQUIRED");
-  if (description.length < 30) return bad("DESCRIPTION_TOO_SHORT");
-  if (description.length > 5000) return bad("DESCRIPTION_TOO_LONG");
+  const desc = validateRichText(sanitizeRichText(description), 30, 50000);
+  if (!desc.ok) return bad(desc.code === "RICH_TEXT_TOO_SHORT" ? "DESCRIPTION_TOO_SHORT" : "DESCRIPTION_TOO_LONG");
+  const descriptionHtml = desc.html;
   if (!contactName) return bad("CONTACT_NAME_REQUIRED");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) return bad("CONTACT_EMAIL_INVALID");
   if (!contactPhone) return bad("CONTACT_PHONE_REQUIRED");
@@ -113,7 +115,7 @@ export async function POST(request: NextRequest) {
   try {
     const result = await createJobSubmission({
       title,
-      description,
+      description: descriptionHtml,
       responsibilities: list("responsibilities"),
       requirements: list("requirements"),
       benefits: list("benefits"),

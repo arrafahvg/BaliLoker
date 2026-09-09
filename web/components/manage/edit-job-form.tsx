@@ -6,6 +6,7 @@ import { Save, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Sel } from "@/components/postjob/form-fields";
 import { Input, Textarea } from "@/components/ui/input";
+import RichTextEditor from "@/components/ui/rich-text-editor";
 
 interface Props {
   token: string;
@@ -143,7 +144,7 @@ export default function EditJobForm({ token, job, categories, types, locations }
         </Field>
       </div>
       <Field label="Deskripsi" required>
-        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={5} />
+        <RichTextEditor value={description} onChange={setDescription} placeholder="Deskripsikan lowongan…" minHeight={160} />
       </Field>
       <Field label="Tanggung Jawab (1 per baris)">
         <Textarea value={responsibilities} onChange={(e) => setResponsibilities(e.target.value)} rows={3} />

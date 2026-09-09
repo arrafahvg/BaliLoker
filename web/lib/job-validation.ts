@@ -1,5 +1,6 @@
 import "server-only";
 import { getCategoryBySlug, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
+import { sanitizeRichText, validateRichText } from "@/lib/rich-text";
 import type { JobCategory, JobLocation, JobType } from "@/types/database";
 
 export interface JobInput {
@@ -31,7 +32,9 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
   const errors: ValidationError[] = [];
   if (title.length < 5 || title.length > 120) errors.push({ field: "title", code: "TITLE_LENGTH" });
   if (!companyName || companyName.length > 120) errors.push({ field: "company", code: "COMPANY_REQUIRED" });
-  if (description.length < 30) errors.push({ field: "description", code: "DESCRIPTION_TOO_SHORT" });
+  // Employers edit descriptions as rich HTML; validate the *visible* text.
+  const richDesc = validateRichText(sanitizeRichText(description), 30, 50000);
+  if (!richDesc.ok) errors.push({ field: "description", code: richDesc.code === "RICH_TEXT_TOO_SHORT" ? "DESCRIPTION_TOO_SHORT" : "DESCRIPTION_TOO_LONG" });
   const salaryMin = body.salaryMin ? Number(body.salaryMin) : null;
   const salaryMax = body.salaryMax ? Number(body.salaryMax) : null;
   if (salaryMin !== null && (!Number.isFinite(salaryMin) || salaryMin < 0)) errors.push({ field: "salaryMin", code: "SALARY_INVALID" });
@@ -46,7 +49,7 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
   if (errors.length) return { errors };
   return {
     data: {
-      title, companyName, description, categorySlug, type, locationSlug, area,
+      title, companyName, description: richDesc.ok ? richDesc.html : "", categorySlug, type, locationSlug, area,
       packageCode: packageCode || undefined,
       salaryMin, salaryMax, salaryVisible: body.salaryVisible !== false,
       experience: str("experience") || null, education: str("education") || null,

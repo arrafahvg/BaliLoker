@@ -9,7 +9,7 @@ import type { Package } from "@/types";
 import PageHeader from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import JobInfoStep from "./job-info-step";
+import JobInfoStep, { plainTextLength } from "./job-info-step";
 import CompanyStep from "./company-step";
 import PackageStep from "./package-step";
 import PreviewStep from "./preview-step";
@@ -121,7 +121,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
 
   const canNext = () => {
     if (step === 0)
-      return !!form.title && !!form.company && !!form.categorySlug && !!form.type && !!form.regency && form.description.trim().length >= 30;
+      return !!form.title && !!form.company && !!form.categorySlug && !!form.type && !!form.regency && plainTextLength(form.description) >= 30;
     if (step === 1) {
       const hasApply = form.applyMethods.length > 0 &&
         (form.applyMethods.includes("wa") ? form.whatsapp.trim().length >= 9 : true) &&

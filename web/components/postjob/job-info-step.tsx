@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { categories, jobTypes, locations } from "@/data/seed";
 import { Input, Textarea } from "@/components/ui/input";
+import RichTextEditor from "@/components/ui/rich-text-editor";
 import { Field, Sel, CheckToggle, Err } from "./form-fields";
 import type { PostForm } from "./post-job-view";
 
@@ -30,6 +31,19 @@ const benefitLines = (v: string) =>
     .split("\n")
     .map((s) => s.trim().replace(/^[-•*]\s*/, ""))
     .filter(Boolean);
+
+/** Visible text length of editor HTML — mirrors server-side counting. */
+export function plainTextLength(html: string): number {
+  const withoutTags = String(html ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+  return withoutTags.replace(/\s+/g, " ").trim().length;
+}
 
 export default function JobInfoStep({
   form,
@@ -104,21 +118,20 @@ export default function JobInfoStep({
       )}
 
       <Field label={t("job_description")} required>
-        <Textarea
+        <RichTextEditor
           value={form.description}
-          onChange={(e) => set("description", e.target.value)}
-          rows={5}
-          maxLength={5000}
+          onChange={(html) => set("description", html)}
+          placeholder={t("job_description")}
         />
-        {showErrors && form.description.trim().length < 30 && <Err>{t("err_desc_min")}</Err>}
+        {showErrors && plainTextLength(form.description) < 30 && <Err>{t("err_desc_min")}</Err>}
         <p
           className={`mt-1 text-right text-xs ${
-            form.description.length > 0 && form.description.length < 30
+            plainTextLength(form.description) > 0 && plainTextLength(form.description) < 30
               ? "text-destructive"
               : "text-muted-foreground"
           }`}
         >
-          {form.description.length} / 5000 · {t("desc_min_note")}
+          {t("desc_rich_note")}
         </p>
       </Field>
 

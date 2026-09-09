@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import JobCard from "./job-card";
 import ReportJob from "./report-job";
 import ApplyWebDialog from "./apply-web-dialog";
+import { RichHtml } from "@/components/ui/rich-html";
 import { companySlug } from "@/lib/utils";
 import type { Job } from "@/types";
 
@@ -143,7 +144,11 @@ export default function JobDetailView({
               <div className="mt-6 space-y-6">
                 <div>
                   <h2 className="mb-2 font-heading text-lg font-bold text-foreground">{t("job_description")}</h2>
-                  <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{job.description}</p>
+                  {/<[a-z][\s>]/i.test(job.description) ? (
+                    <RichHtml html={job.description} />
+                  ) : (
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{job.description}</p>
+                  )}
                 </div>
                 <Section title={t("responsibilities")}>{job.responsibilities}</Section>
                 <Section title={t("requirements")}>{job.requirements}</Section>

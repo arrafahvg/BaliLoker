@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
 import { CheckToggle } from "./form-fields";
+import { RichHtml } from "@/components/ui/rich-html";
 import type { PostForm } from "./post-job-view";
 import type { SetFn } from "./job-info-step";
 import type { Package } from "@/types";
@@ -40,7 +41,7 @@ export default function PreviewStep({
         {form.description && (
           <div className="mt-4 border-t border-border pt-4">
             <p className="mb-1 text-xs text-muted-foreground">{t("job_description")}</p>
-            <p className="whitespace-pre-line text-sm text-muted-foreground">{form.description}</p>
+            <RichHtml html={form.description} />
           </div>
         )}
       </div>

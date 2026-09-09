@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { requestRefundForPayment } from "@/lib/payment/webhook";
 import { getProvider } from "@/lib/payment/service";
 import { flagJob, resolveFlag } from "@/lib/risk";
+import { sanitizeRichText } from "@/lib/rich-text";
 import { revalidatePath } from "next/cache";
 
 export type ModerationResult = { error?: string; success?: string };
@@ -1302,7 +1303,9 @@ export async function createAnnouncementAction(_: AnnouncementResult, formData: 
   const startsAt = parseDateInput(String(formData.get("startsAt") ?? ""));
   const endsAt = parseDateInput(String(formData.get("endsAt") ?? ""));
 
-  if (!textId) return { error: "Announcement text (Indonesian) is required." };
+  const richId = sanitizeRichText(textId, true);
+  const richEn = sanitizeRichText(textEn, true);
+  if (!richId.textLength) return { error: "Announcement text (Indonesian) is required." };
   if (!ANNOUNCEMENT_SPEEDS.includes(speed)) return { error: "Invalid scroll speed." };
   if (!ANNOUNCEMENT_STYLES.includes(style)) return { error: "Invalid announcement style." };
   if (startsAt && endsAt && endsAt < startsAt) return { error: "End date must be after the start date." };
@@ -1310,8 +1313,8 @@ export async function createAnnouncementAction(_: AnnouncementResult, formData: 
   const { data: created, error } = await supabaseAdmin
     .from("announcement_banners")
     .insert({
-      text_id: textId,
-      text_en: textEn,
+      text_id: richId.html,
+      text_en: richEn.html,
       link_url: linkUrl || null,
       speed,
       style,
@@ -1328,7 +1331,7 @@ export async function createAnnouncementAction(_: AnnouncementResult, formData: 
     action: "ANNOUNCEMENT_CREATE",
     entity: "announcement_banner",
     entity_id: created.id,
-    new_value: { text_id: textId, text_en: textEn, speed, style, is_active: isActive },
+    new_value: { text_id: richId.html, text_en: richEn.html, speed, style, is_active: isActive },
   });
   revalidatePath("/");
   revalidatePath("/admin/cms/announcements");
@@ -1348,7 +1351,9 @@ export async function updateAnnouncementAction(_: AnnouncementResult, formData: 
   const endsAt = parseDateInput(String(formData.get("endsAt") ?? ""));
 
   if (!id) return { error: "Missing announcement identifier." };
-  if (!textId) return { error: "Announcement text (Indonesian) is required." };
+  const richId = sanitizeRichText(textId, true);
+  const richEn = sanitizeRichText(textEn, true);
+  if (!richId.textLength) return { error: "Announcement text (Indonesian) is required." };
   if (!ANNOUNCEMENT_SPEEDS.includes(speed)) return { error: "Invalid scroll speed." };
   if (!ANNOUNCEMENT_STYLES.includes(style)) return { error: "Invalid announcement style." };
   if (startsAt && endsAt && endsAt < startsAt) return { error: "End date must be after the start date." };
@@ -1362,8 +1367,8 @@ export async function updateAnnouncementAction(_: AnnouncementResult, formData: 
   const { error } = await supabaseAdmin
     .from("announcement_banners")
     .update({
-      text_id: textId,
-      text_en: textEn,
+      text_id: richId.html,
+      text_en: richEn.html,
       link_url: linkUrl || null,
       speed,
       style,
@@ -1381,7 +1386,7 @@ export async function updateAnnouncementAction(_: AnnouncementResult, formData: 
     entity: "announcement_banner",
     entity_id: id,
     previous_value: prev ?? null,
-    new_value: { text_id: textId, text_en: textEn, speed, style, is_active: isActive },
+    new_value: { text_id: richId.html, text_en: richEn.html, speed, style, is_active: isActive },
   });
   revalidatePath("/");
   revalidatePath("/admin/cms/announcements");

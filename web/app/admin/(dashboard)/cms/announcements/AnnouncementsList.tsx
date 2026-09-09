@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import PageHeader from "@/components/layout/page-header";
 import AnnouncementMarquee from "@/components/home/announcement-marquee";
+import RichTextEditor from "@/components/ui/rich-text-editor";
 import {
   createAnnouncementAction,
   updateAnnouncementAction,
@@ -31,6 +32,8 @@ interface AnnouncementRow {
 }
 
 type ModalMode = { type: "create" } | { type: "edit"; announcement: AnnouncementRow } | null;
+
+const stripTags = (s: string) => s.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
 
 const SPEEDS = ["slow", "normal", "fast"];
 const STYLES = ["default", "highlight", "urgent"];
@@ -117,14 +120,14 @@ export default function AnnouncementsList({ announcements }: { announcements: An
   };
 
   const handleDelete = (a: AnnouncementRow) => {
-    if (!confirm(`Delete announcement "${a.textId}"? This cannot be undone.`)) return;
+    if (!confirm(`Delete announcement "${stripTags(a.textId)}"? This cannot be undone.`)) return;
     const formData = new FormData();
     formData.append("id", a.id);
     runAction(() => deleteAnnouncementAction({}, formData));
   };
 
   const activeCount = announcements.filter((a) => a.isActive).length;
-  const previewVisible = draft.textId.trim().length > 0;
+  const previewVisible = stripTags(draft.textId).trim().length > 0;
 
   return (
     <div className="space-y-6">
@@ -185,9 +188,9 @@ export default function AnnouncementsList({ announcements }: { announcements: An
                     <tr key={a.id} className="border-b border-border last:border-b-0 hover:bg-secondary/30">
                       <td className="px-4 py-3">
                         <div className="min-w-0">
-                          <p className="font-medium text-foreground truncate max-w-64">{a.textId}</p>
+                          <p className="font-medium text-foreground truncate max-w-64">{stripTags(a.textId)}</p>
                           {a.textEn && (
-                            <p className="text-xs text-muted-foreground truncate max-w-64">EN: {a.textEn}</p>
+                            <p className="text-xs text-muted-foreground truncate max-w-64">EN: {stripTags(a.textEn)}</p>
                           )}
                           {a.linkUrl && (
                             <a href={a.linkUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline flex items-center gap-1 mt-0.5">
@@ -258,25 +261,14 @@ export default function AnnouncementsList({ announcements }: { announcements: An
             {modal.type === "edit" && <input type="hidden" name="id" value={modal.announcement.id} />}
 
             <div>
-              <label htmlFor="textId" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Text (Indonesian) *</label>
-              <Input
-                id="textId"
-                name="textId"
-                required
-                placeholder="e.g. Pasang lowongan gratis mulai Rp5.000!"
-                value={draft.textId}
-                onChange={(e) => setDraft((d) => ({ ...d, textId: e.target.value }))}
-              />
+              <label htmlFor="textId" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Text (Indonesian) * (formatting supported)</label>
+              <RichTextEditor id="textId" value={draft.textId} onChange={(html) => setDraft((d) => ({ ...d, textId: html }))} placeholder="e.g. Pasang lowongan gratis mulai Rp5.000!" inlineOnly minHeight={52} />
+              <input type="hidden" name="textId" value={draft.textId} />
             </div>
             <div>
-              <label htmlFor="textEn" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Text (English)</label>
-              <Input
-                id="textEn"
-                name="textEn"
-                placeholder="e.g. Post a job from Rp5,000!"
-                value={draft.textEn}
-                onChange={(e) => setDraft((d) => ({ ...d, textEn: e.target.value }))}
-              />
+              <label htmlFor="textEn" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Text (English) (formatting supported)</label>
+              <RichTextEditor id="textEn" value={draft.textEn} onChange={(html) => setDraft((d) => ({ ...d, textEn: html }))} placeholder="e.g. Post a job from Rp5,000!" inlineOnly minHeight={52} />
+              <input type="hidden" name="textEn" value={draft.textEn} />
             </div>
             <div>
               <label htmlFor="linkUrl" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Link URL</label>
