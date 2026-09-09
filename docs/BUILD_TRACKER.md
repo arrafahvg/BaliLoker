@@ -710,7 +710,7 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
 
 ### Staging 404 — DEPLOYMENT_NOT_FOUND (`staging-vegasproject.vercel.app`) (2026-09-09)
 
-**Status:** IN PROGRESS — repo is green; fix is Vercel-side (owner deploys staging). NOT marked DONE until `staging-vegasproject.vercel.app` serves content.
+**Status:** DONE (2026-09-09, resolved same day) — `https://staging-vegasproject.vercel.app/` verified serving **HTTP 200** via Vercel CLI.
 
 **Symptom:** `https://staging-vegasproject.vercel.app/` returns `404: NOT_FOUND — Code: DEPLOYMENT_NOT_FOUND` (live edge response), while production `https://web-vegasproject.vercel.app/` is healthy. Vercel dashboard for the staging project shows: *"Your domain is properly configured, but you don't have a production deployment. To deploy to production, push to main, or run vercel --prod."*
 
@@ -727,6 +727,17 @@ Flip statuses in place. When a feature is complete, set `NOT_STARTED`→`IN PROG
 **Why production is fine but staging 404s:** production (`web` project) has a real production deployment (on `main`) and env vars set, so its `/api/cron/maintenance` module-imports fine at build. The staging project has a domain attached but **every deploy attempt aborts the build** (missing Supabase env → `supabaseUrl is required` → `Failed to collect page data for /api/cron/maintenance`) → no successful deployment is ever produced → Vercel reports it edge-side as `DEPLOYMENT_NOT_FOUND`.
 
 **Validation:** `npm run build` (web/) PASS with env; reproduced the exact staging failure locally by hiding `web/.env.local` — `Error: supabaseUrl is required` + `Failed to collect page data for /api/cron/maintenance` — then restored `.env.local` (verified intact, 15 keys). Staging alias verified by owner after step 5.
+
+**RESOLVED (2026-09-09, same day, two-stage root cause):**
+1. *Stage 1 (env vars absent):* the staging Preview builds originally failed with `supabaseUrl is required` (see Root cause above). Owner added the staging Supabase/Midtrans env vars to the Preview environment of `vegasproject/web` — Preview builds then went **Ready** (2h window).
+2. *Stage 2 (invalid URL):* owner then edited `NEXT_PUBLIC_SITE_URL` (Preview) to `staging-vegasproject.vercel.app` **without the `https://` protocol**. Build-time `new URL(...)` threw `TypeError: Invalid URL` (`ERR_INVALID_URL`) → every later Preview build failed (`Failed to collect configuration for /_not-found` → `Failed to collect page data for /_not-found`), so the staging domain (connected to Preview env / `staging` branch) had no Ready deployment to serve → `DEPLOYMENT_NOT_FOUND` 404 returned.
+3. *Fix applied via Vercel CLI (authenticated, `web/` linked to `vegasproject/web`):*
+   - `npx vercel env rm NEXT_PUBLIC_SITE_URL preview --yes`
+   - `npx vercel env add NEXT_PUBLIC_SITE_URL preview --value "https://staging-vegasproject.vercel.app" --yes --no-sensitive`
+   - Triggered a fresh Preview deployment: empty commit `e9c74c1` pushed to `origin/staging`.
+   - New Preview deploy `web-re8vzb7pc` → **● Ready** (59s). Verified `https://staging-vegasproject.vercel.app/` → **HTTP 200**.
+4. *Gotcha recorded:* local CLI `vercel --prod` run from **inside** `web/` fails instantly ("The specified Root Directory \"web\" does not exist") because the project's Root Directory = `web` is then resolved as `web/web` relative to the CWD — deploy from the **repo root**, and never use `--prod` from a local `staging` checkout (it would promote staging code into the Production environment; three such attempts errored harmlessly and production stayed on its Ready deployment).
+5. *Lesson:* `NEXT_PUBLIC_SITE_URL` must always be a full absolute URL including the scheme — a protocol-less value passes tsc but kills `next build` at page-data collection wherever the code parses it as a URL.
 - §10 validation hardening (user-tested): the job-posting wizard only surfaced "DESCRIPTION_TOO_SHORT" on the final step. Next build must validate EACH step inline (title length, description length >=30, required apply method) and block "Next"/"Continue" with clear per-field error text BEFORE the employer reaches the pay step — never a dead-end error after payment.
 - Admin UX must be approachable for non-developers (user feedback: Settings/Packages JSONB textarea "feels like code"; Pricing and Posting Limits are hard to edit). Next build: replace raw JSONB editors with labeled form fields (key + type-aware value input), plain-language labels, and helper text — no one should need to understand JSON or SQL to change a setting or price.
 - Banner images: the current admin only accepts a URL (user: "lame, need file upload every time"). Banners and logos must use FILE UPLOAD (Supabase Storage buckets banners/logos already exist in schema) with client-side image preview and size validation — never a bare URL text field.
