@@ -58,10 +58,11 @@ export default function PreviewStep({
           onChange={(v) => set("agreeTerms", v)}
         />
         <p className="pt-1 text-xs text-muted-foreground">
-          {t("agree_terms")}.{" "}
-          <Link href="/about" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-            {t("footer_legal")}
+          {t("agree_terms_prefix")}{" "}
+          <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">
+            {t("agree_terms_link")}
           </Link>
+          .
         </p>
       </div>
     </div>

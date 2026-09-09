@@ -7,108 +7,170 @@ type Section = { title: string; body: string[] };
 
 const TERMS_ID: Section[] = [
   {
-    title: "1. Tentang Layanan",
+    title: "1. Definisi",
     body: [
-      "BaliKerja adalah marketplace lowongan kerja publik yang berfokus pada wilayah Bali, Indonesia. Pencari kerja dapat mengakses seluruh lowongan secara gratis tanpa registrasi.",
-      "Pemberi kerja membayar biaya publikasi untuk menayangkan lowongan melalui pembayaran online (Midtrans). Setiap lowongan ditinjau oleh admin sebelum ditayangkan.",
+      "\"Platform\", \"kami\", atau \"BaliKerja\" adalah situs web BaliKerja (termasuk domain dan subdomainnya) yang menghubungkan pemberi kerja dengan pencari kerja di wilayah Bali, Indonesia.",
+      "\"Pemberi Kerja\" adalah individu atau badan usaha yang memasang lowongan kerja di Platform. \"Pencari Kerja\" adalah individu yang mengakses atau melamar lowongan melalui Platform.",
+      "\"Link Kelola Lowongan\" adalah tautan privat yang diberikan kepada Pemberi Kerja untuk mengelola lowongan dan melihat data pelamar.",
     ],
   },
   {
-    title: "2. Akun & Pendaftaran",
+    title: "2. Penggunaan Layanan",
     body: [
-      "BaliKerja tidak memerlukan pembuatan akun. Pemberi kerja menerima tautan pengelolaan (management link) privat melalui proses pemasangan lowongan — tautan ini bersifat rahasia dan menjadi tanggung jawab pemberi kerja.",
-      "Jangan bagikan tautan pengelolaan kepada pihak lain. BaliKerja tidak dapat memulihkan tautan yang hilang tanpa bukti kepemilikan yang memadai.",
+      "Pencari Kerja dapat mengakses dan melamar lowongan secara gratis tanpa registrasi. Layanan berbayar hanya berlaku untuk Pemberi Kerja yang memasang lowongan.",
+      "Dengan menggunakan Platform, Anda menyatakan setidaknya berusia 17 tahun dan memiliki kapasitas hukum untuk mengikatkan diri pada ketentuan ini.",
+      "Anda setuju untuk tidak menggunakan Platform untuk tujuan yang melanggar hukum, menyesatkan, atau merugikan pengguna lain.",
     ],
   },
   {
-    title: "3. Lowongan & Konten",
+    title: "3. Pemasangan Lowongan & Proses Moderasi",
     body: [
-      "Pemberi kerja bertanggung jawab penuh atas keakuratan dan keabsahan informasi lowongan yang dikirimkan, termasuk gaji, lokasi, persyaratan, dan cara melamar.",
-      "Dilarang memasang lowongan yang: menyesatkan atau fiktif, meminta pembayaran dari pencari kerja, melanggar hukum Republik Indonesia, diskriminatif, atau mengandung konten ilegal.",
-      "BaliKerja berhak menolak, meminta perubahan, atau menghapus lowongan yang melanggar ketentuan ini.",
+      "Sebelum lowongan ditayangkan, Pemberi Kerja wajib mengisi formulir pemasangan lengkap, menyelesaikan pembayaran, dan mencentang persetujuan Syarat & Ketentuan. Lowongan yang telah dibayar masuk ke antrean moderasi admin.",
+      "BaliKerja berhak menyetujui, meminta perubahan, atau menolak lowongan apa pun demi menjaga kualitas dan keamanan Platform. Lowongan yang ditolak akan dana dikembalikan penuh (lihat bagian 6).",
+      "Pemberi Kerja bertanggung jawab penuh atas keakuratan, keabsahan, dan legalitas informasi lowongan, termasuk gaji, lokasi, persyaratan, dan metode lamaran. Lowongan harus untuk posisi yang benar-benar tersedia.",
     ],
   },
   {
-    title: "4. Pembayaran & Pengembalian Dana",
+    title: "4. Larangan Konten Lowongan",
     body: [
-      "Biaya publikasi dibayarkan di muka melalui Midtrans. Lowongan ditinjau admin setelah pembayaran berhasil.",
-      "Jika lowongan ditolak admin, pembayaran dikembalikan penuh secara otomatis ke metode pembayaran asli (melalui refund Midtrans atau pembatalan transaksi).",
-      "Jika lowongan disetujui dan ditayangkan, biaya tidak dapat dikembalikan. Lowongan kedaluwarsa (masa tayang berakhir) tidak memicu pengembalian dana.",
+      "Dilarang memasang lowongan yang: fiktif atau menyesatkan; meminta pembayaran, deposit, atau pembelian produk dari pencari kerja dalam bentuk apa pun; melanggar hukum Republik Indonesia; diskriminatif berdasarkan SARA, jenis kelamin, atau status disabilitas; melibatkan pekerja di bawah umur; atau mengandung skema multi-level marketing / penghasilan cepat tanpa pekerjaan jelas.",
+      "Pelanggaran dapat berakibat penolakan lowongan tanpa refund (jika terbukti penipuan), penghapusan lowongan yang sedang tayang, dan pemblokiran dari Platform.",
     ],
   },
   {
-    title: "5. Penutupan & Pengarsipan Lowongan",
+    title: "5. Link Kelola Lowongan & Data Pelamar",
     body: [
-      "Lowongan yang masa tayangnya berakhir ditandai sebagai \"Ditutup\" dan halaman detailnya tetap dapat diakses hingga 90 hari, kemudian diarsipkan dari situs publik.",
-      "Pemberi kerja dapat mengakses status lowongan kapan pun melalui tautan pengelolaan.",
+      "Tautan pengelolaan bersifat rahasia dan menjadi satu-satunya akses Pemberi Kerja untuk mengelola lowongan serta melihat daftar pelamar. Tautan ini dikirim ke email yang didaftarkan saat pemasangan — Pemberi Kerja wajib memastikan email yang dimasukkan benar.",
+      "Pemberi Kerja bertanggung jawab menjaga kerahasiaan tautan. Siapa pun yang memiliki tautan dapat mengakses data pelamar, termasuk CV. BaliKerja tidak bertanggung jawab atas penyalahgunaan akibat kelalaian Pemberi Kerja.",
+      "Pemberi Kerja hanya boleh menggunakan data pelamar (nama, kontak, CV) untuk keperluan rekrutmen lowongan terkait, dan wajib mematuhi UU Perlindungan Data Pribadi (UU PDP) dalam mengelolanya. Data tidak boleh dijual atau dibagikan kepada pihak ketiga.",
     ],
   },
   {
-    title: "6. Batasan Tanggung Jawab",
+    title: "6. Pembayaran & Pengembalian Dana",
     body: [
-      "BaliKerja bertindak sebagai platform perantara dan tidak terlibat dalam proses seleksi, perekrutan, maupun hubungan kerja antara pemberi kerja dan pencari kerja.",
-      "BaliKerja tidak menjamin keabsahan setiap pemberi kerja. Gunakan kehati-hatian umum saat melamar: jangan pernah mengirim pembayaran kepada pemberi kerja. Laporkan lowongan mencurigakan melalui tombol lapor.",
-      "Sejauh diizinkan oleh hukum, tanggung jawab BaliKerja atas kerugian apa pun dibatasi maksimal sebesar biaya publikasi yang telah dibayarkan.",
+      "Biaya publikasi lowongan dihitung berdasarkan paket yang dipilih saat pemasangan dan dibayarkan di muka melalui mitra pembayaran Midtrans. Instruksi pembayaran berlaku selama 24 jam sejak transaksi dibuat; transaksi yang tidak dibayar dalam periode tersebut kedaluwarsa dan harus dibuat ulang.",
+      "Jika lowongan ditolak admin, pembayaran dikembalikan penuh secara otomatis ke metode pembayaran asli melalui mekanisme refund/pembatalan Midtrans.",
+      "Setelah lowongan disetujui dan ditayangkan, biaya publikasi tidak dapat dikembalikan dalam kondisi apa pun, termasuk lowongan yang dihentikan lebih awal oleh Pemberi Kerja, lowongan yang kedaluwarsa secara alami, atau lowongan yang dihapus karena pelanggaran setelah tayang.",
     ],
   },
   {
-    title: "7. Hukum yang Berlaku",
+    title: "7. Masa Tayang & Pengarsipan Lowongan",
     body: [
-      "Ketentuan ini tunduk pada hukum Republik Indonesia. Untuk pertanyaan, hubungi kami melalui halaman Kontak.",
+      "Masa tayang lowongan mengikuti durasi paket yang dipilih. Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan halaman detailnya masih dapat diakses publik selama 90 hari, kemudian diarsipkan secara otomatis dari situs.",
+      "Pemberi Kerja dapat memeriksa status lowongan kapan pun melalui Link Kelola Lowongan.",
+    ],
+  },
+  {
+    title: "8. Peran BaliKerja & Batasan Tanggung Jawab",
+    body: [
+      "BaliKerja bertindak semata-mata sebagai perantara (marketplace) iklan lowongan dan tidak terlibat dalam proses seleksi, wawancara, maupun hubungan kerja antara Pemberi Kerja dan Pencari Kerja. Tidak ada hubungan kerja, kemitraan, atau keterwakilan apa pun antara BaliKerja dengan Pemberi Kerja.",
+      "Meskipun setiap lowongan melalui proses moderasi, BaliKerja tidak menjamin keabsahan penuh setiap Pemberi Kerja maupun keberhasilan mendapatkan pekerjaan. Pencari Kerja dianjurkan berhati-hati: pemberi kerja sungguhan tidak akan pernah meminta pembayaran untuk melamar. Laporkan lowongan mencurigakan melalui tombol \"Lapor\".",
+      "Sejauh diizinkan oleh hukum yang berlaku, total tanggung jawab BaliKerja atas kerugian apa pun dibatasi maksimal sebesar biaya publikasi yang telah dibayarkan oleh Pemberi Kerja dalam 12 bulan terakhir.",
+      "Platform disediakan \"sebagaimana adanya\". BaliKerja tidak menjamin layanan bebas gangguan dan dapat mengubah, menghentikan sementara, atau menghentikan fitur tertentu dengan atau tanpa pemberitahuan.",
+    ],
+  },
+  {
+    title: "9. Penangguhan & Pengakhiran",
+    body: [
+      "BaliKerja berhak membatasi, menangguhkan, atau menghentikan akses pengguna yang melanggar ketentuan ini, menipu, atau membahayakan pengguna lain, tanpa ganti rugi.",
+    ],
+  },
+  {
+    title: "10. Perubahan Ketentuan",
+    body: [
+      "BaliKerja dapat memperbarui ketentuan ini dari waktu ke waktu. Versi terbaru selalu tersedia di halaman ini, dan penggunaan Platform berkelanjutan dianggap sebagai persetujuan terhadap versi terbaru.",
+    ],
+  },
+  {
+    title: "11. Hukum yang Berlaku & Kontak",
+    body: [
+      "Ketentuan ini diatur dan ditafsirkan berdasarkan hukum Republik Indonesia. Sengketakan diselesaikan secara musyawarah; bila tidak tercapai, tunduk pada yurisdiksi pengadilan Indonesia.",
+      "Pertanyaan mengenai ketentuan ini dapat disampaikan melalui halaman Kontak atau kontak resmi yang tercantum di situs.",
     ],
   },
 ];
 
 const TERMS_EN: Section[] = [
   {
-    title: "1. About the Service",
+    title: "1. Definitions",
     body: [
-      "BaliKerja is a public job marketplace focused on Bali, Indonesia. Job seekers can browse all vacancies for free, with no registration.",
-      "Employers pay a publication fee to list a vacancy through online payment (Midtrans). Every listing is reviewed by an administrator before it goes live.",
+      "\"Platform\", \"we\", or \"BaliKerja\" means the BaliKerja website (including its domains and subdomains) that connects employers with job seekers in Bali, Indonesia.",
+      "\"Employer\" means an individual or entity that posts a vacancy on the Platform. \"Job Seeker\" means an individual who accesses or applies to vacancies through the Platform.",
+      "\"Manage Job Link\" means the private link given to the Employer to manage a listing and view applicant data.",
     ],
   },
   {
-    title: "2. Accounts & Registration",
+    title: "2. Use of the Service",
     body: [
-      "BaliKerja does not require an account. Employers receive a private management link during the posting process — this link is secret and is the employer's responsibility.",
-      "Do not share the management link with anyone. BaliKerja cannot recover a lost link without adequate proof of ownership.",
+      "Job Seekers can browse and apply to vacancies for free, with no registration. Paid services apply only to Employers posting vacancies.",
+      "By using the Platform, you confirm that you are at least 17 years old and have the legal capacity to be bound by these terms.",
+      "You agree not to use the Platform for any unlawful, misleading, or harmful purpose.",
     ],
   },
   {
-    title: "3. Job Listings & Content",
+    title: "3. Posting Listings & Moderation",
     body: [
-      "Employers are fully responsible for the accuracy and legality of the information submitted, including salary, location, requirements, and application method.",
-      "Prohibited listings include: misleading or fake vacancies, any posting that asks job seekers for payment, content that violates Indonesian law, discriminatory content, or illegal content of any kind.",
-      "BaliKerja reserves the right to reject, request changes to, or remove any listing that violates these terms.",
+      "Before a listing goes live, the Employer must complete the posting form, complete payment, and check the box agreeing to these Terms & Conditions. Paid listings enter the admin moderation queue.",
+      "BaliKerja may approve, request changes to, or reject any listing to keep the Platform safe and high quality. Rejected listings receive a full refund (see section 6).",
+      "Employers are fully responsible for the accuracy, legitimacy, and legality of the listing information, including salary, location, requirements, and application method. Listings must be for genuinely available positions.",
     ],
   },
   {
-    title: "4. Payments & Refunds",
+    title: "4. Prohibited Listing Content",
     body: [
-      "Publication fees are paid upfront through Midtrans. The listing is reviewed by an administrator after payment succeeds.",
+      "Prohibited listings include: fake or misleading vacancies; any posting that asks job seekers for payment, a deposit, or product purchases; content violating Indonesian law; discrimination based on ethnicity, religion, gender, or disability; child labor; or MLM / get-rich-quick schemes with no clear job.",
+      "Violations may result in rejection without refund (in proven fraud cases), removal of a live listing, and blocking from the Platform.",
+    ],
+  },
+  {
+    title: "5. Manage Job Link & Applicant Data",
+    body: [
+      "The management link is secret and is the Employer's only access to manage the listing and view the applicant list. It is sent to the email registered during posting — Employers must make sure the email entered is correct.",
+      "Employers are responsible for keeping the link confidential. Anyone holding the link can access applicant data, including CVs. BaliKerja is not liable for misuse caused by the Employer's negligence.",
+      "Employers may use applicant data (name, contact, CV) only for recruiting for the related vacancy, and must comply with the Indonesian Personal Data Protection Law (UU PDP). Data must not be sold or shared with third parties.",
+    ],
+  },
+  {
+    title: "6. Payments & Refunds",
+    body: [
+      "Publication fees follow the package chosen at posting and are paid upfront through our payment partner Midtrans. Payment instructions are valid for 24 hours from transaction creation; unpaid transactions expire and must be recreated.",
       "If an administrator rejects the listing, the payment is automatically refunded in full to the original payment method (via Midtrans refund or transaction cancellation).",
-      "Once a listing is approved and published, the fee is non-refundable. Expired listings (past their publication window) do not trigger a refund.",
+      "Once a listing is approved and published, the fee is non-refundable under any circumstance, including early termination by the Employer, natural expiration, or removal for post-publication violations.",
     ],
   },
   {
-    title: "5. Closing & Archiving Listings",
+    title: "7. Listing Duration & Archiving",
     body: [
-      "Listings whose publication window has ended are marked \"Closed\"; their detail page remains publicly accessible for 90 days, after which they are archived from the public site.",
-      "Employers can check a listing's status at any time via their management link.",
+      "A listing runs for the duration of the chosen package. After the window ends, the listing is marked \"Closed\"; its detail page remains publicly accessible for 90 days, after which it is automatically archived from the site.",
+      "Employers can check a listing's status at any time via their Manage Job Link.",
     ],
   },
   {
-    title: "6. Limitation of Liability",
+    title: "8. Role of BaliKerja & Limitation of Liability",
     body: [
-      "BaliKerja acts as an intermediary platform and is not involved in the selection, recruitment, or employment relationship between employers and job seekers.",
-      "BaliKerja does not guarantee the legitimacy of every employer. Use common sense when applying: never send money to an employer. Report suspicious listings using the report button.",
-      "To the extent permitted by law, BaliKerja's total liability for any claim is limited to the publication fee actually paid.",
+      "BaliKerja acts solely as an intermediary job-advertising marketplace and is not involved in the selection, interview, or employment relationship between Employers and Job Seekers. No employment, partnership, or agency relationship exists between BaliKerja and Employers.",
+      "Although every listing passes moderation, BaliKerja does not fully guarantee the legitimacy of every Employer or the success of any job search. Job Seekers should stay alert: a genuine employer will never ask you to pay to apply. Report suspicious listings using the \"Report\" button.",
+      "To the extent permitted by applicable law, BaliKerja's total liability for any claim is limited to the publication fees actually paid by the Employer in the last 12 months.",
+      "The Platform is provided \"as is\". BaliKerja does not guarantee uninterrupted service and may change, suspend, or discontinue features with or without notice.",
     ],
   },
   {
-    title: "7. Governing Law",
+    title: "9. Suspension & Termination",
     body: [
-      "These terms are governed by the laws of the Republic of Indonesia. For questions, contact us via the Contact page.",
+      "BaliKerja may restrict, suspend, or terminate access for users who violate these terms, commit fraud, or endanger other users, without compensation.",
+    ],
+  },
+  {
+    title: "10. Changes to These Terms",
+    body: [
+      "BaliKerja may update these terms from time to time. The latest version is always available on this page, and continued use of the Platform constitutes acceptance of the latest version.",
+    ],
+  },
+  {
+    title: "11. Governing Law & Contact",
+    body: [
+      "These terms are governed by and construed under the laws of the Republic of Indonesia. Disputes are resolved amicably first; otherwise they fall under the jurisdiction of Indonesian courts.",
+      "Questions about these terms can be sent via the Contact page or the official contact details listed on the site.",
     ],
   },
 ];

@@ -45,6 +45,28 @@ export default function AboutView() {
               <Link href="/post-job">{t("employer_cta_btn")}</Link>
             </Button>
           </div>
+
+          <div className="rounded-2xl border border-border bg-card p-6">
+            <h2 className="font-heading text-base font-bold text-foreground">
+              {lang === "id" ? "Informasi Legal" : "Legal Information"}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {lang === "id"
+                ? "Pelajari ketentuan penggunaan, cara kami melindungi data Anda, dan jawaban untuk pertanyaan umum sebelum menggunakan Platform."
+                : "Read our terms of use, how we protect your data, and answers to common questions before using the Platform."}
+            </p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-3">
+              <Link href="/terms" className="rounded-xl border border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                {lang === "id" ? "Syarat & Ketentuan" : "Terms & Conditions"}
+              </Link>
+              <Link href="/privacy" className="rounded-xl border border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                {lang === "id" ? "Kebijakan Privasi" : "Privacy Policy"}
+              </Link>
+              <Link href="/faq" className="rounded-xl border border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                {lang === "id" ? "Pertanyaan Umum" : "FAQ"}
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </>

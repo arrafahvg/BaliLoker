@@ -120,7 +120,6 @@ const methods: { key: string; label: string; tKey: string; descKey: string; icon
   { key: "wa", label: "WhatsApp", tKey: "whatsapp", descKey: "apply_method_whatsapp_desc", icon: MessageCircle },
   { key: "email", label: "Email", tKey: "email", descKey: "apply_method_email_desc", icon: Mail },
   { key: "web", label: "Website / External", tKey: "apply_method_web", descKey: "apply_method_web_desc", icon: Globe },
-  { key: "url", label: "Website / External", tKey: "apply_via_web", descKey: "apply_method_email_desc", icon: Globe },
 ];
 
 export default function CompanyStep({
