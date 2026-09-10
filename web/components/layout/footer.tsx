@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { Waves } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
@@ -13,6 +14,7 @@ function s(settings: SiteSettings | undefined, key: string, fallback: string): s
 
 export default function Footer({ settings }: { settings?: SiteSettings }) {
   const { t } = useLang();
+  const logoUrl = s(settings, "site_logo", "");
   const email = s(settings, "contact_email", "admin@balikerja.id");
   const address = s(settings, "contact_address", "Bali, Indonesia");
   const whatsapp = s(settings, "contact_whatsapp", "");
@@ -23,10 +25,14 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="flex items-center gap-2 font-heading text-lg font-extrabold">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Waves className="h-4 w-4" />
-              </span>
-              Bali<span className="text-primary">Kerja</span>
+              {logoUrl ? (
+                <Image src={logoUrl} alt="BaliKerja" width={32} height={32} className="h-8 w-auto max-w-[140px] object-contain" />
+              ) : (
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                  <Waves className="h-4 w-4" />
+                </span>
+              )}
+              {!logoUrl && <span>Bali<span className="text-primary">Kerja</span></span>}
             </div>
             <p className="mt-3 max-w-xs text-sm text-muted-foreground">{t("footer_about")}</p>
           </div>
