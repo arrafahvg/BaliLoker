@@ -23,6 +23,10 @@ export interface Package {
   tier: Tier;
   tagline: string;
   features: string[];
+  /** Optional discounted price (migration 013) — null when no promo. */
+  promoPrice: number | null;
+  /** Optional discount percentage 1-99 (migration 013) — null when no promo. */
+  promoPercent: number | null;
 }
 
 export interface ApplyMethods {
@@ -52,6 +56,8 @@ export interface Job {
   positions: number;
   workMode: WorkMode;
   tier: Tier;
+  /** ISO timestamps for the actual publish time — used for human "x ago" labels. */
+  publishedAt?: string;
   publishedDaysAgo: number;
   deadline: string;
   description: string;

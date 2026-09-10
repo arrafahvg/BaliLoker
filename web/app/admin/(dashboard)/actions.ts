@@ -1612,12 +1612,21 @@ export async function upsertPackageAction(_: PackageResult, formData: FormData):
   const features = parseLines(String(formData.get("features") ?? ""));
   const sortOrder = parseInt(String(formData.get("sortOrder") ?? "0"), 10);
   const isActive = String(formData.get("isActive") ?? "") === "on";
+  const promoPriceRaw = String(formData.get("promoPriceIdr") ?? "").trim();
+  const promoPercentRaw = String(formData.get("promoPercent") ?? "").trim();
+  const promoPriceIdr = promoPriceRaw ? parseInt(promoPriceRaw, 10) : null;
+  const promoPercent = promoPercentRaw ? parseInt(promoPercentRaw, 10) : null;
+
+
 
   if (!code) return { error: "Package code is required (e.g. BASIC)." };
   if (isNaN(priceIdr) || priceIdr < 0) return { error: "Price must be a non-negative number." };
   if (isNaN(durationDays) || durationDays <= 0) return { error: "Duration must be at least 1 day." };
   if (isNaN(featuredDays) || featuredDays < 0) return { error: "Featured days must be zero or more." };
   if (!PACKAGE_TIERS.includes(tier)) return { error: "Invalid tier." };
+  if (promoPriceIdr !== null && (isNaN(promoPriceIdr) || promoPriceIdr < 0)) return { error: "Promo price must be a non-negative number." };
+  if (promoPriceIdr !== null && promoPriceIdr >= priceIdr) return { error: "Promo price must be lower than the regular price." };
+  if (promoPercent !== null && (isNaN(promoPercent) || promoPercent < 1 || promoPercent > 99)) return { error: "Promo discount must be between 1 and 99." };
 
   const values = {
     code,
@@ -1629,6 +1638,8 @@ export async function upsertPackageAction(_: PackageResult, formData: FormData):
     features,
     is_active: isActive,
     sort_order: isNaN(sortOrder) ? 0 : sortOrder,
+    promo_price_idr: promoPriceIdr,
+    promo_percent: promoPercent,
   };
 
   if (id) {

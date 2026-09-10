@@ -37,6 +37,7 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
               <li><Link className="hover:text-primary" href="/categories">{t("nav_categories")}</Link></li>
               <li><Link className="hover:text-primary" href="/post-job">{t("nav_post")}</Link></li>
               <li><Link className="hover:text-primary" href="/about">{t("nav_about")}</Link></li>
+              <li><Link className="hover:text-primary" href="/guide">{t("footer_guide")}</Link></li>
               <li><Link className="hover:text-primary" href="/faq">{t("footer_faq")}</Link></li>
               <li><Link className="hover:text-primary" href="/terms">{t("footer_terms")}</Link></li>
               <li><Link className="hover:text-primary" href="/privacy">{t("footer_privacy")}</Link></li>

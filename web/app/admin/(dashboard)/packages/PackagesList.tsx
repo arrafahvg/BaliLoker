@@ -26,6 +26,8 @@ interface PackageRow {
   features: string[];
   isActive: boolean;
   sortOrder: number;
+  promoPriceIdr: number | null;
+  promoPercent: number | null;
 }
 
 type ModalMode = { type: "create" } | { type: "edit"; pkg: PackageRow } | null;
@@ -41,6 +43,21 @@ const TIER_COLORS: Record<string, string> = {
 function formatIdr(amount: number): string {
   return "Rp" + amount.toLocaleString("id-ID");
 }
+
+/** Promo-aware effective price: explicit promo price wins, else derive from %.
+ * Mirrors web/lib/package-promo.ts (server) for the admin read-only display. */
+function effectivePrice(pkg: PackageRow): number {
+  if (pkg.promoPriceIdr != null) return pkg.promoPriceIdr;
+  if (pkg.promoPercent != null) return Math.round((pkg.priceIdr * (100 - pkg.promoPercent)) / 100);
+  return pkg.priceIdr;
+}
+
+function promoPercentOf(pkg: PackageRow): number {
+  if (pkg.promoPercent != null) return pkg.promoPercent;
+  if (pkg.promoPriceIdr != null) return Math.round((1 - pkg.promoPriceIdr / pkg.priceIdr) * 100);
+  return 0;
+}
+
 
 export default function PackagesList({ packages }: { packages: PackageRow[] }) {
   const router = useRouter();
@@ -153,7 +170,21 @@ export default function PackagesList({ packages }: { packages: PackageRow[] }) {
                           </details>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-bold text-foreground">{formatIdr(pkg.priceIdr)}</td>
+                      <td className="px-4 py-3">
+                        {pkg.promoPriceIdr != null || pkg.promoPercent != null ? (
+                          <>
+                            <p className="font-bold text-emerald-600 dark:text-emerald-400">
+                              {formatIdr(effectivePrice(pkg))}{" "}
+                              <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                                -{promoPercentOf(pkg)}%
+                              </span>
+                            </p>
+                            <p className="text-xs text-muted-foreground line-through">{formatIdr(pkg.priceIdr)}</p>
+                          </>
+                        ) : (
+                          <span className="font-bold text-foreground">{formatIdr(pkg.priceIdr)}</span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                         {pkg.durationDays} days
                         {pkg.featuredDays > 0 && <span className="flex items-center gap-1 mt-0.5 text-amber-600"><Star className="h-3 w-3" /> {pkg.featuredDays} featured</span>}
@@ -218,6 +249,20 @@ export default function PackagesList({ packages }: { packages: PackageRow[] }) {
               <div>
                 <label htmlFor="durationDays" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Duration (days) *</label>
                 <Input id="durationDays" name="durationDays" required type="number" min="1" defaultValue={modal.type === "edit" ? modal.pkg.durationDays : ""} />
+              </div>
+              <div className="col-span-2">
+                <label htmlFor="promoPriceIdr" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">
+                  Promo price (IDR, optional)
+                </label>
+                <Input id="promoPriceIdr" name="promoPriceIdr" type="number" min="0" placeholder="e.g. 4000 — leave empty for none" defaultValue={modal.type === "edit" && modal.pkg.promoPriceIdr != null ? modal.pkg.promoPriceIdr : ""} />
+                <p className="mt-1 text-[11px] text-muted-foreground">Exact discounted price, must be less than the regular price.</p>
+              </div>
+              <div className="col-span-2">
+                <label htmlFor="promoPercent" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">
+                  Promo discount % (optional)
+                </label>
+                <Input id="promoPercent" name="promoPercent" type="number" min="1" max="99" placeholder="e.g. 20 — leave empty for none" defaultValue={modal.type === "edit" && modal.pkg.promoPercent != null ? modal.pkg.promoPercent : ""} />
+                <p className="mt-1 text-[11px] text-muted-foreground">Discount 1-99%. If both are set, the promo price wins.</p>
               </div>
               <div>
                 <label htmlFor="featuredDays" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Featured days</label>

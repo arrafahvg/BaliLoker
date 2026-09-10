@@ -1,12 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { MapPin, Briefcase, Wallet, Clock, MessageCircle } from "lucide-react";
+import { MapPin, Briefcase, Wallet, Clock, MessageCircle, Share2, Check } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
+import { formatPostedTime, cn } from "@/lib/utils";
+import { copyText } from "@/lib/short-link";
 import { LogoImage } from "@/components/ui/logo-image";
 import { categoryIcon } from "@/lib/category-icons";
-import { cn } from "@/lib/utils";
 import type { Job } from "@/types";
 
 function TierBadge({ tier }: { tier: Job["tier"] }) {
@@ -29,6 +31,33 @@ function TierBadge({ tier }: { tier: Job["tier"] }) {
 
 export default function JobCard({ job, className }: { job: Job; className?: string }) {
   const { t, lang } = useLang();
+  const [copied, setCopied] = useState(false);
+
+  const jobUrl = `${window.location.origin}/jobs/${job.slug}`;
+
+  const handleShare = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: job.title, text: `${job.title} — ${job.company}`, url: jobUrl });
+      } else {
+        const ok = await copyText(jobUrl);
+        if (ok) {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }
+      }
+    } catch (err) {
+      if ((err as Error)?.name !== "AbortError") {
+        const ok = await copyText(jobUrl);
+        if (ok) {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }
+      }
+    }
+  };
 
   const salary =
     job.salaryVisible && job.salaryMin
@@ -83,6 +112,15 @@ export default function JobCard({ job, className }: { job: Job; className?: stri
             <MessageCircle className="h-4 w-4" />
           </button>
         )}
+        <button
+          type="button"
+          onClick={handleShare}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground transition-colors hover:bg-primary hover:text-white"
+          aria-label={t(copied ? "copied" : "share")}
+          title={t(copied ? "copied" : "share")}
+        >
+          {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
+        </button>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
@@ -100,7 +138,7 @@ export default function JobCard({ job, className }: { job: Job; className?: stri
 
       <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3">
         <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-          <Clock className="h-3 w-3" /> {t("posted")} {job.publishedDaysAgo} {t("days_ago")}
+          <Clock className="h-3 w-3" /> {t("posted")} {formatPostedTime(job.publishedAt, job.publishedDaysAgo, lang)}
         </span>
         <span className="text-xs font-semibold text-primary opacity-0 transition-opacity group-hover:opacity-100">
           {t("apply")} →

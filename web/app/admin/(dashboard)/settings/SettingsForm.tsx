@@ -35,10 +35,24 @@ interface PackageRow {
   tier: string;
   tagline: string;
   isActive: boolean;
+  promoPriceIdr: number | null;
+  promoPercent: number | null;
 }
 
 function fmtIdr(n: number): string {
   return "Rp" + n.toLocaleString("id-ID");
+}
+
+function effectivePkgPrice(p: { priceIdr: number; promoPriceIdr: number | null; promoPercent: number | null }): number {
+  if (p.promoPriceIdr != null) return p.promoPriceIdr;
+  if (p.promoPercent != null) return Math.round((p.priceIdr * (100 - p.promoPercent)) / 100);
+  return p.priceIdr;
+}
+
+function pkgPromoPct(p: { priceIdr: number; promoPriceIdr: number | null; promoPercent: number | null }): number {
+  if (p.promoPercent != null) return p.promoPercent;
+  if (p.promoPriceIdr != null) return Math.round((1 - p.promoPriceIdr / p.priceIdr) * 100);
+  return 0;
 }
 
 const TIER_COLORS: Record<string, string> = {
@@ -354,7 +368,17 @@ export default function SettingsForm({
                 <div className="flex items-center gap-2 min-w-0">
                   <Badge className={TIER_COLORS[p.tier]}>{p.code}</Badge>
                   <span className="truncate text-sm text-foreground">
-                    {fmtIdr(p.priceIdr)}
+                    {p.promoPriceIdr != null || p.promoPercent != null ? (
+                      <>
+                        <span className="text-emerald-600 dark:text-emerald-400">{fmtIdr(effectivePkgPrice(p))}</span>{" "}
+                        <span className="text-muted-foreground line-through">{fmtIdr(p.priceIdr)}</span>{" "}
+                        <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                          -{pkgPromoPct(p)}%
+                        </span>
+                      </>
+                    ) : (
+                      fmtIdr(p.priceIdr)
+                    )}
                     <span className="text-muted-foreground">
                       {" "}· {p.durationDays}d live{p.featuredDays ? `, ${p.featuredDays}d featured` : ""}
                     </span>

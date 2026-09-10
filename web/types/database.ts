@@ -98,6 +98,10 @@ export interface JobPackage {
   features: string[];
   is_active: boolean;
   sort_order: number;
+  /** Optional discounted price (must be < price_idr) — migration 013. */
+  promo_price_idr: number | null;
+  /** Optional discount percentage 1-99 — migration 013. */
+  promo_percent: number | null;
   created_at: string;
   updated_at: string;
 }

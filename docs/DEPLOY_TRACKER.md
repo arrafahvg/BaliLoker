@@ -13,6 +13,7 @@
 
 | Date | Commit(s) | What | Status |
 |------|-----------|------|--------|
+| 2026-09-10 | `PENDING` | Package promo pricing (migration 013: promo_price_idr/promo_percent on job_packages; shared resolver; promo on package cards + preview; server-side money enforcement in submission & Midtrans payment; admin promo fields in /admin/packages + settings) + full web → src UX port (hour-granularity posted time, /guide page + home section + footer, conditional deadline fields, job share w/ clipboard fallback) | PENDING |
 | 2026-09-09 | `3b98573` | `docs/DEPLOY_TRACKER.md` promotion ledger created + BUILD_TRACKER note; **same push promoted `9551529`, `91a2de3`, `e9c74c1`, `4b06245` to production** (`staging:main` ff `2bd8c22..3b98573`) — those four entries removed per the promotion rule | PENDING |
 
 *(No application-code changes pending — documentation/tracker commits only.)*

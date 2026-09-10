@@ -6,7 +6,7 @@ import BrowseByLocation from "@/components/home/BrowseByLocation";
 import BrowseByCategory from "@/components/home/BrowseByCategory";
 import EmployerCTA from "@/components/home/EmployerCTA";
 import TrustSection from "@/components/home/TrustSection";
-import PromoBanner from "@/components/home/PromoBanner";
+import HowItWorks from "@/components/home/HowItWorks";
 
 export default function Home() {
   return (
@@ -16,9 +16,9 @@ export default function Home() {
       <LatestJobs />
       <BrowseByLocation />
       <BrowseByCategory />
+      <HowItWorks />
       <EmployerCTA />
       <TrustSection />
-      <PromoBanner />
     </>
   );
 }

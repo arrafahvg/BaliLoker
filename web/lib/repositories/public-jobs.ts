@@ -43,7 +43,7 @@ export function toPublicJob(row: PublicJobRow): Job {
     category: category?.name ?? "", type: type?.name ?? "", regency: location?.name ?? "", area: row.area,
     salaryMin: row.salary_min ?? 0, salaryMax: row.salary_max ?? 0, salaryVisible: row.salary_visible,
     experience: row.experience ?? "", education: row.education ?? "", positions: row.positions,
-    workMode: row.work_mode, tier: pkg?.tier ?? "normal", publishedDaysAgo, deadline: row.deadline ?? "",
+    workMode: row.work_mode, tier: pkg?.tier ?? "normal", publishedAt: row.publication_start ?? row.created_at, publishedDaysAgo, deadline: row.deadline ?? "",
     description: row.description, responsibilities: row.responsibilities ?? [], requirements: row.requirements ?? [],
     benefits: row.benefits ?? [], skills: row.skills ?? [], languages: row.languages ?? [],
     applyMethods: { whatsapp: row.apply_whatsapp ?? "", email: row.apply_email ?? "", url: row.apply_url ?? "", web: row.apply_web ?? false },

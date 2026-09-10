@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
+import { resolvePackagePricing } from "@/lib/package-promo";
 import type { Package, Tier } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,7 @@ export default function PackageStep({
         {packages.map((p) => {
           const active = selected === p.id;
           const style = tierStyle[p.tier];
+          const pricing = resolvePackagePricing(p.price, p.promoPrice, p.promoPercent);
           return (
             <button
               key={p.id}
@@ -63,9 +65,21 @@ export default function PackageStep({
                 </div>
               </div>
 
-              <div className="mt-3 flex items-end gap-1">
-                <span className="font-heading text-2xl font-extrabold text-foreground">{formatIDR(p.price)}</span>
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                {pricing.hasPromo && (
+                  <span className="font-heading text-base font-semibold text-muted-foreground line-through">
+                    {formatIDR(pricing.basePrice)}
+                  </span>
+                )}
+                <span className={cn("font-heading text-2xl font-extrabold", pricing.hasPromo ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
+                  {formatIDR(pricing.finalPrice)}
+                </span>
                 <span className="pb-1 text-xs text-muted-foreground">/ {p.durationDays} {t("per_month").replace("/", "")}</span>
+                {pricing.hasPromo && (
+                  <span className="mb-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                    -{pricing.discountPercent}% · {t("pkg_promo")}
+                  </span>
+                )}
               </div>
 
               <ul className="mt-3 space-y-1.5">

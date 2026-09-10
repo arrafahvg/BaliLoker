@@ -7,6 +7,7 @@ import BrowseByLocation from "@/components/home/browse-by-location";
 import BrowseByCategory from "@/components/home/browse-by-category";
 import EmployerCTA from "@/components/home/employer-cta";
 import TrustSection from "@/components/home/trust-section";
+import HowItWorksSection from "@/components/home/how-it-works";
 import PromoBanner from "@/components/home/promo-banner";
 import BannerSlot from "@/components/home/banner-slot";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
@@ -45,6 +46,7 @@ export default async function Home() {
       <BrowseByLocation locations={locations} jobs={jobs} />
       <BrowseByCategory categories={categories} jobs={jobs} />
       <BannerSlot placement="home_middle" banners={banners} />
+      <HowItWorksSection />
       <EmployerCTA />
       <TrustSection />
       <BannerSlot placement="home_bottom" banners={banners} fallback={<PromoBanner />} />

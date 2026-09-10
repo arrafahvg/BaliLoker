@@ -1005,3 +1005,24 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | 2 | Location landing SEO | DONE | /locations/[slug]: same pattern, internal links to top categories |
 | 3 | SeoBlock component | DONE | server-renderable, indexable content above the job grid |
 | Validation | npm run build | PASS | Sitemap already includes category/location routes |
+
+### UX polish batch (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Posted-time granularity | DONE | formatPostedTime() in src/utils/index.ts renders 'Kurang dari 1 jam lalu' / 'N jam yang lalu' / 'N hari lalu' (bilingual); used in JobCard + JobDetail; supports job.publishedAt timestamp with publishedDaysAgo fallback |
+| 2 | Guide / How-to page | DONE | /guide route (src/pages/Guide.jsx): 4-step guide for job seekers (search → detail → apply → follow up) and 4-step guide for employers (prepare → form → package/pay → admin review); HowItWorks section on Home links to it; footer link added |
+| 3 | Conditional job-detail fields | DONE | Quick-facts grid rows render only when the employer filled them (deadline, experience, positions, salary, work mode, category); sidebar shows 'no application deadline' text when deadline absent |
+| 4 | Share job button | DONE | JobCard share icon + JobDetail Share button: navigator.share when available, clipboard fallback + toast 'link copied' |
+| 5 | Promo removal | DONE | PromoBanner deleted — no promo handling/logic existed; hard-coded 'Promo' copy removed from Home |
+| Validation | npm run build | PASS | |
+### Package promo pricing + web UX port (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Package promo fields | DONE | `job_packages` gains `promo_price_idr` (exact discounted price, must be < price) + `promo_percent` (1-99) — migration `web/supabase/migrations/013_package_promo.sql` + mirrored in schema.sql / production-setup.sql (run on live Supabase). Shared resolver `web/lib/package-promo.ts` (`resolvePackagePricing`): promo price wins if both set, else % derives the final price. |
+| 2 | Promo on package cards | DONE | Post-job `PackageStep` + `PreviewStep`: strikethrough base price, highlighted discounted price (emerald), and a "-X% · Promo" badge; only when a promo is set. |
+| 3 | Server-side money enforcement | DONE | Submission `amountIdr` and Midtrans `createProviderPayment` (payment record + provider item) now charge the promo-aware price resolved from the DB row — never client-supplied. |
+| 4 | Admin promo management | DONE | `/admin/packages` edit dialog adds Promo price + Promo % fields; table + `/admin/settings` summary show strikethrough/promo; `upsertPackageAction` validates (promo < price, % 1-99) and persists. |
+| 5 | Web UX port (posted-time, guide, conditional fields, share) | DONE | web app (the live Next.js product) now has: `formatPostedTime()` hour-granularity on job cards + detail, `/guide` page + home "How It Works" section + footer link, job-detail hides empty deadline ("Tanpa batas waktu lamaran"), job-card + detail share with clipboard fallback (`copyText`). |
+| Validation | web tsc + next build | PASS | `npx tsc --noEmit -p web` clean; `npm run build` passes, `/guide` route generated |
+
+> DB note: run `web/supabase/migrations/013_package_promo.sql` on the live Supabase project to add the two columns (nullable — no backfill needed).
