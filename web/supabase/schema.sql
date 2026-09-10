@@ -132,18 +132,22 @@ create table if not exists public.job_types (
 -- Packages (§3). Prices/durations CMS-configurable via this table (§54).
 -- ---------------------------------------------------------------------------
 create table if not exists public.job_packages (
-  id            uuid primary key default gen_random_uuid(),
-  code          text not null unique,         -- BASIC | FEATURED | PREMIUM
-  price_idr     integer not null check (price_idr >= 0),
-  duration_days integer not null check (duration_days > 0),
-  featured_days integer not null default 0,
-  tier          text not null default 'normal',  -- normal | featured | premium
-  tagline       text not null default '',
-  features      text[] not null default '{}',
-  is_active     boolean not null default true,
-  sort_order    integer not null default 0,
-  created_at    timestamptz not null default now(),
-  updated_at    timestamptz not null default now()
+  id              uuid primary key default gen_random_uuid(),
+  code            text not null unique,         -- BASIC | FEATURED | PREMIUM
+  price_idr       integer not null check (price_idr >= 0),
+  duration_days   integer not null check (duration_days > 0),
+  featured_days   integer not null default 0,
+  tier            text not null default 'normal',  -- normal | featured | premium
+  tagline         text not null default '',
+  features        text[] not null default '{}',
+  is_active       boolean not null default true,
+  sort_order      integer not null default 0,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  -- Promo pricing (migration 013): fill ONE of these to show a discount on
+  -- package cards. promo_price_idr wins when both are set; NULL = no promo.
+  promo_price_idr integer check (promo_price_idr is null or (promo_price_idr >= 0 and promo_price_idr < price_idr)),
+  promo_percent   integer check (promo_percent   is null or (promo_percent   > 0 and promo_percent   < 100))
 );
 
 
@@ -498,6 +502,8 @@ alter table public.refunds            enable row level security;
 alter table public.job_submissions    enable row level security;
 alter table public.job_seeker_applications enable row level security;
 alter table public.risk_flags          enable row level security;
+alter table public.cms_settings        enable row level security;
+alter table public.system_settings     enable row level security;
 
 -- Public reads
 drop policy if exists "public read published jobs" on public.jobs;
@@ -526,6 +532,14 @@ create policy "public read announcement banners" on public.announcement_banners
   for select using (is_active);
 drop policy if exists "public read translations" on public.translations;
 create policy "public read translations" on public.translations
+  for select using (true);
+
+drop policy if exists "public read cms_settings" on public.cms_settings;
+create policy "public read cms_settings" on public.cms_settings
+  for select using (true);
+
+drop policy if exists "public read system_settings" on public.system_settings;
+create policy "public read system_settings" on public.system_settings
   for select using (true);
 
 -- Admins: read own role row; authenticated admins get broader access granted

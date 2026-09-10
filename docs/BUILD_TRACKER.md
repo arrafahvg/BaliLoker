@@ -4,6 +4,30 @@
 - **Deployment promotion ledger (2026-09-09):** new `docs/DEPLOY_TRACKER.md` — every push to `staging` adds a `PENDING` entry (date, commit hashes, what changed); pushing the change to production (`main`) deletes the entry. See that file's header for the full rule set.
 
 ---
+## Admin can view/copy job management link (2026-09-10, commit: 762cb97)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | `management_token` in admin jobs query | DONE | `web/app/admin/(dashboard)/jobs/page.tsx`: added `management_token` to the Supabase `.select()` and mapped it as `managementToken` on the job object passed to the client. |
+| 2 | Management token surfaced on job rows | DONE | `web/app/admin/(dashboard)/jobs/JobsList.tsx`: added `managementToken` to the `Job` interface; added a `copyManageLink()` helper that constructs `/manage/job/{token}`, best-effort shortens via `shortenUrl` (is.gd), and copies via `copyText` — reusing the same pattern as the public `CopyLinkButton`. |
+| 3 | Copy Link action in admin jobs dropdown | DONE | New "Copy Link" button (with `Copy` icon) in the per-job `MoreVertical` dropdown on `/admin/jobs`, between "Extend 30 Days" and "Remove". Clicking copies the management link to clipboard so an admin can paste it into an email/SMS to an employer who lost theirs. |
+| 4 | Translations | DONE | Reused existing `copy_link` i18n key (`"Salin Link"` / `"Copy Link"`) already present in `web/lib/i18n/translations.ts` — no new keys required. |
+| 5 | Validation | PASS | `npm run build` passes (exit 0); `tsc --noEmit` clean; eslint 0 errors. |
+
+---
+
+## Fix: manage job page language toggle (2026-09-10, commit: 09d8634)
+
+The `/manage/job/[token]` page is a **server component** that reads the `balikerja_lang` cookie at server-render time and passes `lang` to `ManageJobView`. The language switcher only updated client-side state + cookie without triggering a server re-fetch, so the page stayed in its original language after toggling.
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | `setLang` sets cookie synchronously | DONE | `LanguageProvider.setLang()` in `web/lib/i18n/context.tsx` now sets `document.cookie` and `document.documentElement.lang` synchronously before updating state, so the cookie is current when a re-fetch occurs. |
+| 2 | `LanguageSwitcher` calls `router.refresh()` | DONE | `web/components/layout/language-switcher.tsx` now calls `setLang(l)` then `router.refresh()`, forcing server components to re-render with the updated `balikerja_lang` cookie. |
+| 3 | Validation | PASS | `npm run build` passes; `tsc --noEmit` clean; eslint 0 errors. |
+
+---
+
 ## Admin sidebar collapsible + unified settings revamp (2026-09-09, commit: see git log)
 
 | # | Item | Status | Note |
@@ -1005,3 +1029,86 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | 2 | Location landing SEO | DONE | /locations/[slug]: same pattern, internal links to top categories |
 | 3 | SeoBlock component | DONE | server-renderable, indexable content above the job grid |
 | Validation | npm run build | PASS | Sitemap already includes category/location routes |
+
+### UX polish batch (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Posted-time granularity | DONE | formatPostedTime() in src/utils/index.ts renders 'Kurang dari 1 jam lalu' / 'N jam yang lalu' / 'N hari lalu' (bilingual); used in JobCard + JobDetail; supports job.publishedAt timestamp with publishedDaysAgo fallback |
+| 2 | Guide / How-to page | DONE | /guide route (src/pages/Guide.jsx): 4-step guide for job seekers (search → detail → apply → follow up) and 4-step guide for employers (prepare → form → package/pay → admin review); HowItWorks section on Home links to it; footer link added |
+| 3 | Conditional job-detail fields | DONE | Quick-facts grid rows render only when the employer filled them (deadline, experience, positions, salary, work mode, category); sidebar shows 'no application deadline' text when deadline absent |
+| 4 | Share job button | DONE | JobCard share icon + JobDetail Share button: navigator.share when available, clipboard fallback + toast 'link copied' |
+| 5 | Promo removal | DONE | PromoBanner deleted — no promo handling/logic existed; hard-coded 'Promo' copy removed from Home |
+| Validation | npm run build | PASS | |
+### Package promo pricing + web UX port (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Package promo fields | DONE | `job_packages` gains `promo_price_idr` (exact discounted price, must be < price) + `promo_percent` (1-99) — migration `web/supabase/migrations/013_package_promo.sql` + mirrored in schema.sql / production-setup.sql (run on live Supabase). Shared resolver `web/lib/package-promo.ts` (`resolvePackagePricing`): promo price wins if both set, else % derives the final price. |
+| 2 | Promo on package cards | DONE | Post-job `PackageStep` + `PreviewStep`: strikethrough base price, highlighted discounted price (emerald), and a "-X% · Promo" badge; only when a promo is set. |
+| 3 | Server-side money enforcement | DONE | Submission `amountIdr` and Midtrans `createProviderPayment` (payment record + provider item) now charge the promo-aware price resolved from the DB row — never client-supplied. |
+| 4 | Admin promo management | DONE | `/admin/packages` edit dialog adds Promo price + Promo % fields; table + `/admin/settings` summary show strikethrough/promo; `upsertPackageAction` validates (promo < price, % 1-99) and persists. |
+| 5 | Web UX port (posted-time, guide, conditional fields, share) | DONE | web app (the live Next.js product) now has: `formatPostedTime()` hour-granularity on job cards + detail, `/guide` page + home "How It Works" section + footer link, job-detail hides empty deadline ("Tanpa batas waktu lamaran"), job-card + detail share with clipboard fallback (`copyText`). |
+| Validation | web tsc + next build | PASS | `npx tsc --noEmit -p web` clean; `npm run build` passes, `/guide` route generated |
+
+> DB note: run `web/supabase/migrations/013_package_promo.sql` on the live Supabase project to add the two columns (nullable — no backfill needed).
+
+### Pricing page + nav dropdown + loading + i18n audit (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Pricing page | DONE | New `/pricing` — `web/app/pricing/page.tsx` + `web/components/pricing/pricing-view.tsx`; renders active packages via `resolvePackagePricing` (strikethrough base, highlighted discounted price, `-X% · Promo` badge), job-seeker-free note, review/honesty card, and CTA; metadata + canonical set. |
+| 2 | Nav: merge Contact under About + Pricing | DONE | Desktop header "About" is now a hover/click dropdown grouping **Tentang / Harga / Kontak** (`nav_about`, `nav_pricing`, `nav_contact`); mobile drawer shows lines labeled under an "About" heading. Footer adds a Pricing link. |
+| 3 | Loading feedback | DONE | `web/app/loading.tsx` root loading + reusable `web/components/ui/loading-spinner.tsx` (`t("loading")` → "Memuat…"/"Loading…"); no more silent navigation. Also `web/app/not-found.tsx` now renders bilingual `not-found-view` (was untranslated). |
+| 4 | Translation audit | DONE | Missing keys added to BOTH `id` & `en` dicts. Wired translation helper into previously hard-coded components: `manage-job-view` (incl. invalid-token/status/applicants), `edit-job-form` (all labels/placeholders/submit), `copy-link-button`, cost-sharing on `manage/job/[token]/page`. Verified no `t("...")` key is missing. |
+| Validation | web app build | PASS | `npm run build` succeeds; `/pricing`, `/guide`, `/contact`, `/jobs`, `/manage/job/[token]`, `/faq` all rendered |
+
+### Translation fixes + nav dropdown click-only + pricing card cleanup (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | `nav_contact` missing from `id` dict | DONE | `web/lib/i18n/translations.ts` — removed unused `nav_about_overview`/`nav_about_contact`; added `nav_contact: "Kontak"` to `id` (already present in `en`). |
+| 2 | Manage page hard-coded bilingual strings | DONE | `manage-job-view.tsx` now uses `t()` helper (server component — imports `translations` dict directly). All status labels, privacy warning, applicant section, CV/download links translated. |
+| 3 | About dropdown: click-only (not hover) | DONE | Header already had `onClick` toggle + `aria-haspopup`/`aria-expanded`; verified no `onMouseEnter`/`onMouseLeave` handlers exist. |
+| 4 | Pricing cards: remove "/ 30 month" suffix | DONE | Removed the duration suffix from `pricing-view.tsx` and `package-step.tsx` — cards now show only the price (and strikethrough + promo badge when applicable). |
+| Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |
+
+### About dropdown: close on click-outside and on option select (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Close dropdown when clicking an option | DONE | Added `onClick={() => setAboutOpen(false)}` to each dropdown `Link` in `header.tsx`. |
+| 2 | Close dropdown when clicking outside | DONE | Added `useRef` on dropdown container + `useEffect` with `mousedown` listener that closes the dropdown when clicking outside. Listener is only active while the dropdown is open. |
+| Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |
+
+### Footer: split links into two columns (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Split links column into two | DONE | Footer grid changed from 3 to 4 columns (`sm:grid-cols-2 lg:grid-cols-4`). Links (5): Jobs, Categories, Post a Job, Pricing, About. Support (5): Contact, How It Works, FAQ, Terms & Conditions, Privacy Policy. Added `footer_support` key to both `id` ("Bantuan") and `en` ("Support") dicts. |
+| Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |
+
+### Settings RLS: logo + favicon not loading (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Add RLS + public read policy for `cms_settings` and `system_settings` | DONE | Tables had no RLS policy and no GRANT, so the anon client's `getPublicSettings()` silently returned empty — logo, favicon, and all settings were broken. Created migration `014_settings_rls.sql` and mirrored into `schema.sql` + `production-setup.sql`. |
+| Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |
+
+### Footer logo + favicon not updating (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Footer logo not changing | DONE | Footer used 
+ext/image Image component, but 
+ext.config.ts had no images.remotePatterns configured — remote images were silently blocked. Changed footer to use a plain <img> tag (matching the header, which worked). Removed unused Image import. |
+| 2 | Favicon not changing | DONE | A static web/app/favicon.ico file was taking precedence over the admin-managed favicon set via generateMetadata() in layout.tsx. Removed the static file so the metadata favicon (from cms_settings.favicon_url) is used. |
+| 3 | Add emotePatterns to Next.js config | DONE | Added images.remotePatterns for *.supabase.co and *.supabase.in to 
+ext.config.ts so 
+ext/image can be used for optimized images in the future. |
+| Validation | web tsc + build | PASS | 
+px tsc --noEmit clean; 
+pm run build succeeds |
+
+### Settings JSONB: logo + favicon still not loading after RLS fix (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Strip JSONB-encoded quotes from site_logo_url in footer's s() helper | DONE | JSONB strings come back wrapped in double-quotes (e.g., "https://..."). Added JSON.parse unquoting. |
+| 2 | Strip JSONB-encoded quotes from site_logo_url in Providers → Header | DONE | Same fix in providers.tsx where siteLogoUrl is extracted. |
+| 3 | Strip JSONB-encoded quotes from avicon_url in generateMetadata | DONE | Same fix in pp/layout.tsx. |
+| 4 | Harden settingString helper to strip JSONB quotes | DONE | lib/repositories/public-content.ts. |
+| Validation | web tsc + build | PASS | 
+px tsc --noEmit clean; 
+pm run build succeeds |

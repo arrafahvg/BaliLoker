@@ -37,7 +37,12 @@ export default function Providers({
 }) {
   const pathname = usePathname();
   const overrides = translationOverrides ?? {};
-  const siteLogoUrl = typeof settings?.site_logo_url === "string" ? settings.site_logo_url : "";
+  const rawLogoUrl = typeof settings?.site_logo_url === "string" ? settings.site_logo_url : "";
+  // JSONB strings may come back wrapped in double-quotes — strip them.
+  const trimmed = rawLogoUrl.trim();
+  const siteLogoUrl = (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"'))
+    ? (() => { try { return JSON.parse(trimmed); } catch { return rawLogoUrl; } })()
+    : rawLogoUrl;
 
   if (isAdminRoute(pathname)) {
     return <LanguageProvider initialLang={initialLang}>{children}</LanguageProvider>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Copy, CreditCard, Loader2, ShieldAlert } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
@@ -144,6 +144,12 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
       setShowErrors(true);
     }
   };
+
+  // Mobile: after any step change (next/back/chip) return to the top of the
+  // form, since the nav buttons sit at the bottom of a long page.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [step]);
 
   const submit = async () => {
     setSubmitting(true);

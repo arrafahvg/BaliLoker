@@ -28,6 +28,8 @@ export function toUiPackage(row: JobPackage): Package {
     tier: row.tier as Package["tier"],
     tagline: row.tagline || "",
     features: row.features?.length ? row.features : (FALLBACK_FEATURES[row.code] ?? []),
+    promoPrice: row.promo_price_idr ?? null,
+    promoPercent: row.promo_percent ?? null,
   };
 }
 

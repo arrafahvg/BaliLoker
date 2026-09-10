@@ -22,6 +22,7 @@ export default function Footer() {
       title: t("footer_legal"),
       links: [
         { to: "/about", label: t("nav_about") },
+        { to: "/guide", label: t("nav_guide") },
         { to: "/terms", label: "Syarat & Ketentuan" },
         { to: "/privacy", label: "Kebijakan Privasi" },
         { to: "/refund", label: "Kebijakan Refund" },

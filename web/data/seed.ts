@@ -58,6 +58,8 @@ export const packages: Package[] = [
     tier: "normal",
     tagline: "Standard listing",
     features: ["Standard listing", "Search visibility", "Job detail page", "30 days live"],
+    promoPrice: null,
+    promoPercent: null,
   },
   {
     id: "featured",
@@ -68,6 +70,8 @@ export const packages: Package[] = [
     tier: "featured",
     tagline: "7 days featured",
     features: ["Featured badge", "Priority placement", "Highlighted card", "Homepage featured section", "7 days featured + 30 days live"],
+    promoPrice: null,
+    promoPercent: null,
   },
   {
     id: "premium",
@@ -78,6 +82,8 @@ export const packages: Package[] = [
     tier: "premium",
     tagline: "30 days premium",
     features: ["Premium badge", "Highest listing priority", "Priority search placement", "Premium visual treatment", "Homepage priority", "30 days premium + 30 days live"],
+    promoPrice: null,
+    promoPercent: null,
   },
 ];
 

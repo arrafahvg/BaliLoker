@@ -16,7 +16,8 @@ import JobCard from "./job-card";
 import ReportJob from "./report-job";
 import ApplyWebDialog from "./apply-web-dialog";
 import { RichHtml } from "@/components/ui/rich-html";
-import { companySlug } from "@/lib/utils";
+import { formatPostedTime, companySlug } from "@/lib/utils";
+import { copyText } from "@/lib/short-link";
 import type { Job } from "@/types";
 
 function DetailRow({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
@@ -76,6 +77,19 @@ export default function JobDetailView({
 
   const related = relatedJobs.filter((j) => j.id !== job.id).slice(0, 3);
   const locationLabel = job.area ? `${job.area}, ${job.regency}` : job.regency;
+const handleShare = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: job.title, text: `${job.title} — ${job.company}`, url: window.location.href });
+      } else {
+        await copyText(window.location.href);
+      }
+    } catch (err) {
+      if ((err as Error)?.name !== "AbortError") {
+        await copyText(window.location.href);
+      }
+    }
+  };
 
   return (
     <div className="pb-24 md:pb-0">
@@ -129,8 +143,8 @@ export default function JobDetailView({
                 <DetailRow icon={MapPin} label={t("location")} value={locationLabel} />
                 <DetailRow icon={Briefcase} label={t("job_type")} value={job.type} />
                 <DetailRow icon={Wallet} label={t("salary")} value={salary} />
-                <DetailRow icon={Clock} label={t("posted_on")} value={`${job.publishedDaysAgo} ${t("days_ago")}`} />
-                <DetailRow icon={Calendar} label={t("deadline")} value={job.deadline} />
+                <DetailRow icon={Clock} label={t("posted_on")} value={formatPostedTime(job.publishedAt, job.publishedDaysAgo, lang)} />
+                {job.deadline ? (<DetailRow icon={Calendar} label={t("deadline")} value={job.deadline} />) : null}
                 <DetailRow icon={Users} label={t("positions")} value={String(job.positions)} />
                 {job.experience && (
                   <DetailRow icon={GraduationCap} label={t("experience")} value={job.experience} />
@@ -161,7 +175,7 @@ export default function JobDetailView({
             <div className="mt-6 flex items-center justify-between border-t border-border pt-5">
               <ReportJob job={job} />
               <button
-                onClick={() => navigator.share?.({ title: job.title, url: window.location.href }).catch(() => {})}
+                onClick={handleShare}
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary"
               >
                 <Share2 className="h-4 w-4" /> {t("share")}
@@ -208,9 +222,15 @@ export default function JobDetailView({
                 )}
               </div>
               <div className="mt-4 rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">
-                <p className="font-medium text-foreground">
-                  {t("deadline")}: {job.deadline}
-                </p>
+                {job.deadline ? (
+                  <p className="font-medium text-foreground">
+                    {t("deadline")}: {job.deadline}
+                  </p>
+                ) : (
+                  <p className="font-medium text-foreground">
+                    {lang === "id" ? "Tanpa batas waktu lamaran" : "No application deadline"}
+                  </p>
+                )}
                 <p className="mt-1">{t("trust_reviewed")}</p>
               </div>
             </div>

@@ -6,6 +6,8 @@ import {
 } from "lucide-react";
 import { useLang } from "@/i18n/LanguageContext";
 import { getJobBySlug, jobs, formatIDR } from "@/data/mockData";
+import { formatPostedTime } from "@/utils";
+import { useToast } from "@/components/ui/use-toast";
 import { Image } from "@/components/ui/image";
 import { Button } from "@/components/ui/button";
 import JobCard from "@/components/jobs/JobCard";
@@ -38,6 +40,7 @@ function Section({ title, children }) {
 export default function JobDetail() {
   const { t, lang } = useLang();
   const { slug } = useParams();
+  const { toast } = useToast();
   const job = getJobBySlug(slug);
 
   if (!job) {
@@ -61,6 +64,34 @@ export default function JobDetail() {
   const waLink = job.applyMethods?.whatsapp ? `https://wa.me/${job.applyMethods.whatsapp}?text=${waText}` : null;
   const mailLink = job.applyMethods?.email ? `mailto:${job.applyMethods.email}?subject=${encodeURIComponent("Lamaran: " + job.title)}` : null;
   const urlLink = job.applyMethods?.url || null;
+
+  const handleShare = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: job.title, text: `${job.title} — ${job.company}`, url: window.location.href });
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+        toast({ description: t("link_copied") });
+      }
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          toast({ description: t("link_copied") });
+        } catch {}
+      }
+    }
+  };
+
+  const hasSalary = job.salaryMin || job.salaryVisible;
+  const detailsRows = [
+    { icon: Briefcase, label: t("category"), value: job.category, show: !!job.category },
+    { icon: Globe, label: t("work_arrangement"), value: workModeLabel, show: !!job.workMode },
+    { icon: Wallet, label: t("salary"), value: salary, show: !!hasSalary },
+    { icon: GraduationCap, label: t("experience"), value: job.experience, show: !!job.experience },
+    { icon: Users, label: t("positions"), value: job.positions, show: !!job.positions },
+    { icon: Calendar, label: t("deadline"), value: job.deadline, show: !!job.deadline },
+  ].filter((row) => row.show);
 
   const related = jobs.filter((j) => j.categorySlug === job.categorySlug && j.id !== job.id).slice(0, 3);
   const workModeLabel = t(job.workMode);
@@ -101,21 +132,20 @@ export default function JobDetail() {
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
                     <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" /> {job.area ? `${job.area}, ` : ""}{job.regency}</span>
                     <span className="inline-flex items-center gap-1"><Wallet className="h-4 w-4" /> {salary}</span>
-                    <span className="inline-flex items-center gap-1"><Clock className="h-4 w-4" /> {t("posted")} {job.publishedDaysAgo} {t("days_ago")}</span>
+                    <span className="inline-flex items-center gap-1"><Clock className="h-4 w-4" /> {t("posted")} {formatPostedTime(job, lang)}</span>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Quick facts grid */}
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <DetailRow icon={Briefcase} label={t("category")} value={job.category} />
-              <DetailRow icon={Globe} label={t("work_arrangement")} value={workModeLabel} />
-              <DetailRow icon={Wallet} label={t("salary")} value={salary} />
-              <DetailRow icon={GraduationCap} label={t("experience")} value={job.experience} />
-              <DetailRow icon={Users} label={t("positions")} value={job.positions} />
-              <DetailRow icon={Calendar} label={t("deadline")} value={job.deadline} />
-            </div>
+            {detailsRows.length > 0 && (
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {detailsRows.map(({ icon, label, value }) => (
+                  <DetailRow key={label} icon={icon} label={label} value={value} />
+                ))}
+              </div>
+            )}
 
             {/* Description */}
             <div className="mt-8 space-y-6">
@@ -190,10 +220,10 @@ export default function JobDetail() {
             <div className="mt-6 flex items-center justify-between border-t border-border pt-5">
               <ReportJob job={job} />
               <button
-                onClick={() => navigator.share?.({ title: job.title, url: window.location.href }).catch(() => {})}
+                onClick={handleShare}
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary"
               >
-                <Share2 className="h-4 w-4" /> Share
+                <Share2 className="h-4 w-4" /> {t("share_job")}
               </button>
             </div>
           </div>
@@ -221,7 +251,11 @@ export default function JobDetail() {
                 )}
               </div>
               <div className="mt-4 rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">
-                <p className="font-medium text-foreground">{t("deadline")}: {job.deadline}</p>
+                {job.deadline ? (
+                  <p className="font-medium text-foreground">{t("deadline")}: {job.deadline}</p>
+                ) : (
+                  <p className="font-medium text-foreground">{lang === "id" ? "Tanpa batas waktu lamaran" : "No application deadline"}</p>
+                )}
                 <p className="mt-1">{t("trust_reviewed")}</p>
               </div>
             </div>

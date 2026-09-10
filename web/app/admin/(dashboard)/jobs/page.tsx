@@ -27,7 +27,7 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
   let query = supabaseAdmin
     .from("jobs")
     .select(
-      "id, title, slug, company_name, area, status, created_at, updated_at, publication_start, publication_end, featured_end, package_id, job_categories(name), job_locations(name), job_packages(code, tier)",
+      "id, title, slug, company_name, area, status, created_at, updated_at, publication_start, publication_end, featured_end, package_id, management_token, job_categories(name), job_locations(name), job_packages(code, tier)",
       { count: "exact" }
     )
     .order("updated_at", { ascending: false })
@@ -82,6 +82,7 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
       publishedAt: job.publication_start,
       expiresAt: job.publication_end,
       featuredEnd: job.featured_end,
+      managementToken: job.management_token,
       riskFlagCount: flagsByJob[job.id]?.count ?? 0,
       riskHigh: flagsByJob[job.id]?.high ?? false,
       riskLabel: flagsByJob[job.id]?.label ?? "",

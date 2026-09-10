@@ -27,7 +27,7 @@ export default async function SettingsPage() {
     supabaseAdmin.from("system_settings").select("key, value"),
     supabaseAdmin
       .from("job_packages")
-      .select("code, price_idr, duration_days, featured_days, tier, tagline, is_active")
+      .select("code, price_idr, duration_days, featured_days, tier, tagline, is_active, promo_price_idr, promo_percent")
       .order("sort_order", { ascending: true })
       .order("price_idr", { ascending: true }),
   ]);
@@ -61,6 +61,8 @@ export default async function SettingsPage() {
     tier: p.tier,
     tagline: p.tagline,
     isActive: p.is_active,
+    promoPriceIdr: p.promo_price_idr ?? null,
+    promoPercent: p.promo_percent ?? null,
   }));
 
   return (

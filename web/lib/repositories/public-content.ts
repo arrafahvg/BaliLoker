@@ -130,9 +130,15 @@ export async function getPublicSettings(): Promise<Record<string, unknown>> {
 
 /** Thin typed helper: read the JSONB value a known key and parse primitives. */
 export function settingString(settings: Record<string, unknown>, key: string, fallback = ""): string {
-  const v = settings[key];
-  if (v === undefined) return fallback;
-  if (typeof v === "string") return v;
-  if (v === null) return fallback;
+  let v = settings[key];
+  if (v === undefined || v === null) return fallback;
+  if (typeof v === "string") {
+    // JSONB strings may come back wrapped in double-quotes — strip them.
+    const trimmed = v.trim();
+    if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+      try { v = JSON.parse(trimmed); } catch { /* fall through */ }
+    }
+    return typeof v === "string" ? v : fallback;
+  }
   return JSON.stringify(v);
 }

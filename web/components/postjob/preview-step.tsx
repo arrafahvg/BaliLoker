@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
+import { resolvePackagePricing } from "@/lib/package-promo";
 import { CheckToggle } from "./form-fields";
 import { RichHtml } from "@/components/ui/rich-html";
 import type { PostForm } from "./post-job-view";
@@ -20,6 +21,7 @@ export default function PreviewStep({
 }) {
   const { t } = useLang();
   const pkg = packages.find((p) => p.id === form.pkgId);
+  const pricing = pkg ? resolvePackagePricing(pkg.price, pkg.promoPrice, pkg.promoPercent) : null;
   const location = form.area ? `${form.area}, ${form.regency}` : form.regency;
 
   return (
@@ -33,7 +35,20 @@ export default function PreviewStep({
           <PreviewItem label={t("location")} value={location} />
           <PreviewItem label={t("job_type")} value={form.type} />
           <PreviewItem label={t("package")} value={pkg ? t(pkg.key) : form.pkgId} />
-          <PreviewItem label={t("payment_amount")} value={pkg ? formatIDR(pkg.price) : "—"} />
+          {pricing && pricing.hasPromo ? (
+            <div className="rounded-lg bg-secondary/50 px-3 py-2">
+              <p className="text-[11px] text-muted-foreground">{t("payment_amount")}</p>
+              <p className="flex flex-wrap items-baseline gap-1.5 text-sm">
+                <span className="text-muted-foreground line-through">{formatIDR(pricing.basePrice)}</span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatIDR(pricing.finalPrice)}</span>
+                <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                  -{pricing.discountPercent}%
+                </span>
+              </p>
+            </div>
+          ) : (
+            <PreviewItem label={t("payment_amount")} value={pricing ? formatIDR(pricing.finalPrice) : "—"} />
+          )}
           <PreviewItem label={t("regency")} value={form.regency} />
           <PreviewItem label={t("experience")} value={form.experience || t("not_specified")} />
         </div>

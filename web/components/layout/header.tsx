@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Menu, ShieldCheck, X, Waves } from "lucide-react";
+import { Menu, ShieldCheck, X, Waves, ChevronDown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import LanguageSwitcher from "./language-switcher";
@@ -11,7 +12,22 @@ import LanguageSwitcher from "./language-switcher";
 export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const aboutRef = useRef<HTMLDivElement>(null);
+
+  // Close the About dropdown when clicking outside it.
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (aboutRef.current && !aboutRef.current.contains(e.target as Node)) {
+        setAboutOpen(false);
+      }
+    };
+    if (aboutOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      return () => document.removeEventListener("mousedown", handleClickOutside);
+    }
+  }, [aboutOpen]);
 
   // Show the admin shortcut when the visitor has an active admin session
   // (§45: this is a convenience link only — authorization stays server-side).
@@ -45,11 +61,15 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
     };
   }, []);
 
-  const links = [
+  const mainLinks = [
     { to: "/", label: t("nav_home") },
     { to: "/jobs", label: t("nav_jobs") },
     { to: "/categories", label: t("nav_categories") },
+  ];
+  // About is a dropdown that also groups Pricing and Contact (§nav).
+  const aboutLinks = [
     { to: "/about", label: t("nav_about") },
+    { to: "/pricing", label: t("nav_pricing") },
     { to: "/contact", label: t("nav_contact") },
   ];
 
@@ -74,7 +94,7 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">
-          {links.map((l) => (
+          {mainLinks.map((l) => (
             <Link
               key={l.to}
               href={l.to}
@@ -83,6 +103,35 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
               {l.label}
             </Link>
           ))}
+          <div
+            ref={aboutRef}
+            className="relative"
+          >
+            <button
+              type="button"
+              onClick={() => setAboutOpen((v) => !v)}
+              aria-expanded={aboutOpen}
+              aria-haspopup="menu"
+              className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              {t("nav_about")}
+              <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", aboutOpen && "rotate-180")} />
+            </button>
+            {aboutOpen && (
+              <div className="absolute left-0 top-full z-50 w-44 rounded-xl border border-border bg-background py-1.5 shadow-lg">
+                {aboutLinks.map((l) => (
+                  <Link
+                    key={l.to}
+                    href={l.to}
+                    onClick={() => setAboutOpen(false)}
+                    className="block px-4 py-2 text-sm text-foreground transition-colors hover:bg-secondary"
+                  >
+                    {l.label}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </nav>
 
         <div className="flex items-center gap-2">
@@ -110,7 +159,20 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
       {open && (
         <div className="border-t border-border bg-background md:hidden">
           <nav className="container-page flex flex-col py-2">
-            {links.map((l) => (
+            {mainLinks.map((l) => (
+              <Link
+                key={l.to}
+                href={l.to}
+                onClick={() => setOpen(false)}
+                className="rounded-lg px-3 py-3 text-sm font-medium text-foreground hover:bg-secondary"
+              >
+                {l.label}
+              </Link>
+            ))}
+            <p className="px-3 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+              {t("nav_about")}
+            </p>
+            {aboutLinks.map((l) => (
               <Link
                 key={l.to}
                 href={l.to}

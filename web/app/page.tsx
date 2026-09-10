@@ -7,8 +7,9 @@ import BrowseByLocation from "@/components/home/browse-by-location";
 import BrowseByCategory from "@/components/home/browse-by-category";
 import EmployerCTA from "@/components/home/employer-cta";
 import TrustSection from "@/components/home/trust-section";
-import PromoBanner from "@/components/home/promo-banner";
+import HowItWorksSection from "@/components/home/how-it-works";
 import BannerSlot from "@/components/home/banner-slot";
+import LoadingSpinner from "@/components/ui/loading-spinner";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
 import { getPublicBanners } from "@/lib/repositories/public-content";
 
@@ -37,7 +38,7 @@ export default async function Home() {
     <>
       {/* §16 order: hero → featured → latest → location → category → cta → trust → banner → footer */}
       <BannerSlot placement="home_top" banners={banners} />
-      <Suspense fallback={null}>
+      <Suspense fallback={<LoadingSpinner />}>
         <HeroSearch locations={locations} />
       </Suspense>
       <FeaturedJobs jobs={jobs} />
@@ -45,9 +46,10 @@ export default async function Home() {
       <BrowseByLocation locations={locations} jobs={jobs} />
       <BrowseByCategory categories={categories} jobs={jobs} />
       <BannerSlot placement="home_middle" banners={banners} />
+      <HowItWorksSection />
       <EmployerCTA />
       <TrustSection />
-      <BannerSlot placement="home_bottom" banners={banners} fallback={<PromoBanner />} />
+      <BannerSlot placement="home_bottom" banners={banners} />
     </>
   );
 }

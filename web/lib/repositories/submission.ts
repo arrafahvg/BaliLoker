@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
+import { resolvePackagePricing } from "@/lib/package-promo";
 
 /**
  * Writes for the employer submission journey (spec §10–14, §56):
@@ -168,7 +169,9 @@ export async function createJobSubmission(
     jobId: job.id,
     submissionId: submission.id,
     managementToken: job.management_token,
-    amountIdr: pkg.price_idr,
+    // Promo-aware: when the package has an active discount the employer is
+    // charged the discounted price (same source of truth as the payment flow).
+    amountIdr: resolvePackagePricing(pkg.price_idr, pkg.promo_price_idr, pkg.promo_percent).finalPrice,
     packageCode: pkg.code,
   };
 }

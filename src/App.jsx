@@ -17,6 +17,7 @@ import CategoryPage from '@/pages/CategoryPage';
 import LocationPage from '@/pages/LocationPage';
 import ManageJob from '@/pages/ManageJob';
 import About from '@/pages/About';
+import Guide from '@/pages/Guide';
 import Contact from '@/pages/Contact';
 import Admin from '@/pages/Admin';
 // Add page imports here
@@ -58,6 +59,7 @@ const AuthenticatedApp = () => {
           <Route path="/locations/:slug" element={<LocationPage />} />
           <Route path="/manage/job/:token" element={<ManageJob />} />
           <Route path="/about" element={<About />} />
+          <Route path="/guide" element={<Guide />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/admin" element={<Admin />} />
         </Route>

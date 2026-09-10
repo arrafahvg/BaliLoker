@@ -2,6 +2,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { midtransProvider } from "@/lib/payment/midtrans";
 import type { PaymentProvider } from "@/lib/payment/provider";
+import { resolvePackagePricing } from "@/lib/package-promo";
 
 /**
  * Payment orchestration (spec §5–6, §77): owns the payments table and
@@ -37,14 +38,17 @@ export async function createProviderPayment(
 ): Promise<PaymentInitResult> {
   const { data: submission } = await supabaseAdmin
     .from("job_submissions")
-    .select("id, contact_name, contact_email, contact_phone, jobs!job_submissions_job_id_fkey(management_token), job_packages(code, price_idr)")
+    .select("id, contact_name, contact_email, contact_phone, jobs!job_submissions_job_id_fkey(management_token), job_packages(code, price_idr, promo_price_idr, promo_percent)")
     .eq("id", submissionId)
     .single();
 
   if (!submission) throw new Error("SUBMISSION_NOT_FOUND");
-  const pkgRaw = submission.job_packages as { code: string; price_idr: number } | { code: string; price_idr: number }[] | undefined;
+  const pkgRaw = submission.job_packages as { code: string; price_idr: number; promo_price_idr: number | null; promo_percent: number | null } | { code: string; price_idr: number; promo_price_idr: number | null; promo_percent: number | null }[] | undefined;
   const pkg = Array.isArray(pkgRaw) ? pkgRaw[0] : pkgRaw;
   if (!pkg) throw new Error("PACKAGE_NOT_FOUND");
+  // The charged amount is the promo-aware price resolved from the DB row —
+  // never a client-supplied value (§6).
+  const pricing = resolvePackagePricing(pkg.price_idr, pkg.promo_price_idr, pkg.promo_percent);
   const jobsRaw = submission.jobs as { management_token: string } | { management_token: string }[] | undefined;
   const job = Array.isArray(jobsRaw) ? jobsRaw[0] : jobsRaw;
   const managementToken = job?.management_token;
@@ -66,7 +70,7 @@ export async function createProviderPayment(
     submission_id: submissionId,
     provider: getProvider().name,
     external_id: externalId,
-    amount_idr: pkg.price_idr,
+    amount_idr: pricing.finalPrice,
     status: "PENDING",
   });
   if (error) throw new Error(`PAYMENT_RECORD_FAILED: ${error.message}`);
@@ -86,14 +90,14 @@ export async function createProviderPayment(
     "http://localhost:3000";
   const result = await getProvider().createPayment({
     externalId,
-    amountIdr: pkg.price_idr,
+    amountIdr: pricing.finalPrice,
     customer: {
       name: submission.contact_name ?? undefined,
       email: submission.contact_email,
       phone: submission.contact_phone || undefined,
     },
     itemDetails: [
-      { id: pkg.code, name: `Lowongan BaliKerja (${pkg.code})`, price: pkg.price_idr, quantity: 1 },
+      { id: pkg.code, name: `Lowongan BaliKerja (${pkg.code})`, price: pricing.finalPrice, quantity: 1 },
     ],
     callbacks: { success: `${base}/manage/job/${managementToken ?? "pending"}`, failure: `${base}/manage/job/${managementToken ?? "pending"}` },
   });
