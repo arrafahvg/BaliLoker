@@ -1051,3 +1051,9 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | 1 | Close dropdown when clicking an option | DONE | Added `onClick={() => setAboutOpen(false)}` to each dropdown `Link` in `header.tsx`. |
 | 2 | Close dropdown when clicking outside | DONE | Added `useRef` on dropdown container + `useEffect` with `mousedown` listener that closes the dropdown when clicking outside. Listener is only active while the dropdown is open. |
 | Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |
+
+### Footer: split links into two columns (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Split links column into two | DONE | Footer grid changed from 3 to 4 columns (`sm:grid-cols-2 lg:grid-cols-4`). Links (5): Jobs, Categories, Post a Job, Pricing, About. Support (5): Contact, How It Works, FAQ, Terms & Conditions, Privacy Policy. Added `footer_support` key to both `id` ("Bantuan") and `en` ("Support") dicts. |
+| Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |

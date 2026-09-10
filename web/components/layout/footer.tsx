@@ -20,7 +20,7 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
   return (
     <footer className="border-t border-border bg-secondary/40">
       <div className="container-page py-10">
-        <div className="grid gap-8 sm:grid-cols-3">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="flex items-center gap-2 font-heading text-lg font-extrabold">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -38,6 +38,11 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
               <li><Link className="hover:text-primary" href="/post-job">{t("nav_post")}</Link></li>
               <li><Link className="hover:text-primary" href="/pricing">{t("nav_pricing")}</Link></li>
               <li><Link className="hover:text-primary" href="/about">{t("nav_about")}</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">{t("footer_support")}</h3>
+            <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
               <li><Link className="hover:text-primary" href="/contact">{t("nav_contact")}</Link></li>
               <li><Link className="hover:text-primary" href="/guide">{t("footer_guide")}</Link></li>
               <li><Link className="hover:text-primary" href="/faq">{t("footer_faq")}</Link></li>
