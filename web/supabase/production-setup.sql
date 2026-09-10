@@ -528,6 +528,8 @@ alter table public.refunds            enable row level security;
 alter table public.job_submissions    enable row level security;
 alter table public.job_seeker_applications enable row level security;
 alter table public.risk_flags          enable row level security;
+alter table public.cms_settings        enable row level security;
+alter table public.system_settings     enable row level security;
 
 -- Public reads
 drop policy if exists "public read published jobs" on public.jobs;
@@ -556,6 +558,14 @@ create policy "public read announcement banners" on public.announcement_banners
   for select using (is_active);
 drop policy if exists "public read translations" on public.translations;
 create policy "public read translations" on public.translations
+  for select using (true);
+
+drop policy if exists "public read cms_settings" on public.cms_settings;
+create policy "public read cms_settings" on public.cms_settings
+  for select using (true);
+
+drop policy if exists "public read system_settings" on public.system_settings;
+create policy "public read system_settings" on public.system_settings
   for select using (true);
 
 -- Admins: read own role row; authenticated admins get broader access granted

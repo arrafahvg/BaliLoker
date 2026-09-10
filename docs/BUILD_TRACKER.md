@@ -1057,3 +1057,9 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 |---|------|--------|------|
 | 1 | Split links column into two | DONE | Footer grid changed from 3 to 4 columns (`sm:grid-cols-2 lg:grid-cols-4`). Links (5): Jobs, Categories, Post a Job, Pricing, About. Support (5): Contact, How It Works, FAQ, Terms & Conditions, Privacy Policy. Added `footer_support` key to both `id` ("Bantuan") and `en` ("Support") dicts. |
 | Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |
+
+### Settings RLS: logo + favicon not loading (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Add RLS + public read policy for `cms_settings` and `system_settings` | DONE | Tables had no RLS policy and no GRANT, so the anon client's `getPublicSettings()` silently returned empty — logo, favicon, and all settings were broken. Created migration `014_settings_rls.sql` and mirrored into `schema.sql` + `production-setup.sql`. |
+| Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |
