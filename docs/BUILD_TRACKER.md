@@ -1044,3 +1044,10 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | 3 | About dropdown: click-only (not hover) | DONE | Header already had `onClick` toggle + `aria-haspopup`/`aria-expanded`; verified no `onMouseEnter`/`onMouseLeave` handlers exist. |
 | 4 | Pricing cards: remove "/ 30 month" suffix | DONE | Removed the duration suffix from `pricing-view.tsx` and `package-step.tsx` — cards now show only the price (and strikethrough + promo badge when applicable). |
 | Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |
+
+### About dropdown: close on click-outside and on option select (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Close dropdown when clicking an option | DONE | Added `onClick={() => setAboutOpen(false)}` to each dropdown `Link` in `header.tsx`. |
+| 2 | Close dropdown when clicking outside | DONE | Added `useRef` on dropdown container + `useEffect` with `mousedown` listener that closes the dropdown when clicking outside. Listener is only active while the dropdown is open. |
+| Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Menu, ShieldCheck, X, Waves, ChevronDown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
@@ -14,6 +14,20 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
   const [open, setOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const aboutRef = useRef<HTMLDivElement>(null);
+
+  // Close the About dropdown when clicking outside it.
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (aboutRef.current && !aboutRef.current.contains(e.target as Node)) {
+        setAboutOpen(false);
+      }
+    };
+    if (aboutOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      return () => document.removeEventListener("mousedown", handleClickOutside);
+    }
+  }, [aboutOpen]);
 
   // Show the admin shortcut when the visitor has an active admin session
   // (§45: this is a convenience link only — authorization stays server-side).
@@ -90,8 +104,8 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
             </Link>
           ))}
           <div
+            ref={aboutRef}
             className="relative"
-            
           >
             <button
               type="button"
@@ -109,6 +123,7 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
                   <Link
                     key={l.to}
                     href={l.to}
+                    onClick={() => setAboutOpen(false)}
                     className="block px-4 py-2 text-sm text-foreground transition-colors hover:bg-secondary"
                   >
                     {l.label}
