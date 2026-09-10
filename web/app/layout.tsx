@@ -10,7 +10,12 @@ import { getPublicAnnouncements } from "@/lib/repositories/announcement-banners"
 export async function generateMetadata(): Promise<Metadata> {
   // Favicon is admin-manageable via /admin/settings → Branding (cms_settings.favicon_url).
   const settings = await getPublicSettings();
-  const favicon = typeof settings.favicon_url === "string" ? settings.favicon_url : "";
+  let favicon = typeof settings.favicon_url === "string" ? settings.favicon_url : "";
+  // JSONB strings may come back wrapped in double-quotes — strip them.
+  const faviconTrimmed = favicon.trim();
+  if (faviconTrimmed.length >= 2 && faviconTrimmed.startsWith('"') && faviconTrimmed.endsWith('"')) {
+    try { favicon = JSON.parse(faviconTrimmed); } catch { /* keep raw */ }
+  }
   return {
     title: {
       default: "BaliKerja — Lowongan Kerja di Bali",

@@ -1,20 +1,26 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Waves } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { SiteSettings } from "@/components/providers";
 
 function s(settings: SiteSettings | undefined, key: string, fallback: string): string {
-  const v = settings?.[key];
-  if (typeof v === "string" && v.trim()) return v;
+  let v = settings?.[key];
+  if (typeof v === "string" && v.trim()) {
+    // JSONB strings may come back wrapped in double-quotes — strip them.
+    const trimmed = v.trim();
+    if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+      try { v = JSON.parse(trimmed); } catch { /* fall through */ }
+    }
+    return typeof v === "string" ? v : fallback;
+  }
   return fallback;
 }
 
 export default function Footer({ settings }: { settings?: SiteSettings }) {
   const { t } = useLang();
-  const logoUrl = s(settings, "site_logo", "");
+  const logoUrl = s(settings, "site_logo_url", "");
   const email = s(settings, "contact_email", "admin@balikerja.id");
   const address = s(settings, "contact_address", "Bali, Indonesia");
   const whatsapp = s(settings, "contact_whatsapp", "");
@@ -26,7 +32,8 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
           <div>
             <div className="flex items-center gap-2 font-heading text-lg font-extrabold">
               {logoUrl ? (
-                <Image src={logoUrl} alt="BaliKerja" width={32} height={32} className="h-8 w-auto max-w-[140px] object-contain" />
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logoUrl} alt="BaliKerja" className="h-8 w-auto max-w-[140px] object-contain" />
               ) : (
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Waves className="h-4 w-4" />
