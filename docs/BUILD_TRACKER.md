@@ -1035,3 +1035,12 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | 3 | Loading feedback | DONE | `web/app/loading.tsx` root loading + reusable `web/components/ui/loading-spinner.tsx` (`t("loading")` → "Memuat…"/"Loading…"); no more silent navigation. Also `web/app/not-found.tsx` now renders bilingual `not-found-view` (was untranslated). |
 | 4 | Translation audit | DONE | Missing keys added to BOTH `id` & `en` dicts. Wired translation helper into previously hard-coded components: `manage-job-view` (incl. invalid-token/status/applicants), `edit-job-form` (all labels/placeholders/submit), `copy-link-button`, cost-sharing on `manage/job/[token]/page`. Verified no `t("...")` key is missing. |
 | Validation | web app build | PASS | `npm run build` succeeds; `/pricing`, `/guide`, `/contact`, `/jobs`, `/manage/job/[token]`, `/faq` all rendered |
+
+### Translation fixes + nav dropdown click-only + pricing card cleanup (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | `nav_contact` missing from `id` dict | DONE | `web/lib/i18n/translations.ts` — removed unused `nav_about_overview`/`nav_about_contact`; added `nav_contact: "Kontak"` to `id` (already present in `en`). |
+| 2 | Manage page hard-coded bilingual strings | DONE | `manage-job-view.tsx` now uses `t()` helper (server component — imports `translations` dict directly). All status labels, privacy warning, applicant section, CV/download links translated. |
+| 3 | About dropdown: click-only (not hover) | DONE | Header already had `onClick` toggle + `aria-haspopup`/`aria-expanded`; verified no `onMouseEnter`/`onMouseLeave` handlers exist. |
+| 4 | Pricing cards: remove "/ 30 month" suffix | DONE | Removed the duration suffix from `pricing-view.tsx` and `package-step.tsx` — cards now show only the price (and strikethrough + promo badge when applicable). |
+| Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |

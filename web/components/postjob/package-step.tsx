@@ -74,7 +74,6 @@ export default function PackageStep({
                 <span className={cn("font-heading text-2xl font-extrabold", pricing.hasPromo ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
                   {formatIDR(pricing.finalPrice)}
                 </span>
-                <span className="pb-1 text-xs text-muted-foreground">/ {p.durationDays} {t("per_month").replace("/", "")}</span>
                 {pricing.hasPromo && (
                   <span className="mb-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                     -{pricing.discountPercent}% · {t("pkg_promo")}

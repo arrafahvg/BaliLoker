@@ -91,8 +91,7 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
           ))}
           <div
             className="relative"
-            onMouseEnter={() => setAboutOpen(true)}
-            onMouseLeave={() => setAboutOpen(false)}
+            
           >
             <button
               type="button"

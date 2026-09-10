@@ -90,13 +90,13 @@ export default function EditJobForm({ token, job, categories, types, locations }
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.issues?.map((i: { code: string }) => i.code).join(", ") || json?.error || "Gagal");
+        setError(json?.issues?.map((i: { code: string }) => i.code).join(", ") || json?.error || t("edit_error_generic"));
       } else {
         setDone(true);
         router.refresh();
       }
     } catch {
-      setError("Gagal menghubungi server");
+      setError(t("edit_error_offline"));
     } finally {
       setBusy(false);
     }

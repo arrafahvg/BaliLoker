@@ -58,7 +58,6 @@ export default function PricingView({ packages }: { packages: Package[] }) {
                     <span className={cn("font-heading text-3xl font-extrabold", pricing.hasPromo ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
                       {formatIDR(pricing.finalPrice)}
                     </span>
-                    <span className="text-xs text-muted-foreground">/ {p.durationDays} {t("per_month").replace("/", "")}</span>
                   </div>
                   {pricing.hasPromo && (
                     <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">

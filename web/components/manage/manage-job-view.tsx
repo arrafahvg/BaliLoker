@@ -1,6 +1,8 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getActivePackages } from "@/lib/repositories/posting";
 import type { JobCategory, JobLocation, JobType, JobPackage } from "@/types/database";
+import type { Lang } from "@/types";
+import { translations } from "@/lib/i18n/translations";
 import { ShieldAlert, Users, FileText, Eye, Download } from "lucide-react";
 import PageHeader from "@/components/layout/page-header";
 import CopyLinkButton from "./copy-link-button";
@@ -34,10 +36,10 @@ interface Applicant {
   created_at: string;
 }
 
-interface ManageJobPageProps { token: string; lang?: "id" | "en"; }
+interface ManageJobPageProps { token: string; lang?: Lang; }
 
 export default async function ManageJobView({ token, lang = "id" }: ManageJobPageProps) {
-  const en = lang === "en";
+  const t = (key: string) => translations[lang]?.[key] ?? key;
   const { data: job } = await supabaseAdmin
     .from("jobs")
     .select(`
@@ -56,8 +58,8 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
   if (!job) {
     return (
       <div className="container-page py-16 text-center">
-        <h1 className="font-heading text-xl font-bold">{en ? "Invalid link" : "Link tidak valid"}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{en ? "Management token not found or no longer valid." : "Token pengelolaan tidak ditemukan atau sudah tidak berlaku."}</p>
+        <h1 className="font-heading text-xl font-bold">{t("manage_invalid_title")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t("manage_invalid_body")}</p>
       </div>
     );
   }
@@ -115,19 +117,19 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
   return (
     <>
       <PageHeader
-        title={en ? "Your Vacancy Status" : "Status Lowongan Anda"}
+        title={t("manage_title")}
         subtitle={`ID Pengajuan: BK-${token.slice(0, 8).toUpperCase()}`}
       />
       <div className="container-page py-8">
         <div className="mx-auto max-w-2xl space-y-5">
           <div className="rounded-2xl border border-border bg-card p-5">
             <h2 className="font-heading text-xl font-bold">{j.title}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Status: {j.status}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("manage_status_label")}: {j.status}</p>
           </div>
 
           {j.status === "CHANGES_REQUESTED" && j.rejection_reason && (
             <div className="rounded-2xl border border-orange-200 bg-orange-50 p-5">
-              <h3 className="font-heading text-sm font-bold text-orange-800">{en ? "Requested Changes" : "Perubahan yang Diminta"}</h3>
+              <h3 className="font-heading text-sm font-bold text-orange-800">{t("manage_requested_changes")}</h3>
               <p className="mt-1 text-sm text-orange-700">{j.rejection_reason}</p>
             </div>
           )}
@@ -142,29 +144,27 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
             />
           ) : (
             <div className="rounded-2xl border border-border bg-card p-5 space-y-2 text-sm">
-              <p><strong>Status:</strong> {j.status}</p>
-              {payment && <p><strong>{en ? "Payment" : "Pembayaran"}:</strong> {payment.status} - Rp{payment.amount_idr?.toLocaleString(lang === "id" ? "id-ID" : "en-US")}</p>}
-              {j.publication_start && <p><strong>{en ? "Published since" : "Tayang sejak"}:</strong> {new Date(j.publication_start).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
-              {j.publication_end && <p><strong>{en ? "Ends" : "Berakhir"}:</strong> {new Date(j.publication_end).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
-              {j.rejection_reason && j.status === "REJECTED" && <p><strong>{en ? "Rejection reason" : "Alasan ditolak"}:</strong> {j.rejection_reason}</p>}
+              <p><strong>{t("manage_status_label")}:</strong> {j.status}</p>
+              {payment && <p><strong>{t("manage_payment")}:</strong> {payment.status} - Rp{payment.amount_idr?.toLocaleString(lang === "id" ? "id-ID" : "en-US")}</p>}
+              {j.publication_start && <p><strong>{t("manage_published_since")}:</strong> {new Date(j.publication_start).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
+              {j.publication_end && <p><strong>{t("manage_ends")}:</strong> {new Date(j.publication_end).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
+              {j.rejection_reason && j.status === "REJECTED" && <p><strong>{t("manage_rejection_reason")}:</strong> {j.rejection_reason}</p>}
               {j.status === "PUBLISHED" && (
-                <a className="inline-block text-primary underline" href={`/jobs/${j.slug}`}>{en ? "View listing" : "Lihat lowongan"}</a>
+                <a className="inline-block text-primary underline" href={`/jobs/${j.slug}`}>{t("manage_view_listing")}</a>
               )}
             </div>
           )}
 
-          <p className="text-center text-xs text-muted-foreground">{en ? "Keep this link: it is your access to manage this listing." : "Simpan link ini: link ini adalah akses Anda untuk mengelola lowongan."}</p>
+          <p className="text-center text-xs text-muted-foreground">{t("manage_keep_link")}</p>
 
           {j.apply_web && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950">
               <p className="flex items-center gap-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">
                 <ShieldAlert className="h-4 w-4" />
-                {en ? "Keep This Link Private!" : "Jaga Link Ini Tetap Rahasia!"}
+                {t("manage_keep_private")}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-amber-800/90 dark:text-amber-300/90">
-                {en
-                  ? "This link is the only way to manage your listing and view applicant data. Anyone holding this link can see applicant data. Do not share it with anyone — it has also been sent to your email. Copy and save the link below somewhere safe."
-                  : "Link ini adalah satu-satunya akses untuk mengelola lowongan dan melihat data pelamar. Siapa pun yang memiliki link ini dapat melihat data pelamar. Jangan bagikan ke siapa pun — link ini juga telah dikirim ke email Anda. Salin dan simpan link di bawah di tempat aman."}
+                {t("manage_privacy_warning")}
               </p>
               <CopyLinkButton token={token} />
             </div>
@@ -174,14 +174,14 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
             <div className="rounded-2xl border border-border bg-card p-5">
               <h2 className="flex items-center gap-2 font-heading text-base font-bold">
                 <Users className="h-5 w-5 text-primary" />
-                {en ? "Applicants" : "Daftar Pelamar"}
+                {t("manage_applicants_title")}
                 <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
-                  {applicants.length} {en ? "applicants" : "pelamar"}
+                  {applicants.length} {t("manage_applicants_count")}
                 </span>
               </h2>
               {applicants.length === 0 ? (
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {en ? "No applicants have applied via the site yet." : "Belum ada pelamar yang masuk melalui situs."}
+                  {t("manage_no_applicants")}
                 </p>
               ) : (
                 <ul className="mt-4 space-y-3">
@@ -194,7 +194,7 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
                             {a.email}{a.phone ? ` · ${a.phone}` : ""}
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            {en ? "Applied on" : "Melamar pada"} {new Date(a.created_at).toLocaleDateString(lang === "id" ? "id-ID" : "en-US", { day: "numeric", month: "short", year: "numeric" })}
+                            {t("applicant_applied_on")} {new Date(a.created_at).toLocaleDateString(lang === "id" ? "id-ID" : "en-US", { day: "numeric", month: "short", year: "numeric" })}
                           </p>
                         </div>
                       </div>
@@ -210,19 +210,19 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
                             >
-                              <Eye className="h-3.5 w-3.5" /> {en ? "View CV" : "Lihat CV"}
+                              <Eye className="h-3.5 w-3.5" /> {t("manage_view_cv")}
                             </a>
                             <a
                               href={a.cvUrl}
                               download={a.cv_name || "cv"}
                               className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-secondary"
                             >
-                              <Download className="h-3.5 w-3.5" /> {en ? "Download" : "Unduh"}
+                              <Download className="h-3.5 w-3.5" /> {t("manage_download")}
                             </a>
                           </>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <FileText className="h-3.5 w-3.5" /> {a.cv_name || (en ? "CV unavailable" : "CV tidak tersedia")}
+                            <FileText className="h-3.5 w-3.5" /> {a.cv_name || t("applicant_cv_missing")}
                           </span>
                         )}
                       </div>
