@@ -16,6 +16,20 @@
 
 ---
 
+## Fix: manage job page language toggle (2026-09-10, commit: 09d8634)
+
+The `/manage/job/[token]` page is a **server component** that reads the `balikerja_lang` cookie at server-render time and passes `lang` to `ManageJobView`. The language switcher only updated client-side state + cookie without triggering a server re-fetch, so the page stayed in its original language after toggling.
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | `setLang` sets cookie synchronously | DONE | `LanguageProvider.setLang()` in `web/lib/i18n/context.tsx` now sets `document.cookie` and `document.documentElement.lang` synchronously before updating state, so the cookie is current when a re-fetch occurs. |
+| 2 | `LanguageSwitcher` calls `router.refresh()` | DONE | `web/components/layout/language-switcher.tsx` now calls `setLang(l)` then `router.refresh()`, forcing server components to re-render with the updated `balikerja_lang` cookie. |
+| 3 | Validation | PASS | `npm run build` passes; `tsc --noEmit` clean; eslint 0 errors. |
+
+---
+
+## Admin sidebar collapsible + unified settings revamp (2026-09-09, commit: see git log)
+
 | # | Item | Status | Note |
 |---|------|--------|------|
 | 1 | Collapsible admin sidebar (desktop icon-rail) | DONE | admin-sidebar.tsx rewritten: grouped sections (Overview / Listings / Finance / Insights / Content / Operations / System), submenus collapse in place; desktop collapses to an icons-only rail with a hover flyout for submenus. State persisted in localStorage; admin-shell.tsx reserves pl-64 or pl-16 accordingly. |
