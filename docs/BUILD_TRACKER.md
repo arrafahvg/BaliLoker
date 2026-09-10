@@ -4,7 +4,7 @@
 - **Deployment promotion ledger (2026-09-09):** new `docs/DEPLOY_TRACKER.md` — every push to `staging` adds a `PENDING` entry (date, commit hashes, what changed); pushing the change to production (`main`) deletes the entry. See that file's header for the full rule set.
 
 ---
-## Admin can view/copy job management link (2026-09-10)
+## Admin can view/copy job management link (2026-09-10, commit: 762cb97)
 
 | # | Item | Status | Note |
 |---|------|--------|------|
