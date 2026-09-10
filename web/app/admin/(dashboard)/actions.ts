@@ -12,6 +12,7 @@ import { sanitizeRichText } from "@/lib/rich-text";
 import { parseJobBody, resolveTaxonomies } from "@/lib/job-validation";
 import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
 import { upsertCompany } from "@/lib/repositories/submission";
+import { LEGAL_SLUGS, parseLegalSections, serializeLegalSections } from "@/lib/legal-parse";
 import { revalidatePath } from "next/cache";
 
 export type ModerationResult = { error?: string; success?: string };
@@ -211,6 +212,9 @@ export async function createCmsPage(_: CmsPageResult, formData: FormData): Promi
   if (!/^[a-z0-9-]+$/.test(slug)) {
     return { error: "Slug may only contain lowercase letters, numbers, and hyphens." };
   }
+  if ((LEGAL_SLUGS as readonly string[]).includes(slug)) {
+    return { error: `"${slug}" is a legal page — edit it on the Legal Pages editor instead.` };
+  }
 
   const { data, error } = await supabaseAdmin
     .from("cms_pages")
@@ -286,6 +290,9 @@ export async function updateCmsPage(_: CmsPageResult, formData: FormData): Promi
 export async function deleteCmsPage(_: CmsPageResult, formData: FormData): Promise<CmsPageResult> {
   const admin = await requireAdmin("cms");
   const slug = String(formData.get("slug") ?? "").trim();
+  if ((LEGAL_SLUGS as readonly string[]).includes(slug)) {
+    return { error: `"${slug}" is a legal page and cannot be deleted here.` };
+  }
 
   const { error } = await supabaseAdmin.from("cms_pages").delete().eq("slug", slug);
   if (error) return { error: "Failed to delete page." };
@@ -325,6 +332,79 @@ export async function toggleCmsPagePublish(_: CmsPageResult, formData: FormData)
   revalidatePath("/admin/cms/pages");
   revalidatePath(`/${slug}`);
   return { success: is_published ? "Page published." : "Page unpublished." };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Legal Pages editor — Terms / Privacy / FAQ (spec §61)
+   Content is stored as validated JSON section arrays in
+   cms_pages.body_id / body_en. Public pages fall back to the
+   built-in defaults whenever a row is missing or unpublished.
+   ────────────────────────────────────────────────────────────── */
+
+export async function saveLegalContentAction(_: CmsPageResult, formData: FormData): Promise<CmsPageResult> {
+  const admin = await requireAdmin("cms");
+  const slug = String(formData.get("slug") ?? "").trim();
+
+  if (!(LEGAL_SLUGS as readonly string[]).includes(slug)) {
+    return { error: "Unknown legal page." };
+  }
+
+  const title_id = String(formData.get("title_id") ?? "").trim();
+  const title_en = String(formData.get("title_en") ?? "").trim();
+  const body_id_json = String(formData.get("body_id") ?? "");
+  const body_en_json = String(formData.get("body_en") ?? "");
+  const is_published = formData.get("is_published") === "on";
+
+  if (!title_id) {
+    return { error: "Indonesian title is required." };
+  }
+
+  const sectionsId = parseLegalSections(body_id_json);
+  const sectionsEn = parseLegalSections(body_en_json);
+  if (!sectionsId || !sectionsEn) {
+    return { error: "Each language needs at least one section with a title and one paragraph." };
+  }
+
+  const body_id = serializeLegalSections(sectionsId);
+  const body_en = serializeLegalSections(sectionsEn);
+
+  const { data: previous } = await supabaseAdmin
+    .from("cms_pages")
+    .select("title_id, title_en, body_id, body_en, is_published")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  const { data, error } = await supabaseAdmin
+    .from("cms_pages")
+    .upsert(
+      {
+        slug,
+        title_id,
+        title_en,
+        body_id,
+        body_en,
+        is_published,
+        updated_by: admin.id,
+      },
+      { onConflict: "slug" }
+    )
+    .select("slug, title_id, title_en, body_id, body_en, is_published")
+    .single();
+
+  if (error) return { error: "Failed to save legal content." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CHANGE_CMS",
+    entity: "cms_page",
+    entity_id: slug,
+    previous_value: previous ?? null,
+    new_value: { title_id, title_en, body_id, body_en, is_published },
+  });
+  revalidatePath("/admin/cms/legal");
+  revalidatePath("/admin/cms/pages");
+  revalidatePath(`/${slug}`);
+  return { success: "Legal content saved.", page: data };
 }
 
 

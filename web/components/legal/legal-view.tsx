@@ -2,10 +2,11 @@
 
 import { useLang } from "@/lib/i18n/context";
 import PageHeader from "@/components/layout/page-header";
+import type { Section, LegalContent } from "@/lib/legal-parse";
 
-type Section = { title: string; body: string[] };
+export type { Section, LegalContent };
 
-const TERMS_ID: Section[] = [
+export const TERMS_ID: Section[] = [
   {
     title: "1. Definisi",
     body: [
@@ -90,7 +91,7 @@ const TERMS_ID: Section[] = [
   },
 ];
 
-const TERMS_EN: Section[] = [
+export const TERMS_EN: Section[] = [
   {
     title: "1. Definitions",
     body: [
@@ -175,7 +176,7 @@ const TERMS_EN: Section[] = [
   },
 ];
 
-const PRIVACY_ID: Section[] = [
+export const PRIVACY_ID: Section[] = [
   {
     title: "1. Data yang Kami Kumpulkan",
     body: [
@@ -218,7 +219,7 @@ const PRIVACY_ID: Section[] = [
   },
 ];
 
-const PRIVACY_EN: Section[] = [
+export const PRIVACY_EN: Section[] = [
   {
     title: "1. Data We Collect",
     body: [
@@ -261,7 +262,7 @@ const PRIVACY_EN: Section[] = [
   },
 ];
 
-const FAQ_ID: Section[] = [
+export const FAQ_ID: Section[] = [
   {
     title: "Apakah BaliKerja gratis?",
     body: [
@@ -306,7 +307,7 @@ const FAQ_ID: Section[] = [
   },
 ];
 
-const FAQ_EN: Section[] = [
+export const FAQ_EN: Section[] = [
   {
     title: "Is BaliKerja free?",
     body: [
@@ -353,7 +354,7 @@ const FAQ_EN: Section[] = [
 
 export type LegalDoc = "terms" | "privacy" | "faq";
 
-const META: Record<LegalDoc, { id: { title: string; subtitle: string }; en: { title: string; subtitle: string } }> = {
+export const META: Record<LegalDoc, { id: { title: string; subtitle: string }; en: { title: string; subtitle: string } }> = {
   terms: {
     id: { title: "Syarat & Ketentuan", subtitle: "Ketentuan penggunaan layanan BaliKerja" },
     en: { title: "Terms & Conditions", subtitle: "Terms of use for the BaliKerja service" },
@@ -368,30 +369,48 @@ const META: Record<LegalDoc, { id: { title: string; subtitle: string }; en: { ti
   },
 };
 
-export default function LegalView({ doc }: { doc: LegalDoc }) {
+const DEFAULT_SECTIONS: Record<LegalDoc, { id: Section[]; en: Section[] }> = {
+  terms: { id: TERMS_ID, en: TERMS_EN },
+  privacy: { id: PRIVACY_ID, en: PRIVACY_EN },
+  faq: { id: FAQ_ID, en: FAQ_EN },
+};
+
+const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Deterministic "Month YYYY" formatting (no locale APIs → no hydration drift). */
+function formatUpdatedAt(iso: string, lang: "id" | "en"): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const month = (lang === "id" ? MONTHS_ID : MONTHS_EN)[date.getUTCMonth()];
+  return `${month} ${date.getUTCFullYear()}`;
+}
+
+export default function LegalView({ doc, content }: { doc: LegalDoc; content?: LegalContent | null }) {
   const { lang } = useLang();
-  const sections =
-    doc === "terms"
-      ? lang === "id"
-        ? TERMS_ID
-        : TERMS_EN
-      : doc === "privacy"
-        ? lang === "id"
-          ? PRIVACY_ID
-          : PRIVACY_EN
-        : lang === "id"
-          ? FAQ_ID
-          : FAQ_EN;
+  const sections = content
+    ? lang === "id"
+      ? content.id
+      : content.en
+    : DEFAULT_SECTIONS[doc][lang === "id" ? "id" : "en"];
   const meta = META[doc][lang === "id" ? "id" : "en"];
+  const title = (lang === "id" ? content?.titleId : content?.titleEn) || meta.title;
+  const updatedLabel = content?.updatedAt
+    ? formatUpdatedAt(content.updatedAt, lang)
+    : lang === "id"
+      ? "September 2026"
+      : "September 2026";
 
   return (
     <>
-      <PageHeader title={meta.title} subtitle={meta.subtitle} />
+      <PageHeader title={title} subtitle={meta.subtitle} />
       <div className="container-page py-10">
         <div className="mx-auto max-w-2xl space-y-8">
-          <p className="text-xs text-muted-foreground">
-            {lang === "id" ? "Terakhir diperbarui: September 2026" : "Last updated: September 2026"}
-          </p>
+          {updatedLabel && (
+            <p className="text-xs text-muted-foreground">
+              {lang === "id" ? `Terakhir diperbarui: ${updatedLabel}` : `Last updated: ${updatedLabel}`}
+            </p>
+          )}
           {sections.map((section) => (
             <section key={section.title}>
               <h2 className="font-heading text-lg font-bold text-foreground">{section.title}</h2>
