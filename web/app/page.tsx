@@ -8,7 +8,6 @@ import BrowseByCategory from "@/components/home/browse-by-category";
 import EmployerCTA from "@/components/home/employer-cta";
 import TrustSection from "@/components/home/trust-section";
 import HowItWorksSection from "@/components/home/how-it-works";
-import PromoBanner from "@/components/home/promo-banner";
 import BannerSlot from "@/components/home/banner-slot";
 import LoadingSpinner from "@/components/ui/loading-spinner";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
@@ -50,7 +49,7 @@ export default async function Home() {
       <HowItWorksSection />
       <EmployerCTA />
       <TrustSection />
-      <BannerSlot placement="home_bottom" banners={banners} fallback={<PromoBanner />} />
+      <BannerSlot placement="home_bottom" banners={banners} />
     </>
   );
 }
