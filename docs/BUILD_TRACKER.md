@@ -4,7 +4,17 @@
 - **Deployment promotion ledger (2026-09-09):** new `docs/DEPLOY_TRACKER.md` — every push to `staging` adds a `PENDING` entry (date, commit hashes, what changed); pushing the change to production (`main`) deletes the entry. See that file's header for the full rule set.
 
 ---
-## Admin sidebar collapsible + unified settings revamp (2026-09-09, commit: see git log)
+## Admin can view/copy job management link (2026-09-10)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | `management_token` in admin jobs query | DONE | `web/app/admin/(dashboard)/jobs/page.tsx`: added `management_token` to the Supabase `.select()` and mapped it as `managementToken` on the job object passed to the client. |
+| 2 | Management token surfaced on job rows | DONE | `web/app/admin/(dashboard)/jobs/JobsList.tsx`: added `managementToken` to the `Job` interface; added a `copyManageLink()` helper that constructs `/manage/job/{token}`, best-effort shortens via `shortenUrl` (is.gd), and copies via `copyText` — reusing the same pattern as the public `CopyLinkButton`. |
+| 3 | Copy Link action in admin jobs dropdown | DONE | New "Copy Link" button (with `Copy` icon) in the per-job `MoreVertical` dropdown on `/admin/jobs`, between "Extend 30 Days" and "Remove". Clicking copies the management link to clipboard so an admin can paste it into an email/SMS to an employer who lost theirs. |
+| 4 | Translations | DONE | Reused existing `copy_link` i18n key (`"Salin Link"` / `"Copy Link"`) already present in `web/lib/i18n/translations.ts` — no new keys required. |
+| 5 | Validation | PASS | `npm run build` passes (exit 0); `tsc --noEmit` clean; eslint 0 errors. |
+
+---
 
 | # | Item | Status | Note |
 |---|------|--------|------|
@@ -1063,3 +1073,28 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 |---|------|--------|------|
 | 1 | Add RLS + public read policy for `cms_settings` and `system_settings` | DONE | Tables had no RLS policy and no GRANT, so the anon client's `getPublicSettings()` silently returned empty — logo, favicon, and all settings were broken. Created migration `014_settings_rls.sql` and mirrored into `schema.sql` + `production-setup.sql`. |
 | Validation | web tsc + build | PASS | `npx tsc --noEmit` clean; `npm run build` succeeds |
+
+### Footer logo + favicon not updating (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Footer logo not changing | DONE | Footer used 
+ext/image Image component, but 
+ext.config.ts had no images.remotePatterns configured — remote images were silently blocked. Changed footer to use a plain <img> tag (matching the header, which worked). Removed unused Image import. |
+| 2 | Favicon not changing | DONE | A static web/app/favicon.ico file was taking precedence over the admin-managed favicon set via generateMetadata() in layout.tsx. Removed the static file so the metadata favicon (from cms_settings.favicon_url) is used. |
+| 3 | Add emotePatterns to Next.js config | DONE | Added images.remotePatterns for *.supabase.co and *.supabase.in to 
+ext.config.ts so 
+ext/image can be used for optimized images in the future. |
+| Validation | web tsc + build | PASS | 
+px tsc --noEmit clean; 
+pm run build succeeds |
+
+### Settings JSONB: logo + favicon still not loading after RLS fix (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Strip JSONB-encoded quotes from site_logo_url in footer's s() helper | DONE | JSONB strings come back wrapped in double-quotes (e.g., "https://..."). Added JSON.parse unquoting. |
+| 2 | Strip JSONB-encoded quotes from site_logo_url in Providers → Header | DONE | Same fix in providers.tsx where siteLogoUrl is extracted. |
+| 3 | Strip JSONB-encoded quotes from avicon_url in generateMetadata | DONE | Same fix in pp/layout.tsx. |
+| 4 | Harden settingString helper to strip JSONB quotes | DONE | lib/repositories/public-content.ts. |
+| Validation | web tsc + build | PASS | 
+px tsc --noEmit clean; 
+pm run build succeeds |

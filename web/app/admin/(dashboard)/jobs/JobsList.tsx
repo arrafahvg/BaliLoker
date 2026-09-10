@@ -3,13 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical, Flag, Plus } from "lucide-react";
+import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical, Flag, Plus, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import PageHeader from "@/components/layout/page-header";
 import { removeJob, extendJobExpiration, type JobManagementResult } from "../actions";
+import { shortenUrl, copyText } from "@/lib/short-link";
 
 interface Job {
   id: string;
@@ -26,6 +27,7 @@ interface Job {
   publishedAt: string | null;
   expiresAt: string | null;
   featuredEnd: string | null;
+  managementToken: string;
   riskFlagCount: number;
   riskHigh: boolean;
   riskLabel: string;
@@ -128,6 +130,14 @@ export default function JobsList({
     setActionResult(result);
     if (!result.error) router.refresh();
   };
+
+  const copyManageLink = async (token: string) => {
+    const full = `${window.location.origin}/manage/job/${token}`;
+    const short = await shortenUrl(full);
+    const ok = await copyText(short ?? full);
+    return ok;
+  };
+
   return (
     <>
       <PageHeader title="Job Management" subtitle={`Total: ${totalCount} jobs`}>
@@ -204,6 +214,10 @@ export default function JobsList({
                               Extend 30 Days
                             </button>
                           )}
+                          <button onClick={async () => { await copyManageLink(job.managementToken); setOpenDropdown(null); }} className="flex w-full items-center px-3 py-2 text-sm text-foreground hover:bg-secondary">
+                            <Copy className="h-4 w-4 mr-2" />
+                            Copy Link
+                          </button>
                           <button onClick={() => { handleRemove(job.id); setOpenDropdown(null); }} className="flex w-full items-center px-3 py-2 text-sm text-destructive hover:bg-secondary">
                             <Trash2 className="h-4 w-4 mr-2" />
                             Remove
