@@ -1026,3 +1026,12 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 | Validation | web tsc + next build | PASS | `npx tsc --noEmit -p web` clean; `npm run build` passes, `/guide` route generated |
 
 > DB note: run `web/supabase/migrations/013_package_promo.sql` on the live Supabase project to add the two columns (nullable — no backfill needed).
+
+### Pricing page + nav dropdown + loading + i18n audit (2026-09-10)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Pricing page | DONE | New `/pricing` — `web/app/pricing/page.tsx` + `web/components/pricing/pricing-view.tsx`; renders active packages via `resolvePackagePricing` (strikethrough base, highlighted discounted price, `-X% · Promo` badge), job-seeker-free note, review/honesty card, and CTA; metadata + canonical set. |
+| 2 | Nav: merge Contact under About + Pricing | DONE | Desktop header "About" is now a hover/click dropdown grouping **Tentang / Harga / Kontak** (`nav_about`, `nav_pricing`, `nav_contact`); mobile drawer shows lines labeled under an "About" heading. Footer adds a Pricing link. |
+| 3 | Loading feedback | DONE | `web/app/loading.tsx` root loading + reusable `web/components/ui/loading-spinner.tsx` (`t("loading")` → "Memuat…"/"Loading…"); no more silent navigation. Also `web/app/not-found.tsx` now renders bilingual `not-found-view` (was untranslated). |
+| 4 | Translation audit | DONE | Missing keys added to BOTH `id` & `en` dicts. Wired translation helper into previously hard-coded components: `manage-job-view` (incl. invalid-token/status/applicants), `edit-job-form` (all labels/placeholders/submit), `copy-link-button`, cost-sharing on `manage/job/[token]/page`. Verified no `t("...")` key is missing. |
+| Validation | web app build | PASS | `npm run build` succeeds; `/pricing`, `/guide`, `/contact`, `/jobs`, `/manage/job/[token]`, `/faq` all rendered |

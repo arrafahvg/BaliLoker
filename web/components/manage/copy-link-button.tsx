@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Link2, LinkIcon } from "lucide-react";
 import { shortenUrl, copyText } from "@/lib/short-link";
+import { useLang } from "@/lib/i18n/context";
 
 /**
  * Copy-to-clipboard shortcut for the private Manage Job link, shown inside the
@@ -10,6 +11,7 @@ import { shortenUrl, copyText } from "@/lib/short-link";
  * /api/shorten (is.gd) first — always falls back to the full URL.
  */
 export default function CopyLinkButton({ token }: { token: string }) {
+  const { t } = useLang();
   const [copied, setCopied] = useState<null | "short" | "full">(null);
   const [working, setWorking] = useState(false);
   const url = typeof window === "undefined" ? "" : `${window.location.origin}/manage/job/${token}`;
@@ -30,7 +32,7 @@ export default function CopyLinkButton({ token }: { token: string }) {
   return (
     <div className="mt-3 rounded-xl border border-amber-300 bg-background/80 p-3 dark:border-amber-700">
       <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#7a2718]">
-        <Link2 className="h-3.5 w-3.5" /> Link Kelola Lowongan
+        <Link2 className="h-3.5 w-3.5" /> {t("manage_link_label")}
       </p>
       <div className="mt-1.5 flex items-center gap-2">
         <code className="min-w-0 flex-1 truncate rounded-lg bg-secondary/70 px-2.5 py-1.5 text-xs text-foreground">
@@ -43,16 +45,16 @@ export default function CopyLinkButton({ token }: { token: string }) {
           className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-          {working ? "Menyalin…" : copied ? "Tersalin!" : "Salin Link"}
+          {working ? t("copy_working") : copied ? t("copied") : t("copy_link")}
         </button>
       </div>
       {copied === "short" && (
         <p className="mt-1.5 flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400">
-          <LinkIcon className="h-3 w-3" /> Link versi singkat telah disalin — tetap arahkan ke halaman ini.
+          <LinkIcon className="h-3 w-3" /> {t("copy_short_note")}
         </p>
       )}
       {copied === "full" && (
-        <p className="mt-1.5 text-[11px] text-muted-foreground">Link lengkap disalin (layanan pemendek sedang tidak tersedia).</p>
+        <p className="mt-1.5 text-[11px] text-muted-foreground">{t("copy_full_note")}</p>
       )}
     </div>
   );

@@ -10,6 +10,7 @@ import TrustSection from "@/components/home/trust-section";
 import HowItWorksSection from "@/components/home/how-it-works";
 import PromoBanner from "@/components/home/promo-banner";
 import BannerSlot from "@/components/home/banner-slot";
+import LoadingSpinner from "@/components/ui/loading-spinner";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
 import { getPublicBanners } from "@/lib/repositories/public-content";
 
@@ -38,7 +39,7 @@ export default async function Home() {
     <>
       {/* §16 order: hero → featured → latest → location → category → cta → trust → banner → footer */}
       <BannerSlot placement="home_top" banners={banners} />
-      <Suspense fallback={null}>
+      <Suspense fallback={<LoadingSpinner />}>
         <HeroSearch locations={locations} />
       </Suspense>
       <FeaturedJobs jobs={jobs} />

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import type { Lang } from "@/types";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import ManageJobView from "@/components/manage/manage-job-view";
 
@@ -62,5 +64,6 @@ export default async function ManageJobPage({
   const { data: job } = await supabaseAdmin
     .from("jobs").select("id").eq("management_token", token).maybeSingle();
   if (!job) notFound();
-  return <ManageJobView token={token} />;
+  const lang = ((await cookies()).get("balikerja_lang")?.value === "en" ? "en" : "id") as Lang;
+  return <ManageJobView token={token} lang={lang} />;
 }
