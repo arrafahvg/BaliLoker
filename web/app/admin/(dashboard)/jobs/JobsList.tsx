@@ -77,6 +77,11 @@ export default function JobsList({
   const [searchInput, setSearchInput] = useState(currentSearch);
   const [actionResult, setActionResult] = useState<JobManagementResult>({});
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  // Viewport coordinates for the fixed-position action menu. Derived from the
+  // trigger button's rect on open so the menu renders OUTSIDE the list's
+  // scroll container (the old in-cell absolute popup was clipped by
+  // `overflow-x-auto` — see the menu markup below the closing </main>).
+  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
 
   const updateFilters = (params: URLSearchParams) => {
     const query = params.toString();
@@ -138,6 +143,14 @@ export default function JobsList({
     return ok;
   };
 
+  const closeDropdown = () => {
+    setOpenDropdown(null);
+    setMenuPos(null);
+  };
+
+  // The job whose action menu is currently open (used by the fixed overlay).
+  const activeJob = jobs.find((j) => j.id === openDropdown);
+
   return (
     <>
       <PageHeader title="Job Management" subtitle={`Total: ${totalCount} jobs`}>
@@ -196,34 +209,26 @@ export default function JobsList({
                     </td>
                     <td className="p-4 text-center hidden sm:table-cell"><Badge variant={job.tier === "premium" ? "default" : job.tier === "featured" ? "secondary" : "outline"}>{job.packageCode}</Badge></td>
                     <td className="p-4 text-sm text-muted-foreground hidden xl:table-cell">{job.expiresAt ? new Date(job.expiresAt).toLocaleDateString("id-ID") : "—"}</td>
-                    <td className="p-4 text-right relative">
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => setOpenDropdown(openDropdown === job.id ? null : job.id)}>
+                    <td className="p-4 text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0"
+                        aria-label="Job actions"
+                        onClick={(e) => {
+                          if (openDropdown === job.id) {
+                            closeDropdown();
+                            return;
+                          }
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setOpenDropdown(job.id);
+                          // Position the overlay menu just below the clicked
+                          // button, in viewport coordinates (escapes clipping).
+                          setMenuPos({ top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) });
+                        }}
+                      >
                         <MoreVertical className="h-4 w-4" />
                       </Button>
-                      {openDropdown === job.id && (
-                        <div className="absolute right-4 top-full mt-1 w-44 rounded-lg border border-border bg-background shadow-lg z-10 py-1">
-                          {job.slug && (
-                            <Link href={`/jobs/${job.slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center px-3 py-2 text-sm text-foreground hover:bg-secondary" onClick={() => setOpenDropdown(null)}>
-                              <Eye className="h-4 w-4 mr-2" />
-                              View
-                            </Link>
-                          )}
-                          {job.status === "PUBLISHED" && (
-                            <button onClick={() => { handleExtend(job.id); setOpenDropdown(null); }} className="flex w-full items-center px-3 py-2 text-sm text-foreground hover:bg-secondary">
-                              <ExternalLink className="h-4 w-4 mr-2" />
-                              Extend 30 Days
-                            </button>
-                          )}
-                          <button onClick={async () => { await copyManageLink(job.managementToken); setOpenDropdown(null); }} className="flex w-full items-center px-3 py-2 text-sm text-foreground hover:bg-secondary">
-                            <Copy className="h-4 w-4 mr-2" />
-                            Copy Link
-                          </button>
-                          <button onClick={() => { handleRemove(job.id); setOpenDropdown(null); }} className="flex w-full items-center px-3 py-2 text-sm text-destructive hover:bg-secondary">
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            Remove
-                          </button>
-                        </div>
-                      )}
                     </td>
                   </tr>
                 ))}
@@ -241,6 +246,42 @@ export default function JobsList({
           </div>
         )}
       </main>
+
+      {/* Job action menu — rendered OUTSIDE the list/table scroll container
+          (`.overflow-x-auto` clips in-cell absolute popups). Position fixed,
+          anchored to the clicked button's viewport rect; backdrop closes it. */}
+      {activeJob && menuPos && (
+        <div className="fixed inset-0 z-50" role="presentation">
+          <div className="absolute inset-0" onClick={closeDropdown} aria-hidden="true" />
+          <div
+            className="absolute w-44 rounded-lg border border-border bg-background shadow-lg py-1"
+            style={{ top: `${menuPos.top}px`, right: `${menuPos.right}px` }}
+            role="menu"
+            aria-label="Job actions"
+          >
+            {activeJob.slug && (
+              <Link href={`/jobs/${activeJob.slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center px-3 py-2 text-sm text-foreground hover:bg-secondary" onClick={closeDropdown}>
+                <Eye className="h-4 w-4 mr-2" />
+                View
+              </Link>
+            )}
+            {activeJob.status === "PUBLISHED" && (
+              <button onClick={() => { handleExtend(activeJob.id); closeDropdown(); }} className="flex w-full items-center px-3 py-2 text-sm text-foreground hover:bg-secondary">
+                <ExternalLink className="h-4 w-4 mr-2" />
+                Extend 30 Days
+              </button>
+            )}
+            <button onClick={async () => { await copyManageLink(activeJob.managementToken); closeDropdown(); }} className="flex w-full items-center px-3 py-2 text-sm text-foreground hover:bg-secondary">
+              <Copy className="h-4 w-4 mr-2" />
+              Copy Link
+            </button>
+            <button onClick={() => { handleRemove(activeJob.id); closeDropdown(); }} className="flex w-full items-center px-3 py-2 text-sm text-destructive hover:bg-secondary">
+              <Trash2 className="h-4 w-4 mr-2" />
+              Remove
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

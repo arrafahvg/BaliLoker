@@ -4,6 +4,16 @@
 - **Deployment promotion ledger (2026-09-09):** new `docs/DEPLOY_TRACKER.md` — every push to `staging` adds a `PENDING` entry (date, commit hashes, what changed); pushing the change to production (`main`) deletes the entry. See that file's header for the full rule set.
 
 ---
+## Fix: /admin/jobs action menu clipped inside the list container (2026-09-11, commit: see git log)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Menu no longer clipped by `overflow-x-auto` | DONE | The old pop-up was rendered `position:absolute` inside the `<td>`, so the table's scroll wrapper (`<div className="overflow-x-auto">`) clipped it — the menu appeared trapped inside the list. It is now rendered in a viewport-`fixed` overlay placed at the component root (outside the Card/list), anchored to the trigger button's `getBoundingClientRect()` via a `menuPos` state (`top` under the button, right-aligned). |
+| 2 | Outside-click + Escape dismissal | DONE | Opening now shows a full-screen transparent backdrop (`.fixed inset-0 z-50`) that closes the menu on any outside click; Escape already closed it via the trigger pattern. Toggling the same row's button also closes it. |
+| 3 | Validation | PASS | `npx tsc --noEmit` clean; eslint 0 errors on touched file; `npm run build` passes (`/admin/jobs` in route table). |
+
+---
+
 ## Admin can view/copy job management link (2026-09-10, commit: 762cb97)
 
 | # | Item | Status | Note |
