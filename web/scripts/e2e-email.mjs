@@ -2,11 +2,17 @@
 //
 // Modes:
 //   node scripts/e2e-email.mjs --to you@example.com          → full app E2E:
-//       POST /api/post-job (triggers the manage-link email via the submission
-//       path) → verify the `notifications` row lands as SENT via service role.
+//       POST /api/post-job then verify NO manage-link email is sent before
+//       payment (it now fires only from the PAYMENT_PAID webhook — see
+//       regression note below).
 //   node scripts/e2e-email.mjs --to you@example.com --direct → send a plain
 //       test email straight through the Resend REST API (isolates provider
 //       config — API key scope / verified domain — from the app integration).
+//
+// Regression: the job management-link email is intentionally NOT sent at
+// submission anymore (a paying employer only gets it after payment settles,
+// via the PAYMENT_PAID webhook). So after a fresh submission the expected
+// result for job_manage_link is "none", not SENT.
 //
 // Requires the Next dev server running (npm run dev) for the full mode.
 import fs from "node:fs";
@@ -92,8 +98,11 @@ if (!created.ok) {
   console.error("E2E FAILED at job creation — see status above.");
   process.exit(1);
 }
+const managementToken = created.managementToken;
 
-// Give the inline send a beat, then check the notifications row.
+// Give any (should be none) inline send a beat, then check the notifications row
+// scoped to THIS job's management token. Expected (regression): no SENT email,
+// because the manage-link email now only fires after payment (PAYMENT_PAID).
 await new Promise((r) => setTimeout(r, 3000));
 
 const { createClient } = await import("@supabase/supabase-js");
@@ -101,9 +110,11 @@ const svc = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPAB
 const { data: rows, error } = await svc
   .from("notifications")
   .select("id, channel, recipient, template_key, status, error, payload, sent_at, created_at")
+  .eq("template_key", "job_manage_link")
+  .eq("payload->>management_token", managementToken)
   .eq("recipient", TO)
   .order("created_at", { ascending: false })
-  .limit(1);
+  .limit(5);
 
 if (error) {
   console.error("notifications query failed:", error.message);
@@ -111,19 +122,18 @@ if (error) {
 }
 
 const row = rows?.[0];
-if (!row) {
-  console.error("E2E FAILED: no notifications row created for", TO);
-  process.exit(1);
+console.log("PRE-PAYMENT NOTIFICATION ROW(S):", rows?.length ?? 0);
+if (row) {
+  console.log("  id          :", row.id);
+  console.log("  template    :", row.template_key);
+  console.log("  status      :", row.status);
+  console.log("  error       :", row.error ?? "—");
+  console.log("  sent_at     :", row.sent_at ?? "—");
+  console.log("  manage_url  :", row.payload?.manage_url ?? "—");
 }
 
-console.log("NOTIFICATION ROW:");
-console.log("  id          :", row.id);
-console.log("  template    :", row.template_key);
-console.log("  status      :", row.status);
-console.log("  error       :", row.error ?? "—");
-console.log("  sent_at     :", row.sent_at ?? "—");
-console.log("  manage_url  :", row.payload?.manage_url ?? "—");
-
-const ok = row.status === "SENT";
-console.log(ok ? "E2E PASS: email notification SENT." : `E2E RESULT: status=${row.status}`);
+// Regression assertion: before payment there must be NO SENT manage-link email.
+const sentRows = (rows ?? []).filter((r) => r.status === "SENT");
+const ok = sentRows.length === 0;
+console.log(ok ? "E2E PASS: no manage-link email sent before payment (regression confirmed)." : `E2E FAILED: found ${sentRows.length} SENT manage-link email(s) before payment.`);
 process.exit(ok ? 0 : 1);

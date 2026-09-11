@@ -16,6 +16,7 @@ import { LEGAL_SLUGS, parseLegalSections, serializeLegalSections } from "@/lib/l
 import { BUILTIN_TEMPLATES, SAMPLE_VARS } from "@/lib/email/template-defaults";
 import { buildEmail } from "@/lib/email/templates";
 import { sendEmail } from "@/lib/email/resend";
+import { sendJobRejectedEmail } from "@/lib/email/notifications";
 import { revalidatePath } from "next/cache";
 
 export type ModerationResult = { error?: string; success?: string };
@@ -95,6 +96,16 @@ export async function rejectJob(_: ModerationResult, formData: FormData): Promis
     const { data: payment } = await supabaseAdmin.from("payments").select("id").eq("submission_id", job.submission_id).eq("status", "PAID").maybeSingle();
     if (payment) refundRequested = (await requestRefundForPayment(payment.id, reason)).requested;
   }
+
+  // Notify the employer their job was rejected and the payment is being
+  // refunded (immediately or within 2×24h). Fire-and-safe — never blocks the
+  // moderation action, and is deduped per job.
+  try {
+    await sendJobRejectedEmail(jobId);
+  } catch (err) {
+    console.error("JOB_REJECTED_EMAIL_TRIGGER_FAILED:", err);
+  }
+
   await supabaseAdmin.from("audit_logs").insert({
     admin_id: admin.id, action: "REJECT", entity: "job", entity_id: jobId,
     previous_value: { status: "PENDING_REVIEW" }, new_value: { status: "REJECTED", reason, refund_requested: refundRequested },
@@ -316,7 +327,7 @@ export async function toggleCmsPagePublish(_: CmsPageResult, formData: FormData)
   const slug = String(formData.get("slug") ?? "").trim();
   const is_published = formData.get("is_published") === "on";
 
-  const { data, error } = await supabaseAdmin
+  const { error } = await supabaseAdmin
     .from("cms_pages")
     .update({ is_published, updated_by: admin.id })
     .eq("slug", slug)

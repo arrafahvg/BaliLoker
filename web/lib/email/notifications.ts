@@ -15,6 +15,7 @@ import { buildEmail, type TemplateVars } from "@/lib/email/templates";
  */
 
 const MANAGE_LINK_KEY = "job_manage_link";
+const JOB_REJECTED_KEY = "job_rejected";
 
 export type ManageLinkSendStatus = "SENT" | "FAILED" | "SKIPPED" | "QUEUED";
 
@@ -65,10 +66,10 @@ async function markFailed(id: string, error: string): Promise<void> {
 }
 
 /**
- * Send the job management-link email for a job (once per management token —
- * the submission-creation trigger fires first; the payment-settled trigger
- * then finds the existing SENT row and skips, or retries a FAILED row).
- * Never throws — callers invoke it fire-and-safe.
+ * Send the job management-link email for a job (once per management token).
+ * This is the ONLY manage-link trigger and fires from the PAYMENT_PAID webhook,
+ * so a non-paying employer never receives it. Dedupe guards idempotency;
+ * FAILED rows are requeued with a fresh payload. Never throws.
  */
 export async function sendManageLinkEmail(jobId: string): Promise<ManageLinkSendResult> {
   try {
@@ -165,6 +166,123 @@ export async function sendManageLinkEmail(jobId: string): Promise<ManageLinkSend
   }
 }
 
+/* ── Job-rejected notice (§6/§9/§78) ──────────────────────────────────────── */
+
+export type JobRejectedSendResult = { status: "SENT" | "FAILED" | "SKIPPED" | "QUEUED"; notificationId?: string; error?: string };
+
+interface JobRejectedPayload {
+  job_id: string;
+  job_title: string;
+  rejection_reason: string;
+  contact_name: string;
+}
+
+/** Render the job-rejected email from its payload vars. */
+function renderJobRejectedEmail(payload: JobRejectedPayload) {
+  const vars: TemplateVars = {
+    job_title: payload.job_title,
+    rejection_reason: payload.rejection_reason || "",
+    contact_name: payload.contact_name || "Pemberi Kerja",
+    site_name: "BaliKerja",
+  };
+  return buildEmail(JOB_REJECTED_KEY, "id", vars);
+}
+
+/**
+ * Notify the employer that their job was rejected (moderation) and that the
+ * payment is being refunded (immediately or within 2×24h). One notice per job.
+ * Never throws — callers invoke it fire-and-safe.
+ */
+export async function sendJobRejectedEmail(jobId: string): Promise<JobRejectedSendResult> {
+  try {
+    const { data: job } = await supabaseAdmin
+      .from("jobs")
+      .select("id, title, rejection_reason")
+      .eq("id", jobId)
+      .maybeSingle();
+    if (!job) return { status: "SKIPPED", error: "JOB_NOT_FOUND" };
+
+    const { data: submission } = await supabaseAdmin
+      .from("job_submissions")
+      .select("contact_email, contact_name")
+      .eq("job_id", jobId)
+      .maybeSingle();
+    if (!submission?.contact_email) return { status: "SKIPPED", error: "NO_CONTACT_EMAIL" };
+
+    const recipient = submission.contact_email;
+    const payload: JobRejectedPayload = {
+      job_id: jobId,
+      job_title: job.title,
+      rejection_reason: job.rejection_reason || "",
+      contact_name: submission.contact_name || "",
+    };
+
+    // Dedupe: one rejected-notice email per job.
+    const { data: existing } = await supabaseAdmin
+      .from("notifications")
+      .select("id, status")
+      .eq("template_key", JOB_REJECTED_KEY)
+      .eq("recipient", recipient)
+      .eq("payload->>job_id", jobId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (existing?.status === "SENT") {
+      return { status: "SKIPPED", notificationId: existing.id, error: "ALREADY_SENT" };
+    }
+
+    let rowId: string;
+    if (existing?.id) {
+      rowId = existing.id;
+      // FAILED row from a previous attempt — requeue it with a fresh payload.
+      await supabaseAdmin
+        .from("notifications")
+        .update({ status: "QUEUED", error: null, sent_at: null, payload })
+        .eq("id", rowId);
+    } else {
+      const { data: inserted, error: insertError } = await supabaseAdmin
+        .from("notifications")
+        .insert({
+          channel: "email",
+          recipient,
+          template_key: JOB_REJECTED_KEY,
+          payload,
+          status: "QUEUED",
+        })
+        .select("id")
+        .single();
+      if (insertError || !inserted) {
+        return { status: "FAILED", error: `ENQUEUE_FAILED: ${insertError?.message ?? "unknown"}` };
+      }
+      rowId = inserted.id;
+    }
+
+    if (!isEmailConfigured()) {
+      await markFailed(rowId, "EMAIL_NOT_CONFIGURED");
+      return { status: "FAILED", notificationId: rowId, error: "EMAIL_NOT_CONFIGURED" };
+    }
+
+    const rendered = await renderJobRejectedEmail(payload);
+    const result = await sendEmail({ to: recipient, subject: rendered.subject, html: rendered.html, text: rendered.text });
+
+    if (result.sent) {
+      await supabaseAdmin
+        .from("notifications")
+        .update({ status: "SENT", sent_at: new Date().toISOString(), error: null, payload: { ...payload, subject: rendered.subject } })
+        .eq("id", rowId);
+      return { status: "SENT", notificationId: rowId };
+    }
+
+    await markFailed(rowId, result.error);
+    return { status: "FAILED", notificationId: rowId, error: result.error };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : "UNKNOWN_ERROR";
+    console.error("JOB_REJECTED_EMAIL_FAILED:", error);
+    return { status: "FAILED", error };
+  }
+}
+
 export interface QueuedNotificationsResult {
   processed: number;
   sent: number;
@@ -196,8 +314,17 @@ export async function processQueuedNotifications(limit = 20): Promise<QueuedNoti
       continue;
     }
     try {
-      const payload = row.payload as ManageLinkPayload;
-      const rendered = await renderManageLinkEmail(payload);
+      const payload = row.payload as Record<string, string>;
+      let rendered: Awaited<ReturnType<typeof renderManageLinkEmail>>;
+      if (row.template_key === MANAGE_LINK_KEY) {
+        rendered = await renderManageLinkEmail(payload as unknown as ManageLinkPayload);
+      } else if (row.template_key === JOB_REJECTED_KEY) {
+        rendered = await renderJobRejectedEmail(payload as unknown as JobRejectedPayload);
+      } else {
+        await markFailed(row.id, `UNKNOWN_TEMPLATE_KEY:${row.template_key}`);
+        result.failed += 1;
+        continue;
+      }
       const send = await sendEmail({ to: row.recipient, subject: rendered.subject, html: rendered.html, text: rendered.text });
       if (send.sent) {
         await supabaseAdmin

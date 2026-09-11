@@ -76,9 +76,9 @@ export async function applyWebhook(
       .eq("id", jobId)
       .eq("status", "PENDING_PAYMENT");
 
-    // Primary manage-link email trigger (§37): payment settled. The dedupe in
-    // sendManageLinkEmail skips when the submission-time copy already went out
-    // (or retries a FAILED row).
+    // Manage-link email (§37), sent only now — payment has settled. This is the
+    // sole trigger (kept at submission time was removed) so an employer who
+    // never pays never receives it. Dedupe (per token) guards idempotency.
     try {
       await sendManageLinkEmail(jobId);
     } catch (err) {

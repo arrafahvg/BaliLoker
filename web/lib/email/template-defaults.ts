@@ -42,6 +42,20 @@ export const BUILTIN_TEMPLATES: Record<string, EmailTemplate> = {
 <p><strong>Caution:</strong> anyone holding this link can see applicant data. Do not share it with anyone. It was also emailed here so it is not lost.</p>
 <p>Thank you,<br />The {{site_name}} Team</p>`,
   },
+  job_rejected: {
+    subjectId: `Lowongan "{{job_title}}" ditolak — pengembalian dana Anda`,
+    subjectEn: `Your job "{{job_title}}" was rejected — refund on its way`,
+    bodyId: `<p>Halo {{contact_name}},</p>
+<p>Mohon maaf, setelah melalui proses moderasi, lowongan Anda <strong>{{job_title}}</strong> tidak dapat kami setujui.</p>
+<p><strong>Alasan penolakan:</strong> {{rejection_reason}}</p>
+<p>Dana Anda akan kami kembalikan ke akun Anda <strong>segera</strong> atau paling lambat <strong>2×24 jam</strong> sejak penolakan ini.</p>
+<p>Terima kasih,<br />Tim {{site_name}}</p>`,
+    bodyEn: `<p>Hello {{contact_name}},</p>
+<p>Unfortunately, after moderation your job <strong>{{job_title}}</strong> could not be approved.</p>
+<p><strong>Rejection reason:</strong> {{rejection_reason}}</p>
+<p>Your payment will be refunded to your account <strong>immediately</strong> or within <strong>2×24 hours</strong> of this notice.</p>
+<p>Thank you,<br />The {{site_name}} Team</p>`,
+  },
 };
 
 /** Display metadata per template key (labels + editable placeholders). */
@@ -51,12 +65,18 @@ export const TEMPLATE_META: Record<string, { label: string; description: string;
     description: "Emailed to the employer when their job is submitted (and again on payment settlement).",
     placeholders: ["{{job_title}}", "{{manage_url}}", "{{contact_name}}", "{{site_name}}"],
   },
+  job_rejected: {
+    label: "Job rejected",
+    description: "Sent to the employer when their job is rejected during moderation or review, and their payment is being refunded.",
+    placeholders: ["{{job_title}}", "{{rejection_reason}}", "{{contact_name}}", "{{site_name}}"],
+  },
 };
 
 /** Sample variables for the "send test email" preview. */
 export const SAMPLE_VARS: TemplateVars = {
   job_title: "Barista — Kafe Contoh Canggu",
   manage_url: "https://balikerja.id/manage/job/contoh-token-12345",
+  rejection_reason: "Konten melanggar kebijakan platform (spam)",
   contact_name: "Pemberi Kerja",
   site_name: "BaliKerja",
 };

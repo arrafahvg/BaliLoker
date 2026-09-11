@@ -2,7 +2,6 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
 import { resolvePackagePricing } from "@/lib/package-promo";
-import { sendManageLinkEmail } from "@/lib/email/notifications";
 
 /**
  * Writes for the employer submission journey (spec §10–14, §56):
@@ -166,14 +165,9 @@ export async function createJobSubmission(
     .from("jobs").update({ submission_id: submission.id }).eq("id", job.id);
   if (linkError) throw new Error(`JOB_LINK_FAILED: ${linkError.message}`);
 
-  // Email the management link right away (spec §37) so it is not lost if the
-  // employer abandons payment. Dedupe (per token) keeps the payment-settled
-  // trigger from sending a second copy; failures never block the submission.
-  try {
-    await sendManageLinkEmail(job.id);
-  } catch (err) {
-    console.error("MANAGE_LINK_EMAIL_TRIGGER_FAILED:", err);
-  }
+  // NOTE: the job management-link email is intentionally NOT sent here. It is
+  // emailed immediately after payment settles (PAYMENT_PAID webhook → §37) so
+  // the link only reaches a paying employer. See webhook.ts applyWebhook().
 
   return {
     jobId: job.id,
