@@ -11,7 +11,7 @@
 
 ## On staging — PENDING production promotion
 
-*(All pending entries promoted to production — empty.)*
+- **2026-09-11** — commit `424d0dd` — **fix(ux): `/admin/jobs` action menu clipped inside list container.** The three-dot ⋮ menu was rendered `position:absolute` inside the row's `<td>`, so the table's `overflow-x-auto` wrapper clipped it ("popup inside the list"). Now rendered in a viewport-`fixed` overlay outside the Card/list (anchored to the trigger button's rect), with outside-click dismissal. Includes `docs/BUILD_TRACKER.md` entry. Validation: `tsc --noEmit` clean, eslint 0, `npm run build` passes.
 
 ---
 
