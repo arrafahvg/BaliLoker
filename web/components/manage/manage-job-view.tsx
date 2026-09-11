@@ -20,6 +20,7 @@ interface JobRow {
   languages: string[] | null; salary_min: number | null; salary_max: number | null;
   salary_visible: boolean; experience: string | null; education: string | null;
   positions: number; work_mode: string; deadline: string | null; area: string | null;
+  company_name: string | null;
   apply_whatsapp: string | null; apply_email: string | null; apply_url: string | null;
   category_id: string; type_id: string; location_id: string;
   job_submissions: Submission[] | Submission | null;
@@ -49,6 +50,7 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
       salary_min, salary_max, salary_visible, experience, education, positions,
       work_mode, deadline, area,
       apply_whatsapp, apply_email, apply_url, apply_web,
+      company_name,
       category_id, type_id, location_id,
       job_submissions!job_submissions_job_id_fkey(id, contact_name, contact_email, contact_phone, payments(status, external_id, amount_idr))
     `)
@@ -96,6 +98,7 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
 
   const jobData = {
     id: j.id, slug: j.slug, title: j.title, status: j.status,
+    company: j.company_name ?? "",
     rejectionReason: j.rejection_reason,
     publicationStart: j.publication_start, publicationEnd: j.publication_end,
     createdAt: j.created_at,

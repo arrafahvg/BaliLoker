@@ -12,6 +12,11 @@ import { sanitizeRichText } from "@/lib/rich-text";
 import { parseJobBody, resolveTaxonomies } from "@/lib/job-validation";
 import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
 import { upsertCompany } from "@/lib/repositories/submission";
+import { LEGAL_SLUGS, parseLegalSections, serializeLegalSections } from "@/lib/legal-parse";
+import { BUILTIN_TEMPLATES, SAMPLE_VARS } from "@/lib/email/template-defaults";
+import { buildEmail } from "@/lib/email/templates";
+import { sendEmail } from "@/lib/email/resend";
+import { sendJobRejectedEmail, sendJobChangesRequestedEmail } from "@/lib/email/notifications";
 import { revalidatePath } from "next/cache";
 
 export type ModerationResult = { error?: string; success?: string };
@@ -91,6 +96,16 @@ export async function rejectJob(_: ModerationResult, formData: FormData): Promis
     const { data: payment } = await supabaseAdmin.from("payments").select("id").eq("submission_id", job.submission_id).eq("status", "PAID").maybeSingle();
     if (payment) refundRequested = (await requestRefundForPayment(payment.id, reason)).requested;
   }
+
+  // Notify the employer their job was rejected and the payment is being
+  // refunded (immediately or within 2×24h). Fire-and-safe — never blocks the
+  // moderation action, and is deduped per job.
+  try {
+    await sendJobRejectedEmail(jobId);
+  } catch (err) {
+    console.error("JOB_REJECTED_EMAIL_TRIGGER_FAILED:", err);
+  }
+
   await supabaseAdmin.from("audit_logs").insert({
     admin_id: admin.id, action: "REJECT", entity: "job", entity_id: jobId,
     previous_value: { status: "PENDING_REVIEW" }, new_value: { status: "REJECTED", reason, refund_requested: refundRequested },
@@ -117,6 +132,14 @@ export async function requestChanges(_: ModerationResult, formData: FormData): P
     .update({ status: "CHANGES_REQUESTED", reviewed_by: admin.id, reviewed_at: new Date().toISOString(), rejection_reason: note })
     .eq("id", jobId).eq("status", "PENDING_REVIEW").select("id").maybeSingle();
   if (updateError || !updated) return { error: "The job could not be updated. Please refresh and try again." };
+
+  // Notify the employer that changes were requested, with the management link
+  // to edit and resubmit. Fire-and-safe — never blocks the moderation action.
+  try {
+    await sendJobChangesRequestedEmail(jobId, note);
+  } catch (err) {
+    console.error("CHANGES_REQUESTED_EMAIL_TRIGGER_FAILED:", err);
+  }
 
   await supabaseAdmin.from("audit_logs").insert({
     admin_id: admin.id, action: "REQUEST_CHANGES", entity: "job", entity_id: jobId,
@@ -211,6 +234,9 @@ export async function createCmsPage(_: CmsPageResult, formData: FormData): Promi
   if (!/^[a-z0-9-]+$/.test(slug)) {
     return { error: "Slug may only contain lowercase letters, numbers, and hyphens." };
   }
+  if ((LEGAL_SLUGS as readonly string[]).includes(slug)) {
+    return { error: `"${slug}" is a legal page — edit it on the Legal Pages editor instead.` };
+  }
 
   const { data, error } = await supabaseAdmin
     .from("cms_pages")
@@ -286,6 +312,9 @@ export async function updateCmsPage(_: CmsPageResult, formData: FormData): Promi
 export async function deleteCmsPage(_: CmsPageResult, formData: FormData): Promise<CmsPageResult> {
   const admin = await requireAdmin("cms");
   const slug = String(formData.get("slug") ?? "").trim();
+  if ((LEGAL_SLUGS as readonly string[]).includes(slug)) {
+    return { error: `"${slug}" is a legal page and cannot be deleted here.` };
+  }
 
   const { error } = await supabaseAdmin.from("cms_pages").delete().eq("slug", slug);
   if (error) return { error: "Failed to delete page." };
@@ -306,7 +335,7 @@ export async function toggleCmsPagePublish(_: CmsPageResult, formData: FormData)
   const slug = String(formData.get("slug") ?? "").trim();
   const is_published = formData.get("is_published") === "on";
 
-  const { data, error } = await supabaseAdmin
+  const { error } = await supabaseAdmin
     .from("cms_pages")
     .update({ is_published, updated_by: admin.id })
     .eq("slug", slug)
@@ -325,6 +354,196 @@ export async function toggleCmsPagePublish(_: CmsPageResult, formData: FormData)
   revalidatePath("/admin/cms/pages");
   revalidatePath(`/${slug}`);
   return { success: is_published ? "Page published." : "Page unpublished." };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Legal Pages editor — Terms / Privacy / FAQ (spec §61)
+   Content is stored as validated JSON section arrays in
+   cms_pages.body_id / body_en. Public pages fall back to the
+   built-in defaults whenever a row is missing or unpublished.
+   ────────────────────────────────────────────────────────────── */
+
+export async function saveLegalContentAction(_: CmsPageResult, formData: FormData): Promise<CmsPageResult> {
+  const admin = await requireAdmin("cms");
+  const slug = String(formData.get("slug") ?? "").trim();
+
+  if (!(LEGAL_SLUGS as readonly string[]).includes(slug)) {
+    return { error: "Unknown legal page." };
+  }
+
+  const title_id = String(formData.get("title_id") ?? "").trim();
+  const title_en = String(formData.get("title_en") ?? "").trim();
+  const body_id_json = String(formData.get("body_id") ?? "");
+  const body_en_json = String(formData.get("body_en") ?? "");
+  const is_published = formData.get("is_published") === "on";
+
+  if (!title_id) {
+    return { error: "Indonesian title is required." };
+  }
+
+  const sectionsId = parseLegalSections(body_id_json);
+  const sectionsEn = parseLegalSections(body_en_json);
+  if (!sectionsId || !sectionsEn) {
+    return { error: "Each language needs at least one section with a title and one paragraph." };
+  }
+
+  const body_id = serializeLegalSections(sectionsId);
+  const body_en = serializeLegalSections(sectionsEn);
+
+  const { data: previous } = await supabaseAdmin
+    .from("cms_pages")
+    .select("title_id, title_en, body_id, body_en, is_published")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  const { data, error } = await supabaseAdmin
+    .from("cms_pages")
+    .upsert(
+      {
+        slug,
+        title_id,
+        title_en,
+        body_id,
+        body_en,
+        is_published,
+        updated_by: admin.id,
+      },
+      { onConflict: "slug" }
+    )
+    .select("slug, title_id, title_en, body_id, body_en, is_published")
+    .single();
+
+  if (error) return { error: "Failed to save legal content." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CHANGE_CMS",
+    entity: "cms_page",
+    entity_id: slug,
+    previous_value: previous ?? null,
+    new_value: { title_id, title_en, body_id, body_en, is_published },
+  });
+  revalidatePath("/admin/cms/legal");
+  revalidatePath("/admin/cms/pages");
+  revalidatePath(`/${slug}`);
+  return { success: "Legal content saved.", page: data };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Email templates editor — spec §37/§63 (CMS-editable templates)
+   Built-in defaults in lib/email/template-defaults.ts; DB rows in
+   email_templates override per column. A missing row never breaks
+   a send.
+   ────────────────────────────────────────────────────────────── */
+
+export type EmailTemplateResult = { error?: string; success?: string };
+
+const EMAIL_TEMPLATE_KEY_RE = /^[a-z0-9_]+$/;
+
+export async function saveEmailTemplateAction(_: EmailTemplateResult, formData: FormData): Promise<EmailTemplateResult> {
+  const admin = await requireAdmin("cms");
+  const key = String(formData.get("key") ?? "").trim();
+  if (!key || !EMAIL_TEMPLATE_KEY_RE.test(key)) return { error: "A valid template key is required." };
+  if (!BUILTIN_TEMPLATES[key]) return { error: "Unknown template key." };
+
+  const subject_id = String(formData.get("subject_id") ?? "").trim();
+  const subject_en = String(formData.get("subject_en") ?? "").trim();
+  const body_id = String(formData.get("body_id") ?? "");
+  const body_en = String(formData.get("body_en") ?? "");
+  if (!subject_id || !body_id) return { error: "Indonesian subject and body are required." };
+
+  const { data: previous } = await supabaseAdmin
+    .from("email_templates")
+    .select("subject_id, subject_en, body_id, body_en")
+    .eq("key", key)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin
+    .from("email_templates")
+    .upsert(
+      {
+        key,
+        subject_id,
+        subject_en: subject_en || subject_id,
+        body_id,
+        body_en: body_en || body_id,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "key" }
+    );
+  if (error) return { error: "Failed to save template." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CHANGE_EMAIL_TEMPLATE",
+    entity: "email_template",
+    entity_id: key,
+    previous_value: previous ?? null,
+    new_value: { subject_id, subject_en: subject_en || subject_id, body_id, body_en: body_en || body_id },
+  });
+  revalidatePath("/admin/cms/email-templates");
+  return { success: "Template saved." };
+}
+
+export async function resetEmailTemplateAction(_: EmailTemplateResult, formData: FormData): Promise<EmailTemplateResult> {
+  const admin = await requireAdmin("cms");
+  const key = String(formData.get("key") ?? "").trim();
+  if (!key || !BUILTIN_TEMPLATES[key]) return { error: "Unknown template key." };
+
+  const { data: previous } = await supabaseAdmin
+    .from("email_templates")
+    .select("subject_id, subject_en, body_id, body_en")
+    .eq("key", key)
+    .maybeSingle();
+  if (!previous) return { error: "This template already uses the built-in default." };
+
+  const { error } = await supabaseAdmin.from("email_templates").delete().eq("key", key);
+  if (error) return { error: "Failed to reset template." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "RESET_EMAIL_TEMPLATE",
+    entity: "email_template",
+    entity_id: key,
+    previous_value: previous,
+  });
+  revalidatePath("/admin/cms/email-templates");
+  return { success: "Template reset to the built-in default." };
+}
+
+export async function sendEmailTemplateTestAction(_: EmailTemplateResult, formData: FormData): Promise<EmailTemplateResult> {
+  const admin = await requireAdmin("cms");
+  const key = String(formData.get("key") ?? "").trim();
+  if (!key || !BUILTIN_TEMPLATES[key]) return { error: "Unknown template key." };
+
+  // Test emails go to the logged-in admin's own address — under the free
+  // resend.dev test sender this is the only deliverable recipient.
+  const { data: adminRow } = await supabaseAdmin
+    .from("admins")
+    .select("email")
+    .eq("id", admin.id)
+    .maybeSingle();
+  if (!adminRow?.email) return { error: "Admin email not found." };
+
+  const rendered = await buildEmail(key, "id", SAMPLE_VARS);
+  const result = await sendEmail({
+    to: adminRow.email,
+    subject: `[BaliKerja TEST] ${rendered.subject}`,
+    html: rendered.html,
+    text: rendered.text,
+  });
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "SEND_TEST_EMAIL",
+    entity: "email_template",
+    entity_id: key,
+    new_value: { to: adminRow.email, sent: result.sent, error: result.sent ? null : result.error },
+  });
+  revalidatePath("/admin/notifications");
+
+  if (!result.sent) return { error: `Test send failed: ${result.error}` };
+  return { success: `Test email sent to ${adminRow.email}.` };
 }
 
 

@@ -165,6 +165,10 @@ export async function createJobSubmission(
     .from("jobs").update({ submission_id: submission.id }).eq("id", job.id);
   if (linkError) throw new Error(`JOB_LINK_FAILED: ${linkError.message}`);
 
+  // NOTE: the job management-link email is intentionally NOT sent here. It is
+  // emailed immediately after payment settles (PAYMENT_PAID webhook → §37) so
+  // the link only reaches a paying employer. See webhook.ts applyWebhook().
+
   return {
     jobId: job.id,
     submissionId: submission.id,

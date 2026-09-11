@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import Link from "next/link";
 import { Plus, Edit, Trash2, ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import PageHeader from "@/components/layout/page-header";
 import { createCmsPage, updateCmsPage, deleteCmsPage, type CmsPageData, type CmsPageResult } from "../../actions";
+import { LEGAL_SLUGS } from "@/lib/legal-parse";
 
 interface CmsPageRow extends CmsPageData { updated_at: string }
 type ModalMode = { type: "create" } | { type: "edit"; page: CmsPageRow } | null;
@@ -32,8 +34,12 @@ export default function CmsPagesList({ pages }: { pages: CmsPageRow[] }) {
 
   const handleDelete = async (slug: string) => {
     if (!confirm("Delete this page?")) return;
-    await deleteCmsPage({}, new FormData());
+    const formData = new FormData();
+    formData.set("slug", slug);
+    await deleteCmsPage({}, formData);
   };
+
+  const isLegal = (slug: string) => (LEGAL_SLUGS as readonly string[]).includes(slug);
 
   return (
     <>
@@ -66,8 +72,14 @@ export default function CmsPagesList({ pages }: { pages: CmsPageRow[] }) {
                       <td className="p-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <a href={`/${page.slug}`} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg hover:bg-secondary text-muted-foreground"><ExternalLink className="h-4 w-4" /></a>
-                          <Button variant="ghost" size="sm" onClick={() => setModal({ type: "edit", page })}><Edit className="h-4 w-4" /></Button>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => handleDelete(page.slug)} className="text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button>
+                          {isLegal(page.slug) ? (
+                            <Link href="/admin/cms/legal" className="p-2 rounded-lg hover:bg-secondary text-muted-foreground" title="Edit on the Legal Pages editor"><Edit className="h-4 w-4" /></Link>
+                          ) : (
+                            <Button variant="ghost" size="sm" onClick={() => setModal({ type: "edit", page })}><Edit className="h-4 w-4" /></Button>
+                          )}
+                          {!isLegal(page.slug) && (
+                            <Button type="button" variant="ghost" size="sm" onClick={() => handleDelete(page.slug)} className="text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -113,7 +125,7 @@ function ModalContent({ modal, setModal, onSubmit, isSubmitting, submitState, fo
             <div className="space-y-2">
               <label htmlFor="slug-input" className="block text-sm font-medium">Slug {isEdit ? "" : "*"}</label>
               {isEdit ? <Input value={modal.page.slug} disabled className="bg-secondary" /> : <Input name="slug" id="slug-input" required placeholder="about, terms, privacy-policy" />}
-              {!isEdit && <p className="text-xs text-muted-foreground">Lowercase, numbers, hyphens only.</p>}
+              {!isEdit && <p className="text-xs text-muted-foreground">Lowercase, numbers, hyphens only. Reserved: terms, privacy, faq (use the Legal Pages editor).</p>}
             </div>
             <div className="space-y-2">
               <label htmlFor="title_id" className="block text-sm font-medium">Title (Indonesian) *</label>

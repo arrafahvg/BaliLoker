@@ -59,6 +59,12 @@ export default function JobInfoStep({
 
   const regency = locations.find((l) => l.name === form.regency);
 
+  // Immediate live validation: salary min must not exceed salary max.
+  const salaryMinNum = form.salaryMin ? Number(form.salaryMin) : null;
+  const salaryMaxNum = form.salaryMax ? Number(form.salaryMax) : null;
+  const salaryRangeInvalid =
+    salaryMinNum !== null && salaryMaxNum !== null && Number.isFinite(salaryMinNum) && Number.isFinite(salaryMaxNum) && salaryMaxNum < salaryMinNum;
+
   return (
     <div className="space-y-5">
       <Field label={t("job_title")} required>
@@ -149,12 +155,13 @@ export default function JobInfoStep({
         <div className="space-y-5 rounded-2xl border border-border bg-card/40 p-4">
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label={t("salary_min")}>
-              <Input value={form.salaryMin} onChange={(e) => set("salaryMin", e.target.value)} inputMode="numeric" />
+              <Input value={form.salaryMin} onChange={(e) => set("salaryMin", e.target.value)} inputMode="numeric" aria-invalid={salaryRangeInvalid} />
             </Field>
             <Field label={t("salary_max")}>
-              <Input value={form.salaryMax} onChange={(e) => set("salaryMax", e.target.value)} inputMode="numeric" />
+              <Input value={form.salaryMax} onChange={(e) => set("salaryMax", e.target.value)} inputMode="numeric" aria-invalid={salaryRangeInvalid} />
             </Field>
           </div>
+          {salaryRangeInvalid && <Err>{t("err_salary_range")}</Err>}
 
           <div>
             <p className="mb-2 text-sm font-medium text-foreground">{t("benefit_checklist")}</p>

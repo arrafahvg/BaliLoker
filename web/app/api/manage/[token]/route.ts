@@ -17,6 +17,7 @@ export async function GET(
     .select(`
       id, slug, title, status, rejection_reason, management_token,
       publication_start, publication_end, created_at,
+      company_name,
       description, responsibilities, requirements, benefits, skills, languages,
       salary_min, salary_max, salary_visible, experience, education, positions,
       work_mode, deadline, area,
@@ -38,6 +39,7 @@ export async function GET(
     ok: true,
     job: {
       id: job.id, slug: job.slug, title: job.title, status: job.status,
+      company: job.company_name ?? "",
       rejectionReason: job.rejection_reason,
       publicationStart: job.publication_start, publicationEnd: job.publication_end,
       createdAt: job.created_at,
