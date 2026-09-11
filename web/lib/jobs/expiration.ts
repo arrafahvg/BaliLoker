@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { processQueuedNotifications } from "@/lib/email/notifications";
 
 /**
  * Scheduled maintenance automation (spec §48, §49).
@@ -21,6 +22,10 @@ export interface ExpirationResult {
   jobsExpired: number;
   jobsArchived: number;
   paymentsExpired: number;
+  /** QUEUED email notifications processed (sent / failed) this run. */
+  notificationsProcessed: number;
+  notificationsSent: number;
+  notificationsFailed: number;
   ranAt: string;
 }
 
@@ -95,10 +100,21 @@ export async function expireStalePayments(): Promise<number> {
 
 /** Runs all maintenance tasks once (idempotent — safe to run on any schedule). */
 export async function runMaintenance(): Promise<ExpirationResult> {
-  const [jobsExpired, jobsArchived, paymentsExpired] = await Promise.all([
+  const [jobsExpired, jobsArchived, paymentsExpired, notifications] = await Promise.all([
     expireDueJobs(),
     archiveOldClosedJobs(),
     expireStalePayments(),
+    // Email worker (§37): sends QUEUED notifications (inline sends that failed
+    // earlier + admin-retried rows from /admin/notifications).
+    processQueuedNotifications(),
   ]);
-  return { jobsExpired, jobsArchived, paymentsExpired, ranAt: new Date().toISOString() };
+  return {
+    jobsExpired,
+    jobsArchived,
+    paymentsExpired,
+    notificationsProcessed: notifications.processed,
+    notificationsSent: notifications.sent,
+    notificationsFailed: notifications.failed,
+    ranAt: new Date().toISOString(),
+  };
 }

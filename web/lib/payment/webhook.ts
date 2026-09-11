@@ -2,6 +2,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getProvider } from "@/lib/payment/service";
 import type { NormalizedWebhook } from "@/lib/payment/provider";
+import { sendManageLinkEmail } from "@/lib/email/notifications";
 
 /**
  * Webhook application + refund requests (spec §6, §44, §77, §78).
@@ -74,6 +75,15 @@ export async function applyWebhook(
       .update({ status: "PENDING_REVIEW" })
       .eq("id", jobId)
       .eq("status", "PENDING_PAYMENT");
+
+    // Primary manage-link email trigger (§37): payment settled. The dedupe in
+    // sendManageLinkEmail skips when the submission-time copy already went out
+    // (or retries a FAILED row).
+    try {
+      await sendManageLinkEmail(jobId);
+    } catch (err) {
+      console.error("MANAGE_LINK_EMAIL_WEBHOOK_TRIGGER_FAILED:", err);
+    }
   }
 
   // Refund finalization (§78): status row completed; job REJECTED was already
