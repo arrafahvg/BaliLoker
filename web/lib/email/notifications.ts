@@ -151,7 +151,7 @@ export async function sendManageLinkEmail(jobId: string): Promise<ManageLinkSend
     if (result.sent) {
       await supabaseAdmin
         .from("notifications")
-        .update({ status: "SENT", sent_at: new Date().toISOString(), error: null })
+        .update({ status: "SENT", sent_at: new Date().toISOString(), error: null, payload: { ...payload, subject: rendered.subject } })
         .eq("id", rowId);
       return { status: "SENT", notificationId: rowId };
     }
@@ -202,7 +202,7 @@ export async function processQueuedNotifications(limit = 20): Promise<QueuedNoti
       if (send.sent) {
         await supabaseAdmin
           .from("notifications")
-          .update({ status: "SENT", sent_at: new Date().toISOString(), error: null })
+          .update({ status: "SENT", sent_at: new Date().toISOString(), error: null, payload: { ...payload, subject: rendered.subject } })
           .eq("id", row.id);
         result.sent += 1;
       } else {

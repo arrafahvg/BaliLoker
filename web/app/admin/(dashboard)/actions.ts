@@ -13,6 +13,9 @@ import { parseJobBody, resolveTaxonomies } from "@/lib/job-validation";
 import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
 import { upsertCompany } from "@/lib/repositories/submission";
 import { LEGAL_SLUGS, parseLegalSections, serializeLegalSections } from "@/lib/legal-parse";
+import { BUILTIN_TEMPLATES, SAMPLE_VARS } from "@/lib/email/template-defaults";
+import { buildEmail } from "@/lib/email/templates";
+import { sendEmail } from "@/lib/email/resend";
 import { revalidatePath } from "next/cache";
 
 export type ModerationResult = { error?: string; success?: string };
@@ -405,6 +408,123 @@ export async function saveLegalContentAction(_: CmsPageResult, formData: FormDat
   revalidatePath("/admin/cms/pages");
   revalidatePath(`/${slug}`);
   return { success: "Legal content saved.", page: data };
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Email templates editor — spec §37/§63 (CMS-editable templates)
+   Built-in defaults in lib/email/template-defaults.ts; DB rows in
+   email_templates override per column. A missing row never breaks
+   a send.
+   ────────────────────────────────────────────────────────────── */
+
+export type EmailTemplateResult = { error?: string; success?: string };
+
+const EMAIL_TEMPLATE_KEY_RE = /^[a-z0-9_]+$/;
+
+export async function saveEmailTemplateAction(_: EmailTemplateResult, formData: FormData): Promise<EmailTemplateResult> {
+  const admin = await requireAdmin("cms");
+  const key = String(formData.get("key") ?? "").trim();
+  if (!key || !EMAIL_TEMPLATE_KEY_RE.test(key)) return { error: "A valid template key is required." };
+  if (!BUILTIN_TEMPLATES[key]) return { error: "Unknown template key." };
+
+  const subject_id = String(formData.get("subject_id") ?? "").trim();
+  const subject_en = String(formData.get("subject_en") ?? "").trim();
+  const body_id = String(formData.get("body_id") ?? "");
+  const body_en = String(formData.get("body_en") ?? "");
+  if (!subject_id || !body_id) return { error: "Indonesian subject and body are required." };
+
+  const { data: previous } = await supabaseAdmin
+    .from("email_templates")
+    .select("subject_id, subject_en, body_id, body_en")
+    .eq("key", key)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin
+    .from("email_templates")
+    .upsert(
+      {
+        key,
+        subject_id,
+        subject_en: subject_en || subject_id,
+        body_id,
+        body_en: body_en || body_id,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "key" }
+    );
+  if (error) return { error: "Failed to save template." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CHANGE_EMAIL_TEMPLATE",
+    entity: "email_template",
+    entity_id: key,
+    previous_value: previous ?? null,
+    new_value: { subject_id, subject_en: subject_en || subject_id, body_id, body_en: body_en || body_id },
+  });
+  revalidatePath("/admin/cms/email-templates");
+  return { success: "Template saved." };
+}
+
+export async function resetEmailTemplateAction(_: EmailTemplateResult, formData: FormData): Promise<EmailTemplateResult> {
+  const admin = await requireAdmin("cms");
+  const key = String(formData.get("key") ?? "").trim();
+  if (!key || !BUILTIN_TEMPLATES[key]) return { error: "Unknown template key." };
+
+  const { data: previous } = await supabaseAdmin
+    .from("email_templates")
+    .select("subject_id, subject_en, body_id, body_en")
+    .eq("key", key)
+    .maybeSingle();
+  if (!previous) return { error: "This template already uses the built-in default." };
+
+  const { error } = await supabaseAdmin.from("email_templates").delete().eq("key", key);
+  if (error) return { error: "Failed to reset template." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "RESET_EMAIL_TEMPLATE",
+    entity: "email_template",
+    entity_id: key,
+    previous_value: previous,
+  });
+  revalidatePath("/admin/cms/email-templates");
+  return { success: "Template reset to the built-in default." };
+}
+
+export async function sendEmailTemplateTestAction(_: EmailTemplateResult, formData: FormData): Promise<EmailTemplateResult> {
+  const admin = await requireAdmin("cms");
+  const key = String(formData.get("key") ?? "").trim();
+  if (!key || !BUILTIN_TEMPLATES[key]) return { error: "Unknown template key." };
+
+  // Test emails go to the logged-in admin's own address — under the free
+  // resend.dev test sender this is the only deliverable recipient.
+  const { data: adminRow } = await supabaseAdmin
+    .from("admins")
+    .select("email")
+    .eq("id", admin.id)
+    .maybeSingle();
+  if (!adminRow?.email) return { error: "Admin email not found." };
+
+  const rendered = await buildEmail(key, "id", SAMPLE_VARS);
+  const result = await sendEmail({
+    to: adminRow.email,
+    subject: `[BaliKerja TEST] ${rendered.subject}`,
+    html: rendered.html,
+    text: rendered.text,
+  });
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "SEND_TEST_EMAIL",
+    entity: "email_template",
+    entity_id: key,
+    new_value: { to: adminRow.email, sent: result.sent, error: result.sent ? null : result.error },
+  });
+  revalidatePath("/admin/notifications");
+
+  if (!result.sent) return { error: `Test send failed: ${result.error}` };
+  return { success: `Test email sent to ${adminRow.email}.` };
 }
 
 
