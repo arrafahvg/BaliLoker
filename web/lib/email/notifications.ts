@@ -16,6 +16,7 @@ import { buildEmail, type TemplateVars } from "@/lib/email/templates";
 
 const MANAGE_LINK_KEY = "job_manage_link";
 const JOB_REJECTED_KEY = "job_rejected";
+const JOB_CHANGES_KEY = "job_changes_requested";
 
 export type ManageLinkSendStatus = "SENT" | "FAILED" | "SKIPPED" | "QUEUED";
 
@@ -283,6 +284,125 @@ export async function sendJobRejectedEmail(jobId: string): Promise<JobRejectedSe
   }
 }
 
+/* ── Changes-requested notice (§14/§29) ──────────────────────────────────── */
+
+export type ChangesRequestedSendResult = { status: "SENT" | "FAILED" | "SKIPPED" | "QUEUED"; notificationId?: string; error?: string };
+
+interface ChangesRequestedPayload {
+  job_id: string;
+  job_title: string;
+  requester_note: string;
+  management_token: string;
+  contact_name: string;
+}
+
+/** Render the changes-requested email from its payload vars. */
+function renderChangesRequestedEmail(payload: ChangesRequestedPayload) {
+  const vars: TemplateVars = {
+    job_title: payload.job_title,
+    requester_note: payload.requester_note || "",
+    manage_url: `${process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? ""}/manage/job/${payload.management_token}`,
+    contact_name: payload.contact_name || "Pemberi Kerja",
+    site_name: "BaliKerja",
+  };
+  return buildEmail(JOB_CHANGES_KEY, "id", vars);
+}
+
+/**
+ * Notify the employer that an admin requested changes on their pending job,
+ * with the management link to edit and resubmit. One notice per request.
+ * Never throws — callers invoke it fire-and-safe.
+ */
+export async function sendJobChangesRequestedEmail(jobId: string, note: string): Promise<ChangesRequestedSendResult> {
+  try {
+    const { data: job } = await supabaseAdmin
+      .from("jobs")
+      .select("id, title, management_token")
+      .eq("id", jobId)
+      .maybeSingle();
+    if (!job) return { status: "SKIPPED", error: "JOB_NOT_FOUND" };
+
+    const { data: submission } = await supabaseAdmin
+      .from("job_submissions")
+      .select("contact_email, contact_name")
+      .eq("job_id", jobId)
+      .maybeSingle();
+    if (!submission?.contact_email) return { status: "SKIPPED", error: "NO_CONTACT_EMAIL" };
+
+    const recipient = submission.contact_email;
+    const payload: ChangesRequestedPayload = {
+      job_id: jobId,
+      job_title: job.title,
+      requester_note: note || "",
+      management_token: job.management_token,
+      contact_name: submission.contact_name || "",
+    };
+
+    // Dedupe: one changes-requested notice per job.
+    const { data: existing } = await supabaseAdmin
+      .from("notifications")
+      .select("id, status")
+      .eq("template_key", JOB_CHANGES_KEY)
+      .eq("recipient", recipient)
+      .eq("payload->>job_id", jobId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (existing?.status === "SENT") {
+      return { status: "SKIPPED", notificationId: existing.id, error: "ALREADY_SENT" };
+    }
+
+    let rowId: string;
+    if (existing?.id) {
+      rowId = existing.id;
+      await supabaseAdmin
+        .from("notifications")
+        .update({ status: "QUEUED", error: null, sent_at: null, payload })
+        .eq("id", rowId);
+    } else {
+      const { data: inserted, error: insertError } = await supabaseAdmin
+        .from("notifications")
+        .insert({
+          channel: "email",
+          recipient,
+          template_key: JOB_CHANGES_KEY,
+          payload,
+          status: "QUEUED",
+        })
+        .select("id")
+        .single();
+      if (insertError || !inserted) {
+        return { status: "FAILED", error: `ENQUEUE_FAILED: ${insertError?.message ?? "unknown"}` };
+      }
+      rowId = inserted.id;
+    }
+
+    if (!isEmailConfigured()) {
+      await markFailed(rowId, "EMAIL_NOT_CONFIGURED");
+      return { status: "FAILED", notificationId: rowId, error: "EMAIL_NOT_CONFIGURED" };
+    }
+
+    const rendered = await renderChangesRequestedEmail(payload);
+    const result = await sendEmail({ to: recipient, subject: rendered.subject, html: rendered.html, text: rendered.text });
+
+    if (result.sent) {
+      await supabaseAdmin
+        .from("notifications")
+        .update({ status: "SENT", sent_at: new Date().toISOString(), error: null, payload: { ...payload, subject: rendered.subject } })
+        .eq("id", rowId);
+      return { status: "SENT", notificationId: rowId };
+    }
+
+    await markFailed(rowId, result.error);
+    return { status: "FAILED", notificationId: rowId, error: result.error };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : "UNKNOWN_ERROR";
+    console.error("CHANGES_REQUESTED_EMAIL_FAILED:", error);
+    return { status: "FAILED", error };
+  }
+}
+
 export interface QueuedNotificationsResult {
   processed: number;
   sent: number;
@@ -320,6 +440,8 @@ export async function processQueuedNotifications(limit = 20): Promise<QueuedNoti
         rendered = await renderManageLinkEmail(payload as unknown as ManageLinkPayload);
       } else if (row.template_key === JOB_REJECTED_KEY) {
         rendered = await renderJobRejectedEmail(payload as unknown as JobRejectedPayload);
+      } else if (row.template_key === JOB_CHANGES_KEY) {
+        rendered = await renderChangesRequestedEmail(payload as unknown as ChangesRequestedPayload);
       } else {
         await markFailed(row.id, `UNKNOWN_TEMPLATE_KEY:${row.template_key}`);
         result.failed += 1;

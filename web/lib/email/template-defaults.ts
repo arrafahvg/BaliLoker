@@ -56,6 +56,22 @@ export const BUILTIN_TEMPLATES: Record<string, EmailTemplate> = {
 <p>Your payment will be refunded to your account <strong>immediately</strong> or within <strong>2×24 hours</strong> of this notice.</p>
 <p>Thank you,<br />The {{site_name}} Team</p>`,
   },
+  job_changes_requested: {
+    subjectId: `Perubahan diperlukan untuk lowongan "{{job_title}}"`,
+    subjectEn: `Changes requested for your job "{{job_title}}"`,
+    bodyId: `<p>Halo {{contact_name}},</p>
+<p>Sebelum lowongan Anda <strong>{{job_title}}</strong> dapat disetujui, admin meminta beberapa perbaikan.</p>
+<p><strong>Catatan admin:</strong> {{requester_note}}</p>
+<p>Silakan buka tautan kelola di bawah, perbaiki lowongan sesuai catatan, lalu kirim ulang untuk ditinjau kembali:</p>
+<p><a href="{{manage_url}}">{{manage_url}}</a></p>
+<p>Terima kasih,<br />Tim {{site_name}}</p>`,
+    bodyEn: `<p>Hello {{contact_name}},</p>
+<p>Before your job <strong>{{job_title}}</strong> can be approved, the admin has requested a few changes.</p>
+<p><strong>Admin note:</strong> {{requester_note}}</p>
+<p>Open the management link below, update the listing per the note, then resubmit for a fresh review:</p>
+<p><a href="{{manage_url}}">{{manage_url}}</a></p>
+<p>Thank you,<br />The {{site_name}} Team</p>`,
+  },
 };
 
 /** Display metadata per template key (labels + editable placeholders). */
@@ -70,6 +86,11 @@ export const TEMPLATE_META: Record<string, { label: string; description: string;
     description: "Sent to the employer when their job is rejected during moderation or review, and their payment is being refunded.",
     placeholders: ["{{job_title}}", "{{rejection_reason}}", "{{contact_name}}", "{{site_name}}"],
   },
+  job_changes_requested: {
+    label: "Job changes requested",
+    description: "Sent to the employer when an admin requests changes for a pending job, with the management link to edit and resubmit.",
+    placeholders: ["{{job_title}}", "{{requester_note}}", "{{manage_url}}", "{{contact_name}}", "{{site_name}}"],
+  },
 };
 
 /** Sample variables for the "send test email" preview. */
@@ -77,6 +98,7 @@ export const SAMPLE_VARS: TemplateVars = {
   job_title: "Barista — Kafe Contoh Canggu",
   manage_url: "https://balikerja.id/manage/job/contoh-token-12345",
   rejection_reason: "Konten melanggar kebijakan platform (spam)",
+  requester_note: "Mohon perbaiki deskripsi lowongan dan cantumkan rentang gaji yang wajar.",
   contact_name: "Pemberi Kerja",
   site_name: "BaliKerja",
 };

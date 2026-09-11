@@ -123,8 +123,11 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
   ];
 
   const canNext = () => {
+    const salaryMinNum = form.salaryMin ? Number(form.salaryMin) : null;
+    const salaryMaxNum = form.salaryMax ? Number(form.salaryMax) : null;
+    const salaryOk = !(salaryMinNum !== null && salaryMaxNum !== null && salaryMaxNum < salaryMinNum);
     if (step === 0)
-      return !!form.title && !!form.company && !!form.categorySlug && !!form.type && !!form.regency && plainTextLength(form.description) >= 30;
+      return salaryOk && !!form.title && !!form.company && !!form.categorySlug && !!form.type && !!form.regency && plainTextLength(form.description) >= 30;
     if (step === 1) {
       const hasApply = form.applyMethods.length > 0 &&
         (form.applyMethods.includes("wa") ? form.whatsapp.trim().length >= 9 : true) &&
@@ -160,6 +163,12 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
       setVerifyingTurnstile(true);
       const turnstileToken = await turnstile.getToken();
       setVerifyingTurnstile(false);
+      // Consume the token immediately: Cloudflare tokens are single-use (they
+      // are invalidated on the server once *verified*, even when the submit
+      // then fails for a business reason like SALARY_RANGE). Clearing it now
+      // forces the next submit to re-solve instead of reusing a used token
+      // (which caused intermittent TURNSTILE_FAILED on a retry).
+      turnstile.reset();
       const send = async (token: string | undefined) =>
         fetch("/api/post-job", {
           method: "POST",
@@ -210,6 +219,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
         setVerifyingTurnstile(true);
         const retryToken = await turnstile.getToken();
         setVerifyingTurnstile(false);
+        turnstile.reset(); // single-use — never reuse the retry token either
         const retryRes = await send(retryToken);
         data = await retryRes.json();
         if (retryRes.ok) {

@@ -13,6 +13,7 @@ interface Props {
   token: string;
   job: {
     id: string; title: string; description: string;
+    company: string;
     responsibilities: string[]; requirements: string[]; benefits: string[];
     skills: string[]; languages: string[];
     salaryMin: number | string; salaryMax: number | string; salaryVisible: boolean;
@@ -34,6 +35,7 @@ export default function EditJobForm({ token, job, categories, types, locations }
   const { t } = useLang();
   const router = useRouter();
   const [title, setTitle] = useState(job.title);
+  const [company, setCompany] = useState(job.company ?? "");
   const [description, setDescription] = useState(job.description);
   const [responsibilities, setResponsibilities] = useState(toLines(job.responsibilities));
   const [requirements, setRequirements] = useState(toLines(job.requirements));
@@ -66,7 +68,7 @@ export default function EditJobForm({ token, job, categories, types, locations }
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          company: "",
+          company,
           description,
           responsibilities: textList(responsibilities),
           requirements: textList(requirements),
@@ -118,7 +120,7 @@ export default function EditJobForm({ token, job, categories, types, locations }
         <Input value={title} onChange={(e) => setTitle(e.target.value)} />
       </Field>
       <Field label={t("company_name")} required>
-        <Input value="" disabled placeholder={t("edit_company_locked")} />
+        <Input value={company} onChange={(e) => setCompany(e.target.value)} placeholder={t("company_name")} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("category")} required>

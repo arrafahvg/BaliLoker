@@ -16,7 +16,7 @@ import { LEGAL_SLUGS, parseLegalSections, serializeLegalSections } from "@/lib/l
 import { BUILTIN_TEMPLATES, SAMPLE_VARS } from "@/lib/email/template-defaults";
 import { buildEmail } from "@/lib/email/templates";
 import { sendEmail } from "@/lib/email/resend";
-import { sendJobRejectedEmail } from "@/lib/email/notifications";
+import { sendJobRejectedEmail, sendJobChangesRequestedEmail } from "@/lib/email/notifications";
 import { revalidatePath } from "next/cache";
 
 export type ModerationResult = { error?: string; success?: string };
@@ -132,6 +132,14 @@ export async function requestChanges(_: ModerationResult, formData: FormData): P
     .update({ status: "CHANGES_REQUESTED", reviewed_by: admin.id, reviewed_at: new Date().toISOString(), rejection_reason: note })
     .eq("id", jobId).eq("status", "PENDING_REVIEW").select("id").maybeSingle();
   if (updateError || !updated) return { error: "The job could not be updated. Please refresh and try again." };
+
+  // Notify the employer that changes were requested, with the management link
+  // to edit and resubmit. Fire-and-safe — never blocks the moderation action.
+  try {
+    await sendJobChangesRequestedEmail(jobId, note);
+  } catch (err) {
+    console.error("CHANGES_REQUESTED_EMAIL_TRIGGER_FAILED:", err);
+  }
 
   await supabaseAdmin.from("audit_logs").insert({
     admin_id: admin.id, action: "REQUEST_CHANGES", entity: "job", entity_id: jobId,
