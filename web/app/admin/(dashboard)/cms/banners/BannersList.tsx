@@ -122,10 +122,10 @@ function BannerImageUpload({ value, onChange }: { value: string; onChange: (url:
         </div>
       )}
 
-      {state.phase === "done" && (
+      {value ? (
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={state.url} alt="Banner preview" className="h-16 w-full rounded-lg object-cover border border-border" />
+          <img src={value} alt="Banner preview" className="h-16 w-full rounded-lg object-cover border border-border" />
           <button
             type="button"
             onClick={() => {
@@ -134,23 +134,42 @@ function BannerImageUpload({ value, onChange }: { value: string; onChange: (url:
               setState({ phase: "idle" });
             }}
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-destructive hover:bg-destructive/10"
-            aria-label="Remove uploaded banner image"
+            aria-label="Remove banner image"
           >
             <XCircle className="h-4 w-4" />
           </button>
         </div>
-      )}
-
-      {state.phase === "idle" && (
-        <p className="text-xs text-muted-foreground">Upload an image (JPG/PNG/WebP, max 3 MB). 1200×300 recommended.</p>
-      )}
-      {state.phase === "error" && (
+      ) : state.phase === "uploading" ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
+            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${state.progress}%` }} />
+          </div>
+          <span className="w-10 text-right font-medium">{state.progress}%</span>
+        </div>
+      ) : state.phase === "error" ? (
         <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
           <XCircle className="h-4 w-4 shrink-0" />
           <span>{state.message}</span>
           <button type="button" onClick={() => setState({ phase: "idle" })} className="ml-auto text-xs font-semibold underline">Dismiss</button>
         </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">Upload an image (JPG/PNG/WebP, max 3 MB) or paste an image URL. 1200×300 recommended.</p>
       )}
+
+      {/* Manual image URL — alternative to the file upload, same live preview. */}
+      <div className="flex items-center gap-2">
+        <span className="shrink-0 text-xs text-muted-foreground">or paste URL:</span>
+        <Input
+          type="url"
+          placeholder="https://… (image URL)"
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setState({ phase: "idle" });
+          }}
+        />
+      </div>
     </div>
   );
 }

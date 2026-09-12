@@ -393,6 +393,8 @@ create table if not exists public.announcement_banners (
   is_active   boolean not null default true,
   speed       text not null default 'normal',
   style       text not null default 'default',
+  bg_color    text,                                -- custom ticker background (#hex) — null = style preset
+  text_color  text,                                -- custom ticker text color (#hex) — null = inherit
   starts_at   timestamptz,
   ends_at     timestamptz,
   created_at  timestamptz not null default now(),
