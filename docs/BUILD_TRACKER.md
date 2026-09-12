@@ -1183,3 +1183,29 @@ pm run build succeeds |
 - New i18n keys (id+en): redirecting_title, redirecting_payment, redirect_fallback_hint, continue_payment, payment_start_failed, retry_payment.
 
 **Validation:** npm run build PASS (compile + lint + types). Sandbox E2E pending owner test on slow connection.
+
+### Cloudflare (Workers + Assets) migration — parallel deploy (2026-09-12)
+
+**Goal:** provide a free, commercial-use-legal hosting alternative to Vercel Hobby, using the Cloudflare CLI. Vercel prod + staging and Supabase are unchanged and stay live; this is a parallel deploy.
+
+**Done (via `web/`):**
+| Item | Status | Note |
+|------|--------|------|
+| Install adapter | DONE | `@opennextjs/cloudflare@1.20.6` + `wrangler@4.131.1` as devDeps |
+| `wrangler.jsonc` | DONE | worker `balikerja`, assets binding, image-opt binding, self-reference service, `vars` (non-secret runtime config), cron `15 3 * * *` |
+| `open-next.config.ts` | DONE | default config; R2 incremental cache commented out (account R2 not yet enabled) |
+| Build/deploy scripts | DONE | `build:cf`, `preview:cf`, `deploy:cf` (build → inject scheduled → deploy) |
+| Cron scheduled handler | DONE | `scripts/inject-scheduled.mjs` post-build-injects a `scheduled()` handler that self-fetches `/api/cron/maintenance` with `CRON_SECRET` (Cloudflare cron fires `scheduled()`, not an HTTP GET) |
+| Image optimization | DONE | adapter adds `_next/image` / `cdn-cgi/image` handling; remotePatterns already allow supabase |
+| Runtime secrets | DONE | `wrangler secret put`: SUPABASE_SERVICE_ROLE_KEY, MIDTRANS_SERVER_KEY, MIDTRANS_CLIENT_KEY, TURNSTILE_SECRET_KEY, RESEND_API_KEY, CRON_SECRET (sourced from `web/.env.local`, never committed) |
+| Deploy | DONE | live at `https://balikerja.arrafahvega.workers.dev`; cron trigger deployed; homepage, /jobs, /pricing, /guide, robots.txt, sitemap.xml all HTTP 200; `/api/cron/maintenance` rejects bad secret (401) |
+
+**Owner follow-up (off-page / manual — code can't do these):**
+| # | Item | Owner action |
+|---|------|--------------|
+| 1 | Enable R2 | Turn on R2 in Cloudflare dashboard (free, 10 GB), then I re-enable the R2 incremental cache in `open-next.config.ts` + add the bucket to `wrangler.jsonc` |
+| 2 | Midtrans | Flip to production + confirm webhook/finish URLs for the new host (owner handles) |
+| 3 | Custom domain | Owner moves/registers domain in Cloudflare; then set `PUBLIC_URL` (and `NEXT_PUBLIC_SITE_URL` at build) to the final domain, rebuild, redeploy |
+| 4 | Vercel removal | Keep Vercel live as fallback until domain switch is verified; remove afterwards |
+
+**Validation:** `npm run build:cf` PASS; worker deployed via `npm run deploy:cf`; live edge returns 200 on public routes.

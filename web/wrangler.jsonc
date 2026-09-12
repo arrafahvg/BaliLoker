@@ -1,0 +1,34 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "balikerja",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-09-01",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			// Self-reference service binding, the service name must match the worker name
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "balikerja"
+		}
+	],
+	"images": {
+		// Enable image optimization (Next Image loader)
+		"binding": "IMAGES"
+	},
+	"vars": {
+		// Non-secret runtime config. Real secrets are set via `wrangler secret put`
+		// (not stored in this file) — see the deploy note in docs/BUILD_TRACKER.md.
+		"MIDTRANS_ENVIRONMENT": "sandbox",
+		"PAYMENT_PROVIDER": "midtrans",
+		"EMAIL_FROM": "BaliKerja <no-reply@balikerja.com>",
+		"PUBLIC_URL": "https://balikerja.arrafahvega.workers.dev"
+	},
+	"triggers": {
+		// Mirrors the previous Vercel cron (daily 03:15) -> /api/cron/maintenance
+		"crons": ["15 3 * * *"]
+	}
+}
