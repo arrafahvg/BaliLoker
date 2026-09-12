@@ -23,13 +23,13 @@ export default async function SeoContentSection() {
         <div className="container-page py-10 sm:py-14">
           <div className="mx-auto max-w-3xl space-y-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
             <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Jobs in Bali — Find New Job Vacancies Every Day
+              Jobs in Bali: Find New Job Vacancies Every Day
             </h2>
             <p>
               BaliKerja is a public job portal for Bali that lists the latest job vacancies
               (loker Bali) across the island. From hospitality and tourism to F&amp;B,
               IT, retail, design and more, employers post their open positions and you
-              can apply directly via WhatsApp, email or the employer&apos;s link — free of
+              can apply directly via WhatsApp, email or the employer&apos;s link, free of
               charge and without the need to register.
             </p>
             <p>
@@ -45,7 +45,7 @@ export default async function SeoContentSection() {
               Looking for a role?{" "}
               <Link href="/jobs" className="font-medium text-primary hover:underline">Browse all jobs in Bali</Link> or filter by your industry through the{" "}
               <Link href="/categories" className="font-medium text-primary hover:underline">job categories</Link>. Hiring?{" "}
-              <Link href="/post-job" className="font-medium text-primary hover:underline">Post a job from Rp5,000</Link> and reach local talent — see our{" "}
+              <Link href="/post-job" className="font-medium text-primary hover:underline">Post a job from Rp5,000</Link> and reach local talent. See our{" "}
               <Link href="/guide" className="font-medium text-primary hover:underline">quick guide</Link> to get started.
             </p>
           </div>
@@ -59,13 +59,13 @@ export default async function SeoContentSection() {
       <div className="container-page py-10 sm:py-14">
         <div className="mx-auto max-w-3xl space-y-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
           <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Lowongan Kerja di Bali — Cari Loker Bali Terbaru Setiap Hari
+            Lowongan Kerja di Bali: Cari Loker Bali Terbaru Setiap Hari
           </h2>
           <p>
             BaliKerja adalah portal lowongan kerja publik untuk Bali yang menghimpun
             lowongan kerja (loker) terbaru dari berbagai perusahaan di seluruh pulau.
             Mulai dari hospitality &amp; pariwisata, F&amp;B, IT, retail, desain kreatif,
-            hingga pekerjaan kantoran — setiap lowongan sudah diperiksa admin sebelum
+            hingga pekerjaan kantoran. Setiap lowongan sudah diperiksa admin sebelum
             tayang, dan Anda bisa melamar langsung lewat WhatsApp, email, atau tautan
             pemberi kerja. Gratis 100% untuk pencari kerja, tanpa registrasi.
           </p>
@@ -84,7 +84,7 @@ export default async function SeoContentSection() {
             <Link href="/jobs" className="font-medium text-primary hover:underline">Lihat semua lowongan kerja di Bali</Link>, telusuri per{" "}
             <Link href="/categories" className="font-medium text-primary hover:underline">kategori pekerjaan</Link>, atau jelajahi lowongan per{" "}
             <Link href="/locations/badung" className="font-medium text-primary hover:underline">wilayah dan kabupaten di Bali</Link>. Ingin memasang lowongan?{" "}
-            <Link href="/post-job" className="font-medium text-primary hover:underline">Pasang mulai Rp5.000</Link> dan jangkau pencari kerja lokal — baca{" "}
+            <Link href="/post-job" className="font-medium text-primary hover:underline">Pasang mulai Rp5.000</Link> dan jangkau pencari kerja lokal. Baca{" "}
             <Link href="/guide" className="font-medium text-primary hover:underline">panduan singkat</Link> untuk memulai.
           </p>
         </div>

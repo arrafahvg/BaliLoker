@@ -6,7 +6,16 @@
 ---
 ---
 
-## On-page SEO hardening for BaliKerja (2026-09-12)
+## Homepage copywriting: em-dash removal + staging promotion (2026-09-12)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | No em-dash in main-page copy | DONE | Removed all `—` from user-facing homepage copy: `web/app/page.tsx` metadata titles (×3, now `BaliKerja \| Lowongan Kerja di Bali`), `web/components/home/how-it-works.tsx` card descriptions (id+en, commas), and `web/components/home/seo-content-section.tsx` headings/paragraphs (colons/sentences, id+en). Code comments and non-homepage pages (admin, pricing, post-job flows) intentionally untouched. |
+| 2 | Staging promoted to match production | DONE | `staging` had no unique commits (`git log main..origin/staging` empty); fast-forwarded `origin/staging` to `main` via `git push origin main:staging`. No PENDING entry in `docs/DEPLOY_TRACKER.md` needed (no staging-only commits; promotion ledger tracks staging→production only). |
+| 3 | Validation | PASS | `npx tsc --noEmit` clean; `npm run build` passes; homepage files re-scanned, 0 em-dashes in user-facing copy. |
+
+---
+
 
 Goal: maximize organic + AI-assistant (Gemini/ChatGPT) visibility for "lowongan kerja di Bali" / "loker Bali" once `bali-kerja.com` is the live domain. Everything runs in the production Next.js app (`web/`).
 

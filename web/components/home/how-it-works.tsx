@@ -12,8 +12,8 @@ export default function HowItWorksSection() {
       icon: UserSearch,
       title: t("howitworks_seekers"),
       desc: lang === "id"
-        ? "Cari lowongan dan lamar langsung lewat WhatsApp, email, atau tautan pemberi kerja — gratis, tanpa registrasi."
-        : "Search vacancies and apply directly via WhatsApp, email, or the employer's link — free, no registration.",
+        ? "Cari lowongan dan lamar langsung lewat WhatsApp, email, atau tautan pemberi kerja, gratis dan tanpa registrasi."
+        : "Search vacancies and apply directly via WhatsApp, email, or the employer's link, free and no registration.",
       cta: t("guide_seekers_cta"),
     },
     {
