@@ -22,7 +22,7 @@
 	"vars": {
 		// Non-secret runtime config. Real secrets are set via `wrangler secret put`
 		// (not stored in this file) — see the deploy note in docs/BUILD_TRACKER.md.
-		"MIDTRANS_ENVIRONMENT": "sandbox",
+		"MIDTRANS_ENVIRONMENT": "production",
 		"PAYMENT_PROVIDER": "midtrans",
 		"EMAIL_FROM": "BaliKerja <no-reply@balikerja.com>",
 		"PUBLIC_URL": "https://balikerja.arrafahvega.workers.dev"

@@ -1209,3 +1209,21 @@ pm run build succeeds |
 | 4 | Vercel removal | Keep Vercel live as fallback until domain switch is verified; remove afterwards |
 
 **Validation:** `npm run build:cf` PASS; worker deployed via `npm run deploy:cf`; live edge returns 200 on public routes.
+
+### Cloudflare migration — secrets fix (2026-09-12, follow-up)
+
+**Problem found after login:** `/admin` and `post-job` threw Application errors while public pages worked, because `web/.env.local` contained **redacted `[SENSITIVE]` placeholder values** for `SUPABASE_SERVICE_ROLE_KEY`, `MIDTRANS_*`, `TURNSTILE_SECRET_KEY`, `CRON_SECRET`, `MIDTRANS_ENVIRONMENT`, `PAYMENT_PROVIDER`. Those placeholders were uploaded to the Cloudflare worker (service-role key = literal `[SENSITIVE]`), so server-side Supabase calls returned 401.
+
+**Fix:** replaced placeholders in gitignored `web/.env.local` with real **Production** values and re-uploaded worker secrets; removed the invalid Turnstile placeholder; set `MIDTRANS_ENVIRONMENT=production`.
+| Item | Status | Note |
+|------|--------|------|
+| `SUPABASE_SERVICE_ROLE_KEY` | DONE | real prod JWT (219 chars); REST check returns 200 |
+| `MIDTRANS_SERVER_KEY` / `MIDTRANS_CLIENT_KEY` | DONE | prod values |
+| `CRON_SECRET` | DONE | fresh random value (worker self-consistent) |
+| `RESEND_API_KEY` | DONE | real |
+| `TURNSTILE_SECRET_KEY` | REMOVED (pending) | placeholder deleted so siteverify skips (dev mode); re-upload real key when provided by owner |
+| Live checks | DONE | `/admin` 200, `/post-job` 200, `/` 200, `/api/payments/create` 405 (route loads) |
+
+**Validation:** service-role REST 200; redeployed (Version `3bf6f38a`).
+
+**Owner follow-up:** paste real `TURNSTILE_SECRET_KEY` to re-enable anti-spam bot protection.
