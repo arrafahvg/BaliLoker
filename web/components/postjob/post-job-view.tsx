@@ -42,6 +42,7 @@ export interface PostForm {
   logoUrl: string;
   whatsapp: string;
   email: string;
+  applyUrl: string;
   applyMethods: string[];
   contactName: string;
   contactEmail: string;
@@ -78,6 +79,7 @@ const emptyForm: PostForm = {
   logoUrl: "",
   whatsapp: "",
   email: "",
+  applyUrl: "",
   applyMethods: ["wa"],
   contactName: "",
   contactEmail: "",
@@ -131,7 +133,8 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
     if (step === 1) {
       const hasApply = form.applyMethods.length > 0 &&
         (form.applyMethods.includes("wa") ? form.whatsapp.trim().length >= 9 : true) &&
-        (form.applyMethods.includes("email") ? /.+@.+\..+/.test(form.email) : true);
+        (form.applyMethods.includes("email") ? /.+@.+\..+/.test(form.email) : true) &&
+        (form.applyMethods.includes("external") ? /^https?:\/\//.test(form.applyUrl.trim()) : true);
       return hasApply && !!form.contactName && /.+@.+\..+/.test(form.contactEmail) && form.contactPhone.trim().length >= 9;
     }
     if (step === 2) return !!form.pkgId;
@@ -201,7 +204,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
           applyMethods: form.applyMethods,
           applyWhatsapp: form.applyMethods.includes("wa") ? form.whatsapp : "",
           applyEmail: form.applyMethods.includes("email") ? form.email : "",
-          applyUrl: "",
+          applyUrl: form.applyMethods.includes("external") ? form.applyUrl.trim() : "",
           applyWeb: form.applyMethods.includes("web"),
           packageCode: form.pkgId,
           contactName: form.contactName,

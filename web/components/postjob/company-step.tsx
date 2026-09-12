@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, CheckCircle2, Globe, Loader2, Mail, MessageCircle, ShieldAlert, XCircle } from "lucide-react";
+import { Check, CheckCircle2, Globe, Link2, Loader2, Mail, MessageCircle, ShieldAlert, XCircle } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -119,6 +119,7 @@ function LogoUpload({ value, onChange }: { value: string; onChange: (url: string
 const methods: { key: string; label: string; tKey: string; descKey: string; icon: typeof Globe }[] = [
   { key: "wa", label: "WhatsApp", tKey: "whatsapp", descKey: "apply_method_whatsapp_desc", icon: MessageCircle },
   { key: "email", label: "Email", tKey: "email", descKey: "apply_method_email_desc", icon: Mail },
+  { key: "external", label: "External Link", tKey: "apply_method_external", descKey: "apply_method_external_desc", icon: Link2 },
   { key: "web", label: "Website / External", tKey: "apply_method_web", descKey: "apply_method_web_desc", icon: Globe },
 ];
 
@@ -231,6 +232,13 @@ export default function CompanyStep({
         <Field label={t("email")}>
           <Input value={form.email} onChange={(e) => set("email", e.target.value)} type="email" placeholder="hr@perusahaan.com" />
           {showErrors && !emailOk(form.email) && <Err>{t("err_email")}</Err>}
+        </Field>
+      )}
+
+      {form.applyMethods.includes("external") && (
+        <Field label={`${t("apply_method_external")} URL`}>
+          <Input value={form.applyUrl} onChange={(e) => set("applyUrl", e.target.value)} type="url" placeholder="https://karier.perusahaan.com / glints.com / …" />
+          {showErrors && !/^https?:\/\//.test(form.applyUrl.trim()) && <Err>{t("err_apply_url")}</Err>}
         </Field>
       )}
 

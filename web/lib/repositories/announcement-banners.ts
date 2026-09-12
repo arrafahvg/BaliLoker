@@ -18,10 +18,17 @@ export type PublicAnnouncement = {
   linkUrl: string | null;
   speed: "slow" | "normal" | "fast";
   style: "default" | "highlight" | "urgent";
+  bgColor: string | null;
+  textColor: string | null;
 };
 
 export const ANNOUNCEMENT_SPEEDS: string[] = ["slow", "normal", "fast"];
 export const ANNOUNCEMENT_STYLES: string[] = ["default", "highlight", "urgent"];
+
+/** #rgb, #rgba, #rrggbb or #rrggbbaa. */
+export function isHexColor(v: string | null | undefined): v is string {
+  return typeof v === "string" && /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v.trim());
+}
 
 /** Returns active announcements within their (optional) schedule window. */
 export async function getPublicAnnouncements(lang: Lang = "id"): Promise<PublicAnnouncement[]> {
@@ -29,7 +36,7 @@ export async function getPublicAnnouncements(lang: Lang = "id"): Promise<PublicA
 
   const { data, error } = await supabase
     .from("announcement_banners")
-    .select("id, text_id, text_en, link_url, speed, style, starts_at, ends_at")
+    .select("id, text_id, text_en, link_url, speed, style, bg_color, text_color, starts_at, ends_at")
     .eq("is_active", true)
     .order("created_at", { ascending: true });
 
@@ -46,6 +53,8 @@ export async function getPublicAnnouncements(lang: Lang = "id"): Promise<PublicA
     link_url: string | null;
     speed: string;
     style: string;
+    bg_color: string | null;
+    text_color: string | null;
     starts_at: string | null;
     ends_at: string | null;
   }[];
@@ -64,6 +73,8 @@ export async function getPublicAnnouncements(lang: Lang = "id"): Promise<PublicA
       linkUrl: row.link_url || null,
       speed: ANNOUNCEMENT_SPEEDS.includes(row.speed) ? (row.speed as "slow" | "normal" | "fast") : "normal",
       style: ANNOUNCEMENT_STYLES.includes(row.style) ? (row.style as "default" | "highlight" | "urgent") : "default",
+      bgColor: isHexColor(row.bg_color) ? row.bg_color : null,
+      textColor: isHexColor(row.text_color) ? row.text_color : null,
     });
   }
   return result;

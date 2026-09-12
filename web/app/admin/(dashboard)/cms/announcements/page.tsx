@@ -15,7 +15,7 @@ export default async function AnnouncementsPage() {
 
   const { data: rows, error } = await supabaseAdmin
     .from("announcement_banners")
-    .select("id, text_id, text_en, link_url, is_active, speed, style, starts_at, ends_at, created_at")
+    .select("id, text_id, text_en, link_url, is_active, speed, style, bg_color, text_color, starts_at, ends_at, created_at")
     .order("created_at", { ascending: false });
   if (error) throw new Error(`ANNOUNCEMENTS_FAILED: ${error.message}`);
 
@@ -27,6 +27,8 @@ export default async function AnnouncementsPage() {
     isActive: a.is_active,
     speed: a.speed,
     style: a.style,
+    bgColor: a.bg_color ?? "",
+    textColor: a.text_color ?? "",
     startsAt: a.starts_at,
     endsAt: a.ends_at,
     createdAt: a.created_at,

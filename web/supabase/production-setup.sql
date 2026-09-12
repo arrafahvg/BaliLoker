@@ -1,4 +1,4 @@
--- ==============================================================================
+﻿-- ==============================================================================
 -- BaliKerja - PRODUCTION database one-shot setup
 -- ------------------------------------------------------------------------------
 -- Created 2026-09-09. Paste this ENTIRE file into the target (fresh) project's
@@ -25,7 +25,7 @@
 
 /* =============================== schema.sql =============================== */
 -- ===========================================================================
--- BaliKerja — Supabase schema (docs/BALI_KERJA_BUILD_SPEC.md §47)
+-- BaliKerja â€” Supabase schema (docs/BALI_KERJA_BUILD_SPEC.md Â§47)
 -- Run in Supabase SQL Editor (or `supabase db push`). Idempotent-ish: uses
 -- CREATE IF NOT EXISTS semantics where supported.
 -- ===========================================================================
@@ -44,8 +44,8 @@ do $$ begin
     'PENDING_REVIEW',   -- paid, awaiting admin moderation
     'PUBLISHED',        -- live
     'REJECTED',         -- rejected by admin (payment auto-refunded)
-    'CHANGES_REQUESTED', -- admin returned for edits (§29)
-    'EXPIRED',          -- publication_end reached (§48)
+    'CHANGES_REQUESTED', -- admin returned for edits (Â§29)
+    'EXPIRED',          -- publication_end reached (Â§48)
     'REMOVED'           -- hidden/deleted by admin (kept for records)
   );
 exception when duplicate_object then null; end $$;
@@ -76,7 +76,7 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 -- ---------------------------------------------------------------------------
--- Admins (§45). Supabase Auth (auth.users) owns credentials + sessions;
+-- Admins (Â§45). Supabase Auth (auth.users) owns credentials + sessions;
 -- `admins` maps an auth user to an internal role. Login is denied unless a
 -- row exists here (enforced in app + RLS below).
 -- ---------------------------------------------------------------------------
@@ -103,12 +103,12 @@ create table if not exists public.admin_sessions (
 create index if not exists idx_admin_sessions_admin on public.admin_sessions(admin_id);
 
 -- ---------------------------------------------------------------------------
--- Companies (§31, §56 duplicate detection by normalized name+phone)
+-- Companies (Â§31, Â§56 duplicate detection by normalized name+phone)
 -- ---------------------------------------------------------------------------
 create table if not exists public.companies (
   id            uuid primary key default gen_random_uuid(),
   name          text not null,
-  name_normalized text not null,             -- lower(trim(name)) for dup detection (§56)
+  name_normalized text not null,             -- lower(trim(name)) for dup detection (Â§56)
   description   text not null default '',
   logo_url      text,
   website       text,
@@ -123,7 +123,7 @@ create unique index if not exists idx_companies_dup
   on public.companies(name_normalized, coalesce(contact_phone, ''));
 
 -- ---------------------------------------------------------------------------
--- Taxonomy: categories, locations (regencies + areas), job types (§19–20)
+-- Taxonomy: categories, locations (regencies + areas), job types (Â§19â€“20)
 -- ---------------------------------------------------------------------------
 create table if not exists public.job_categories (
   id          uuid primary key default gen_random_uuid(),
@@ -155,7 +155,7 @@ create table if not exists public.job_types (
 );
 
 -- ---------------------------------------------------------------------------
--- Packages (§3). Prices/durations CMS-configurable via this table (§54).
+-- Packages (Â§3). Prices/durations CMS-configurable via this table (Â§54).
 -- ---------------------------------------------------------------------------
 create table if not exists public.job_packages (
   id              uuid primary key default gen_random_uuid(),
@@ -178,14 +178,14 @@ create table if not exists public.job_packages (
 
 
 -- ---------------------------------------------------------------------------
--- Jobs (§10–14, §23, §39, §47, §48)
+-- Jobs (Â§10â€“14, Â§23, Â§39, Â§47, Â§48)
 -- ---------------------------------------------------------------------------
 create table if not exists public.jobs (
   id                uuid primary key default gen_random_uuid(),
   slug              text not null unique,
   status            public.job_status not null default 'DRAFT',
 
-  -- Job content (§10)
+  -- Job content (Â§10)
   title             text not null,
   category_id       uuid not null references public.job_categories(id),
   type_id           uuid not null references public.job_types(id),
@@ -204,23 +204,23 @@ create table if not exists public.jobs (
   work_mode         text not null default 'onsite' check (work_mode in ('onsite','hybrid','remote')),
   deadline          date,
 
-  -- Location (§19)
+  -- Location (Â§19)
   location_id       uuid not null references public.job_locations(id),
   area              text not null,
 
-  -- Application methods (§11) — at least one required
+  -- Application methods (Â§11) â€” at least one required
   apply_whatsapp    text,
   apply_email       text,
   apply_url         text,
   apply_web         boolean not null default false,  -- applicants apply on-site with CV upload
   check (coalesce(apply_whatsapp,'') <> '' or coalesce(apply_email,'') <> '' or coalesce(apply_url,'') <> '' or apply_web),
 
-  -- Company (§12)
+  -- Company (Â§12)
   company_id        uuid references public.companies(id),
   company_name      text not null,           -- denormalized snapshot
   company_logo_url  text,
 
-  -- Package + lifecycle (§3, §13, §48)
+  -- Package + lifecycle (Â§3, Â§13, Â§48)
   package_id        uuid references public.job_packages(id),
   submission_id     uuid,                    -- FK added after job_submissions
   publication_start timestamptz,
@@ -228,15 +228,15 @@ create table if not exists public.jobs (
   featured_start    timestamptz,
   featured_end      timestamptz,
 
-  -- Moderation (§29)
+  -- Moderation (Â§29)
   reviewed_by       uuid references public.admins(id),
   reviewed_at       timestamptz,
   rejection_reason  text,
 
-  -- Private management URL (§14)
+  -- Private management URL (Â§14)
   management_token  text not null unique default encode(gen_random_bytes(24), 'hex'),
 
-  -- Search (§72)
+  -- Search (Â§72)
   search_vector     tsvector generated always as (
     to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(description,'') || ' ' || coalesce(company_name,''))
   ) stored,
@@ -259,7 +259,7 @@ create index if not exists idx_jobs_search        on public.jobs using gin(searc
 create index if not exists idx_jobs_mgmt_token    on public.jobs(management_token);
 
 -- ---------------------------------------------------------------------------
--- Risk flags (§26 anti-scam moderation)
+-- Risk flags (Â§26 anti-scam moderation)
 -- ---------------------------------------------------------------------------
 create table if not exists public.risk_flags (
   id            uuid primary key default gen_random_uuid(),
@@ -277,7 +277,7 @@ create index if not exists idx_risk_flags_job on public.risk_flags(job_id);
 create index if not exists idx_risk_flags_open on public.risk_flags(job_id) where resolved is false;
 
 -- ---------------------------------------------------------------------------
--- Submissions (one employer journey: form → package → pay → review)
+-- Submissions (one employer journey: form â†’ package â†’ pay â†’ review)
 -- ---------------------------------------------------------------------------
 create table if not exists public.job_submissions (
   id              uuid primary key default gen_random_uuid(),
@@ -300,7 +300,7 @@ do $$ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
--- Payments (§5–6, §77). Provider-abstracted: provider + external_id keys.
+-- Payments (Â§5â€“6, Â§77). Provider-abstracted: provider + external_id keys.
 -- ---------------------------------------------------------------------------
 create table if not exists public.payments (
   id              uuid primary key default gen_random_uuid(),
@@ -326,7 +326,7 @@ create table if not exists public.payment_webhooks (
   external_id     text not null,
   signature_valid boolean not null default false,
   payload         jsonb not null,
-  processed_at    timestamptz,               -- null = unprocessed (idempotency §44)
+  processed_at    timestamptz,               -- null = unprocessed (idempotency Â§44)
   created_at      timestamptz not null default now()
 );
 create index if not exists idx_webhooks_external on public.payment_webhooks(external_id);
@@ -347,7 +347,7 @@ create index if not exists idx_refunds_payment on public.refunds(payment_id);
 create index if not exists idx_refunds_status  on public.refunds(status);
 
 -- ---------------------------------------------------------------------------
--- Seeker-side interactions (§24, analytics)
+-- Seeker-side interactions (Â§24, analytics)
 -- ---------------------------------------------------------------------------
 create table if not exists public.job_reports (
   id           uuid primary key default gen_random_uuid(),
@@ -387,7 +387,7 @@ create table if not exists public.job_seeker_applications (
 create index if not exists idx_seeker_apps_job on public.job_seeker_applications(job_id, created_at);
 
 -- ---------------------------------------------------------------------------
--- Banners (§33) + impressions
+-- Banners (Â§33) + impressions
 -- ---------------------------------------------------------------------------
 create table if not exists public.banners (
   id            uuid primary key default gen_random_uuid(),
@@ -419,6 +419,8 @@ create table if not exists public.announcement_banners (
   is_active   boolean not null default true,
   speed       text not null default 'normal',
   style       text not null default 'default',
+  bg_color    text,                                -- custom ticker background (#hex) â€” null = style preset
+  text_color  text,                                -- custom ticker text color (#hex) â€” null = inherit
   starts_at   timestamptz,
   ends_at     timestamptz,
   created_at  timestamptz not null default now(),
@@ -427,7 +429,7 @@ create table if not exists public.announcement_banners (
 create index if not exists idx_announcement_active on public.announcement_banners(is_active, starts_at, ends_at);
 
 -- ---------------------------------------------------------------------------
--- CMS + settings + translations (§32, §54, §61)
+-- CMS + settings + translations (Â§32, Â§54, Â§61)
 -- ---------------------------------------------------------------------------
 create table if not exists public.cms_pages (
   id          uuid primary key default gen_random_uuid(),
@@ -465,7 +467,7 @@ create table if not exists public.system_settings (
 );
 
 -- ---------------------------------------------------------------------------
--- Notifications + email templates (§36–37, §63 architecture)
+-- Notifications + email templates (Â§36â€“37, Â§63 architecture)
 -- ---------------------------------------------------------------------------
 create table if not exists public.notifications (
   id          uuid primary key default gen_random_uuid(),
@@ -490,7 +492,7 @@ create table if not exists public.email_templates (
 );
 
 -- ---------------------------------------------------------------------------
--- Audit log (§46)
+-- Audit log (Â§46)
 -- ---------------------------------------------------------------------------
 create table if not exists public.audit_logs (
   id           uuid primary key default gen_random_uuid(),
@@ -507,7 +509,7 @@ create index if not exists idx_audit_admin  on public.audit_logs(admin_id, creat
 create index if not exists idx_audit_entity on public.audit_logs(entity, entity_id);
 
 -- ===========================================================================
--- ROW LEVEL SECURITY (§44, §45 — server-side enforcement, not route hiding)
+-- ROW LEVEL SECURITY (Â§44, Â§45 â€” server-side enforcement, not route hiding)
 -- Public (anon) can read only what is public. Writes go through the
 -- service-role key (API routes) or authenticated admins.
 -- ===========================================================================
@@ -574,7 +576,7 @@ drop policy if exists "admins read own row" on public.admins;
 create policy "admins read own row" on public.admins
   for select using (auth.uid() = id);
 
--- Auto-detect risk signals for a job (§26). Returns JSON array of {flag, severity, detail}.
+-- Auto-detect risk signals for a job (Â§26). Returns JSON array of {flag, severity, detail}.
 create or replace function public.detect_risk_flags(p_job_id uuid)
 returns jsonb
 language plpgsql
@@ -657,7 +659,7 @@ create policy "admin read risk_flags" on public.risk_flags
   for select to authenticated using (public.is_admin());
 
 -- ===========================================================================
--- STORAGE (§53): buckets + policies
+-- STORAGE (Â§53): buckets + policies
 -- ===========================================================================
 insert into storage.buckets (id, name, public)
 values ('logos', 'logos', true), ('banners', 'banners', true)
@@ -672,7 +674,7 @@ create policy "admin write logos" on storage.objects
 
 
 -- ===========================================================================
--- SEED DATA (§3 packages, §19 locations, §20 categories, §10 job types)
+-- SEED DATA (Â§3 packages, Â§19 locations, Â§20 categories, Â§10 job types)
 -- ===========================================================================
 insert into public.job_packages (code, price_idr, duration_days, featured_days, tier, sort_order, tagline, features) values
   ('BASIC',    5000,  30, 0, 'normal',   1, 'Standard listing', array['Standard listing','Search visibility','Job detail page','30 days live']),
@@ -727,8 +729,31 @@ insert into public.system_settings (key, value) values
   ('site', '{"name":"BaliKerja","contact_email":"admin@balikerja.id"}')
 on conflict (key) do nothing;
 
+-- ---------------------------------------------------------------------------
+-- Â§015: Seed the three legal pages (terms / privacy / faq) with the platform
+-- default content, generated from web/components/legal/legal-view.tsx via
+-- scripts/gen-legal-seed.mjs (single source of truth).
+-- Idempotent: existing rows (admin-edited content) are never overwritten.
+-- ---------------------------------------------------------------------------
+insert into public.cms_pages (slug, title_id, title_en, body_id, body_en, is_published)
+values
+  ('terms', 'Syarat & Ketentuan', 'Terms & Conditions',
+   '[{"title":"1. Definisi","body":["\"Platform\", \"kami\", atau \"BaliKerja\" adalah situs web BaliKerja (termasuk domain dan subdomainnya) yang menghubungkan pemberi kerja dengan pencari kerja di wilayah Bali, Indonesia.","\"Pemberi Kerja\" adalah individu atau badan usaha yang memasang lowongan kerja di Platform. \"Pencari Kerja\" adalah individu yang mengakses atau melamar lowongan melalui Platform.","\"Link Kelola Lowongan\" adalah tautan privat yang diberikan kepada Pemberi Kerja untuk mengelola lowongan dan melihat data pelamar."]},{"title":"2. Penggunaan Layanan","body":["Pencari Kerja dapat mengakses dan melamar lowongan secara gratis tanpa registrasi. Layanan berbayar hanya berlaku untuk Pemberi Kerja yang memasang lowongan.","Dengan menggunakan Platform, Anda menyatakan setidaknya berusia 17 tahun dan memiliki kapasitas hukum untuk mengikatkan diri pada ketentuan ini.","Anda setuju untuk tidak menggunakan Platform untuk tujuan yang melanggar hukum, menyesatkan, atau merugikan pengguna lain."]},{"title":"3. Pemasangan Lowongan & Proses Moderasi","body":["Sebelum lowongan ditayangkan, Pemberi Kerja wajib mengisi formulir pemasangan lengkap, menyelesaikan pembayaran, dan mencentang persetujuan Syarat & Ketentuan. Lowongan yang telah dibayar masuk ke antrean moderasi admin.","BaliKerja berhak menyetujui, meminta perubahan, atau menolak lowongan apa pun demi menjaga kualitas dan keamanan Platform. Lowongan yang ditolak akan dana dikembalikan penuh (lihat bagian 6).","Pemberi Kerja bertanggung jawab penuh atas keakuratan, keabsahan, dan legalitas informasi lowongan, termasuk gaji, lokasi, persyaratan, dan metode lamaran. Lowongan harus untuk posisi yang benar-benar tersedia."]},{"title":"4. Larangan Konten Lowongan","body":["Dilarang memasang lowongan yang: fiktif atau menyesatkan; meminta pembayaran, deposit, atau pembelian produk dari pencari kerja dalam bentuk apa pun; melanggar hukum Republik Indonesia; diskriminatif berdasarkan SARA, jenis kelamin, atau status disabilitas; melibatkan pekerja di bawah umur; atau mengandung skema multi-level marketing / penghasilan cepat tanpa pekerjaan jelas.","Pelanggaran dapat berakibat penolakan lowongan tanpa refund (jika terbukti penipuan), penghapusan lowongan yang sedang tayang, dan pemblokiran dari Platform."]},{"title":"5. Link Kelola Lowongan & Data Pelamar","body":["Tautan pengelolaan bersifat rahasia dan menjadi satu-satunya akses Pemberi Kerja untuk mengelola lowongan serta melihat daftar pelamar. Tautan ini dikirim ke email yang didaftarkan saat pemasangan â€” Pemberi Kerja wajib memastikan email yang dimasukkan benar.","Pemberi Kerja bertanggung jawab menjaga kerahasiaan tautan. Siapa pun yang memiliki tautan dapat mengakses data pelamar, termasuk CV. BaliKerja tidak bertanggung jawab atas penyalahgunaan akibat kelalaian Pemberi Kerja.","Pemberi Kerja hanya boleh menggunakan data pelamar (nama, kontak, CV) untuk keperluan rekrutmen lowongan terkait, dan wajib mematuhi UU Perlindungan Data Pribadi (UU PDP) dalam mengelolanya. Data tidak boleh dijual atau dibagikan kepada pihak ketiga."]},{"title":"6. Pembayaran & Pengembalian Dana","body":["Biaya publikasi lowongan dihitung berdasarkan paket yang dipilih saat pemasangan dan dibayarkan di muka melalui mitra pembayaran Midtrans. Instruksi pembayaran berlaku selama 24 jam sejak transaksi dibuat; transaksi yang tidak dibayar dalam periode tersebut kedaluwarsa dan harus dibuat ulang.","Jika lowongan ditolak admin, pembayaran dikembalikan penuh secara otomatis ke metode pembayaran asli melalui mekanisme refund/pembatalan Midtrans.","Setelah lowongan disetujui dan ditayangkan, biaya publikasi tidak dapat dikembalikan dalam kondisi apa pun, termasuk lowongan yang dihentikan lebih awal oleh Pemberi Kerja, lowongan yang kedaluwarsa secara alami, atau lowongan yang dihapus karena pelanggaran setelah tayang."]},{"title":"7. Masa Tayang & Pengarsipan Lowongan","body":["Masa tayang lowongan mengikuti durasi paket yang dipilih. Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan halaman detailnya masih dapat diakses publik selama 90 hari, kemudian diarsipkan secara otomatis dari situs.","Pemberi Kerja dapat memeriksa status lowongan kapan pun melalui Link Kelola Lowongan."]},{"title":"8. Peran BaliKerja & Batasan Tanggung Jawab","body":["BaliKerja bertindak semata-mata sebagai perantara (marketplace) iklan lowongan dan tidak terlibat dalam proses seleksi, wawancara, maupun hubungan kerja antara Pemberi Kerja dan Pencari Kerja. Tidak ada hubungan kerja, kemitraan, atau keterwakilan apa pun antara BaliKerja dengan Pemberi Kerja.","Meskipun setiap lowongan melalui proses moderasi, BaliKerja tidak menjamin keabsahan penuh setiap Pemberi Kerja maupun keberhasilan mendapatkan pekerjaan. Pencari Kerja dianjurkan berhati-hati: pemberi kerja sungguhan tidak akan pernah meminta pembayaran untuk melamar. Laporkan lowongan mencurigakan melalui tombol \"Lapor\".","Sejauh diizinkan oleh hukum yang berlaku, total tanggung jawab BaliKerja atas kerugian apa pun dibatasi maksimal sebesar biaya publikasi yang telah dibayarkan oleh Pemberi Kerja dalam 12 bulan terakhir.","Platform disediakan \"sebagaimana adanya\". BaliKerja tidak menjamin layanan bebas gangguan dan dapat mengubah, menghentikan sementara, atau menghentikan fitur tertentu dengan atau tanpa pemberitahuan."]},{"title":"9. Penangguhan & Pengakhiran","body":["BaliKerja berhak membatasi, menangguhkan, atau menghentikan akses pengguna yang melanggar ketentuan ini, menipu, atau membahayakan pengguna lain, tanpa ganti rugi."]},{"title":"10. Perubahan Ketentuan","body":["BaliKerja dapat memperbarui ketentuan ini dari waktu ke waktu. Versi terbaru selalu tersedia di halaman ini, dan penggunaan Platform berkelanjutan dianggap sebagai persetujuan terhadap versi terbaru."]},{"title":"11. Hukum yang Berlaku & Kontak","body":["Ketentuan ini diatur dan ditafsirkan berdasarkan hukum Republik Indonesia. Sengketakan diselesaikan secara musyawarah; bila tidak tercapai, tunduk pada yurisdiksi pengadilan Indonesia.","Pertanyaan mengenai ketentuan ini dapat disampaikan melalui halaman Kontak atau kontak resmi yang tercantum di situs."]}]',
+   '[{"title":"1. Definitions","body":["\"Platform\", \"we\", or \"BaliKerja\" means the BaliKerja website (including its domains and subdomains) that connects employers with job seekers in Bali, Indonesia.","\"Employer\" means an individual or entity that posts a vacancy on the Platform. \"Job Seeker\" means an individual who accesses or applies to vacancies through the Platform.","\"Manage Job Link\" means the private link given to the Employer to manage a listing and view applicant data."]},{"title":"2. Use of the Service","body":["Job Seekers can browse and apply to vacancies for free, with no registration. Paid services apply only to Employers posting vacancies.","By using the Platform, you confirm that you are at least 17 years old and have the legal capacity to be bound by these terms.","You agree not to use the Platform for any unlawful, misleading, or harmful purpose."]},{"title":"3. Posting Listings & Moderation","body":["Before a listing goes live, the Employer must complete the posting form, complete payment, and check the box agreeing to these Terms & Conditions. Paid listings enter the admin moderation queue.","BaliKerja may approve, request changes to, or reject any listing to keep the Platform safe and high quality. Rejected listings receive a full refund (see section 6).","Employers are fully responsible for the accuracy, legitimacy, and legality of the listing information, including salary, location, requirements, and application method. Listings must be for genuinely available positions."]},{"title":"4. Prohibited Listing Content","body":["Prohibited listings include: fake or misleading vacancies; any posting that asks job seekers for payment, a deposit, or product purchases; content violating Indonesian law; discrimination based on ethnicity, religion, gender, or disability; child labor; or MLM / get-rich-quick schemes with no clear job.","Violations may result in rejection without refund (in proven fraud cases), removal of a live listing, and blocking from the Platform."]},{"title":"5. Manage Job Link & Applicant Data","body":["The management link is secret and is the Employer''s only access to manage the listing and view the applicant list. It is sent to the email registered during posting â€” Employers must make sure the email entered is correct.","Employers are responsible for keeping the link confidential. Anyone holding the link can access applicant data, including CVs. BaliKerja is not liable for misuse caused by the Employer''s negligence.","Employers may use applicant data (name, contact, CV) only for recruiting for the related vacancy, and must comply with the Indonesian Personal Data Protection Law (UU PDP). Data must not be sold or shared with third parties."]},{"title":"6. Payments & Refunds","body":["Publication fees follow the package chosen at posting and are paid upfront through our payment partner Midtrans. Payment instructions are valid for 24 hours from transaction creation; unpaid transactions expire and must be recreated.","If an administrator rejects the listing, the payment is automatically refunded in full to the original payment method (via Midtrans refund or transaction cancellation).","Once a listing is approved and published, the fee is non-refundable under any circumstance, including early termination by the Employer, natural expiration, or removal for post-publication violations."]},{"title":"7. Listing Duration & Archiving","body":["A listing runs for the duration of the chosen package. After the window ends, the listing is marked \"Closed\"; its detail page remains publicly accessible for 90 days, after which it is automatically archived from the site.","Employers can check a listing''s status at any time via their Manage Job Link."]},{"title":"8. Role of BaliKerja & Limitation of Liability","body":["BaliKerja acts solely as an intermediary job-advertising marketplace and is not involved in the selection, interview, or employment relationship between Employers and Job Seekers. No employment, partnership, or agency relationship exists between BaliKerja and Employers.","Although every listing passes moderation, BaliKerja does not fully guarantee the legitimacy of every Employer or the success of any job search. Job Seekers should stay alert: a genuine employer will never ask you to pay to apply. Report suspicious listings using the \"Report\" button.","To the extent permitted by applicable law, BaliKerja''s total liability for any claim is limited to the publication fees actually paid by the Employer in the last 12 months.","The Platform is provided \"as is\". BaliKerja does not guarantee uninterrupted service and may change, suspend, or discontinue features with or without notice."]},{"title":"9. Suspension & Termination","body":["BaliKerja may restrict, suspend, or terminate access for users who violate these terms, commit fraud, or endanger other users, without compensation."]},{"title":"10. Changes to These Terms","body":["BaliKerja may update these terms from time to time. The latest version is always available on this page, and continued use of the Platform constitutes acceptance of the latest version."]},{"title":"11. Governing Law & Contact","body":["These terms are governed by and construed under the laws of the Republic of Indonesia. Disputes are resolved amicably first; otherwise they fall under the jurisdiction of Indonesian courts.","Questions about these terms can be sent via the Contact page or the official contact details listed on the site."]}]',
+   true),
+  ('privacy', 'Kebijakan Privasi', 'Privacy Policy',
+   '[{"title":"1. Data yang Kami Kumpulkan","body":["Dari pemberi kerja: nama perusahaan, deskripsi lowongan, rentang gaji, nama/email/telepon kontak, situs web/Instagram perusahaan, dan logo (opsional).","Dari pencari kerja: tidak ada data pribadi yang wajib â€” tanpa registrasi, tanpa akun. Lamaran dikirim langsung ke pemberi kerja (WhatsApp/email) dan tidak melewati server kami.","Data teknis terbatas: alamat IP (untuk pembatasan laju spam) dan laporan lowongan yang Anda kirim."]},{"title":"2. Pembayaran","body":["Pembayaran diproses oleh Midtrans (penyedia pembayaran pihak ketiga). Kami tidak pernah menyimpan nomor kartu atau kredensial pembayaran Anda â€” hanya status transaksi dan ID pesanan."]},{"title":"3. Penggunaan Data","body":["Data kontak pemberi kerja ditampilkan pada lowongan agar pencari kerja dapat melamar, dan digunakan admin untuk verifikasi lowongan.","Kami tidak menjual atau membagikan data pribadi kepada pihak ketiga untuk pemasaran."]},{"title":"4. Penyimpanan & Retensi","body":["Lowongan yang ditutup tetap terlihat di situs publik hingga 90 hari, kemudian diarsipkan. Data transaksi disimpan untuk keperluan pembukuan dan rekonsiliasi pembayaran.","Anda dapat meminta penghapusan data kontak perusahaan dengan menghubungi kami."]},{"title":"5. Keamanan","body":["Akses admin dilindungi autentikasi dan pembatasan peran. Koneksi terenkripsi (HTTPS). Tautan pengelolaan lowongan menggunakan token acak yang sulit ditebak."]},{"title":"6. Hak Anda & Kontak","body":["Anda dapat meminta akses, koreksi, atau penghapusan data pribadi Anda dengan menghubungi kami melalui halaman Kontak."]}]',
+   '[{"title":"1. Data We Collect","body":["From employers: company name, job description, salary range, contact name/email/phone, company website/Instagram, and optional logo.","From job seekers: no personal data is required â€” no registration, no account. Applications go directly to the employer (WhatsApp/email) and never pass through our servers.","Limited technical data: IP address (for spam rate-limiting) and any job reports you submit."]},{"title":"2. Payments","body":["Payments are processed by Midtrans (a third-party payment provider). We never store your card numbers or payment credentials â€” only the transaction status and order ID."]},{"title":"3. How Data Is Used","body":["Employer contact details are shown on the listing so job seekers can apply, and are used by administrators to verify listings.","We do not sell or share personal data with third parties for marketing."]},{"title":"4. Storage & Retention","body":["Closed listings remain visible on the public site for 90 days, then are archived. Transaction data is retained for bookkeeping and payment reconciliation.","You may request deletion of company contact data by contacting us."]},{"title":"5. Security","body":["Admin access is protected by authentication and role restrictions. All connections are encrypted (HTTPS). Job management links use unguessable random tokens."]},{"title":"6. Your Rights & Contact","body":["You may request access to, correction of, or deletion of your personal data by contacting us via the Contact page."]}]',
+   true),
+  ('faq', 'Pertanyaan Umum', 'FAQ',
+   '[{"title":"Apakah BaliKerja gratis?","body":["Ya, 100% gratis untuk pencari kerja â€” tanpa registrasi, tanpa akun. Anda langsung melamar ke pemberi kerja via WhatsApp atau email."]},{"title":"Berapa biaya pasang lowongan?","body":["Paket dimulai dari Rp5.000 dengan masa tayang 30 hari. Ada juga paket unggulan untuk visibilitas lebih. Lihat semua paket di halaman Pasang Lowongan."]},{"title":"Berapa lama lowongan tayang?","body":["Setelah disetujui admin, lowongan tayang sesuai durasi paket (umumnya 30 hari). Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan tetap dapat dilihat di halaman detailnya hingga 90 hari."]},{"title":"Apakah dana dikembalikan jika lowongan ditolak?","body":["Ya. Jika admin menolak lowongan Anda, pembayaran dikembalikan penuh secara otomatis ke metode pembayaran asli. Jika lowongan disetujui dan tayang, biaya tidak dapat dikembalikan."]},{"title":"Kapan lowongan saya ditayangkan?","body":["Admin meninjau setiap lowongan yang dibayar, umumnya dalam hitungan jam setelah pembayaran. Anda bisa memantau statusnya kapan pun lewat tautan pengelolaan yang Anda terima setelah memasang lowongan."]},{"title":"Bagaimana saya tahu lowongan ini asli?","body":["Semua lowongan ditinjau admin sebelum tayang, dan lowongan yang melanggar aturan ditolak. Tetap gunakan kehati-hatian: pemberi kerja sungguhan tidak akan meminta Anda membayar untuk melamar. Gunakan tombol \"Lapor\" jika menemukan lowongan mencurigakan."]},{"title":"Saya kehilangan tautan pengelolaan, bagaimana?","body":["Hubungi kami melalui halaman Kontak dengan menyertakan email dan nomor telepon yang Anda gunakan saat memasang lowongan, serta judul lowongannya."]}]',
+   '[{"title":"Is BaliKerja free?","body":["Yes, 100% free for job seekers â€” no registration, no account. You apply directly to the employer via WhatsApp or email."]},{"title":"How much does it cost to post a job?","body":["Packages start from IDR 5,000 with a 30-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page."]},{"title":"How long is a job listed?","body":["After admin approval, the listing runs for the package duration (usually 30 days). When the window ends, the listing is marked \"Closed\" and stays viewable on its detail page for 90 days."]},{"title":"Do I get a refund if my job is rejected?","body":["Yes. If an administrator rejects your listing, the payment is automatically refunded in full to the original payment method. Once approved and published, the fee is non-refundable."]},{"title":"When will my job go live?","body":["Admins review every paid listing, usually within hours of payment. You can track the status any time via the management link you received when posting."]},{"title":"How do I know a job is legitimate?","body":["Every listing is reviewed by an administrator before it goes live, and rule-breaking listings are rejected. Still, be careful: a real employer will never ask you to pay to apply. Use the \"Report\" button if a listing looks suspicious."]},{"title":"I lost my management link â€” what now?","body":["Contact us via the Contact page with the email and phone number you used when posting, plus the job title."]}]',
+   true)
+on conflict (slug) do nothing;
+
+
 /* ========================== migrations/002_package_copy.sql ========================== */
--- Migration 002: CMS-configurable package copy (§3, §54)
+-- Migration 002: CMS-configurable package copy (Â§3, Â§54)
 -- Run in Supabase SQL Editor after 001 (or full schema.sql on fresh projects).
 alter table public.job_packages add column if not exists tagline text not null default '';
 alter table public.job_packages add column if not exists features text[] not null default '{}';
@@ -738,7 +763,7 @@ update public.job_packages set tagline='7 days featured', features=array['Featur
 update public.job_packages set tagline='30 days featured', features=array['Priority placement','Featured badge','Highlighted card','Homepage premium section','30 days featured'] where code='PREMIUM';
 
 /* ========================== migrations/003_automation.sql ========================== */
--- Migration 003: Job/payment expiration automation (§48, §49)
+-- Migration 003: Job/payment expiration automation (Â§48, Â§49)
 -- Run in Supabase SQL Editor after 001/002.
 --
 -- This is an OPTIONAL belt-and-braces automation: the Next.js app already
@@ -747,8 +772,8 @@ update public.job_packages set tagline='30 days featured', features=array['Prior
 -- unreachable, using the pg_cron extension (enable Database > Extensions >
 -- pg_cron in the Supabase dashboard first).
 
--- Expiration function: PUBLISHED jobs past publication_end → EXPIRED (§48).
--- Records are kept (never deleted) for history/analytics (§48).
+-- Expiration function: PUBLISHED jobs past publication_end â†’ EXPIRED (Â§48).
+-- Records are kept (never deleted) for history/analytics (Â§48).
 create or replace function public.expire_due_jobs()
 returns integer
 language plpgsql
@@ -789,12 +814,12 @@ exception
 end $$;
 
 /* ========================== migrations/004_moderation_requests.sql ========================== */
--- Migration 004: moderation "request changes" state (§29)
--- Run in Supabase SQL Editor (after 001-003) — adds CHANGES_REQUESTED to job_status.
+-- Migration 004: moderation "request changes" state (Â§29)
+-- Run in Supabase SQL Editor (after 001-003) â€” adds CHANGES_REQUESTED to job_status.
 alter type public.job_status add value if not exists 'CHANGES_REQUESTED';
 
 /* ========================== migrations/005_risk_flags.sql ========================== */
--- Migration 005: Anti-scam risk flags (§26) + moderation review metadata
+-- Migration 005: Anti-scam risk flags (Â§26) + moderation review metadata
 -- Run in Supabase SQL Editor (after 001-004).
 
 -- Risk flag severity
@@ -820,7 +845,7 @@ alter table public.risk_flags
   add column if not exists resolved_by uuid references public.admins(id),
   add column if not exists resolved_at timestamptz;
 
--- Auto-detect risk signals for a job (§26). Returns JSON array of {flag, severity, detail}.
+-- Auto-detect risk signals for a job (Â§26). Returns JSON array of {flag, severity, detail}.
 create or replace function public.detect_risk_flags(p_job_id uuid)
 returns jsonb
 language plpgsql
@@ -876,7 +901,7 @@ end;
 $$;
 
 /* ========================== migrations/007_midtrans_transaction_refs.sql ========================== */
--- Migration 007: persist Midtrans transaction identifiers on payments (§6, §77, §78)
+-- Migration 007: persist Midtrans transaction identifiers on payments (Â§6, Â§77, Â§78)
 -- Run in Supabase SQL Editor on an existing live project (schema.sql covers fresh setups).
 -- provider_ref   : the Snap session token returned by POST /snap/v1/transactions
 --                  (used as the refund/status reference for Snap-created transactions)
@@ -893,13 +918,13 @@ create policy "public read closed jobs" on public.jobs
   for select using (status = 'EXPIRED');
 
 /* ========================== migrations/009_companies_public_read.sql ========================== */
--- 009: Public company pages (§57) — allow reading non-blacklisted companies.
+-- 009: Public company pages (Â§57) â€” allow reading non-blacklisted companies.
 drop policy if exists "public read companies" on public.companies;
 create policy "public read companies" on public.companies
   for select using (not is_blacklisted);
 
 /* ========================== migrations/010_announcement_banners.sql ========================== */
--- 010: Announcement marquee banners — configurable running-text promos.
+-- 010: Announcement marquee banners â€” configurable running-text promos.
 -- Rendered as a scrolling ticker at the very top of the public site.
 -- Managed from /admin/cms/announcements. Admin CRUD uses the service role
 -- (supabaseAdmin), so only a public-read RLS policy is needed (matches banners).
@@ -907,7 +932,7 @@ create policy "public read companies" on public.companies
 create table if not exists public.announcement_banners (
   id          uuid primary key default gen_random_uuid(),
   text_id     text not null,                      -- Indonesian text (ticker copy)
-  text_en     text not null default '',            -- English text — blank falls back to text_id
+  text_en     text not null default '',            -- English text â€” blank falls back to text_id
   link_url    text,                                -- optional destination when clicked
   is_active   boolean not null default true,
   speed       text not null default 'normal',      -- slow | normal | fast
@@ -929,7 +954,7 @@ create policy "public read announcement banners" on public.announcement_banners
 
 /* ========================== migrations/011_web_apply_cv.sql ========================== */
 -- ===========================================================================
--- 011 — Apply-via-website (CV upload) + Daily Worker job type
+-- 011 â€” Apply-via-website (CV upload) + Daily Worker job type
 -- ===========================================================================
 
 -- New job type
@@ -963,10 +988,6 @@ create index if not exists idx_seeker_apps_job on public.job_seeker_applications
 insert into storage.buckets (id, name, public) values ('cvs', 'cvs', false)
 on conflict (id) do nothing;
 
--- Applicant email/phone are each optional (at least one contact required)
-alter table public.job_seeker_applications alter column email drop not null;
-alter table public.job_seeker_applications alter column phone drop not null;
-
 -- Reads/writes of applicant rows + CV objects happen server-side through the
 -- service-role key, so lock both tables/objects down to admins. RLS is
 -- enabled on the table below; no GRANT to anon/authenticated is issued.
@@ -976,11 +997,20 @@ drop policy if exists "admin read seeker applications" on public.job_seeker_appl
 create policy "admin read seeker applications" on public.job_seeker_applications
   for select to authenticated using (public.is_admin());
 
+/* ========================== migrations/012_apply_contact_optional.sql ========================== */
+-- ===========================================================================
+-- 012 â€” Make applicant email/phone optional (at least one contact required)
+-- ===========================================================================
+
+alter table public.job_seeker_applications alter column email drop not null;
+alter table public.job_seeker_applications alter column phone drop not null;
+
 /* ========================== migrations/013_package_promo.sql ========================== */
--- 013: Package promo pricing — optional discount shown on package cards.
--- Admin can fill ONE of: promo_price_idr (exact discounted price, must be
--- < price_idr) or promo_percent (1-99). If both are set the explicit promo
--- price wins. Both NULL = no promo.
+-- 013: Package promo pricing (owner request 2026-09-10) â€” optional discount
+-- shown on package cards. Admin can fill ONE of:
+--   promo_price_idr : exact discounted price (must be < price_idr)
+--   promo_percent   : discount percentage 1-99 (final price = round(price * (100-pct)/100))
+-- If both are filled the explicit promo price wins. Both NULL = no promo.
 alter table public.job_packages
   add column if not exists promo_price_idr integer,
   add column if not exists promo_percent   integer;
@@ -997,9 +1027,26 @@ alter table public.job_packages
   add constraint job_packages_promo_percent_check
     check (promo_percent is null or (promo_percent > 0 and promo_percent < 100));
 
+/* ========================== migrations/014_settings_rls.sql ========================== */
+-- Â§014: Enable RLS + public read for cms_settings / system_settings
+-- The anon client (used by getPublicSettings) was silently failing because
+-- these tables had no RLS policy and no GRANT, so logo / favicon / all
+-- settings were never returned to the public site.
+
+alter table public.cms_settings       enable row level security;
+alter table public.system_settings    enable row level security;
+
+drop policy if exists "public read cms_settings" on public.cms_settings;
+create policy "public read cms_settings" on public.cms_settings
+  for select using (true);
+
+drop policy if exists "public read system_settings" on public.system_settings;
+create policy "public read system_settings" on public.system_settings
+  for select using (true);
+
 /* ========================== migrations/015_legal_pages_seed.sql ========================== */
 -- ---------------------------------------------------------------------------
--- §015: Seed the three legal pages (terms / privacy / faq) with the platform
+-- Â§015: Seed the three legal pages (terms / privacy / faq) with the platform
 -- default content, generated from web/components/legal/legal-view.tsx via
 -- scripts/gen-legal-seed.mjs (single source of truth).
 -- Idempotent: existing rows (admin-edited content) are never overwritten.
@@ -1007,16 +1054,22 @@ alter table public.job_packages
 insert into public.cms_pages (slug, title_id, title_en, body_id, body_en, is_published)
 values
   ('terms', 'Syarat & Ketentuan', 'Terms & Conditions',
-   '[{"title":"1. Definisi","body":["\"Platform\", \"kami\", atau \"BaliKerja\" adalah situs web BaliKerja (termasuk domain dan subdomainnya) yang menghubungkan pemberi kerja dengan pencari kerja di wilayah Bali, Indonesia.","\"Pemberi Kerja\" adalah individu atau badan usaha yang memasang lowongan kerja di Platform. \"Pencari Kerja\" adalah individu yang mengakses atau melamar lowongan melalui Platform.","\"Link Kelola Lowongan\" adalah tautan privat yang diberikan kepada Pemberi Kerja untuk mengelola lowongan dan melihat data pelamar."]},{"title":"2. Penggunaan Layanan","body":["Pencari Kerja dapat mengakses dan melamar lowongan secara gratis tanpa registrasi. Layanan berbayar hanya berlaku untuk Pemberi Kerja yang memasang lowongan.","Dengan menggunakan Platform, Anda menyatakan setidaknya berusia 17 tahun dan memiliki kapasitas hukum untuk mengikatkan diri pada ketentuan ini.","Anda setuju untuk tidak menggunakan Platform untuk tujuan yang melanggar hukum, menyesatkan, atau merugikan pengguna lain."]},{"title":"3. Pemasangan Lowongan & Proses Moderasi","body":["Sebelum lowongan ditayangkan, Pemberi Kerja wajib mengisi formulir pemasangan lengkap, menyelesaikan pembayaran, dan mencentang persetujuan Syarat & Ketentuan. Lowongan yang telah dibayar masuk ke antrean moderasi admin.","BaliKerja berhak menyetujui, meminta perubahan, atau menolak lowongan apa pun demi menjaga kualitas dan keamanan Platform. Lowongan yang ditolak akan dana dikembalikan penuh (lihat bagian 6).","Pemberi Kerja bertanggung jawab penuh atas keakuratan, keabsahan, dan legalitas informasi lowongan, termasuk gaji, lokasi, persyaratan, dan metode lamaran. Lowongan harus untuk posisi yang benar-benar tersedia."]},{"title":"4. Larangan Konten Lowongan","body":["Dilarang memasang lowongan yang: fiktif atau menyesatkan; meminta pembayaran, deposit, atau pembelian produk dari pencari kerja dalam bentuk apa pun; melanggar hukum Republik Indonesia; diskriminatif berdasarkan SARA, jenis kelamin, atau status disabilitas; melibatkan pekerja di bawah umur; atau mengandung skema multi-level marketing / penghasilan cepat tanpa pekerjaan jelas.","Pelanggaran dapat berakibat penolakan lowongan tanpa refund (jika terbukti penipuan), penghapusan lowongan yang sedang tayang, dan pemblokiran dari Platform."]},{"title":"5. Link Kelola Lowongan & Data Pelamar","body":["Tautan pengelolaan bersifat rahasia dan menjadi satu-satunya akses Pemberi Kerja untuk mengelola lowongan serta melihat daftar pelamar. Tautan ini dikirim ke email yang didaftarkan saat pemasangan — Pemberi Kerja wajib memastikan email yang dimasukkan benar.","Pemberi Kerja bertanggung jawab menjaga kerahasiaan tautan. Siapa pun yang memiliki tautan dapat mengakses data pelamar, termasuk CV. BaliKerja tidak bertanggung jawab atas penyalahgunaan akibat kelalaian Pemberi Kerja.","Pemberi Kerja hanya boleh menggunakan data pelamar (nama, kontak, CV) untuk keperluan rekrutmen lowongan terkait, dan wajib mematuhi UU Perlindungan Data Pribadi (UU PDP) dalam mengelolanya. Data tidak boleh dijual atau dibagikan kepada pihak ketiga."]},{"title":"6. Pembayaran & Pengembalian Dana","body":["Biaya publikasi lowongan dihitung berdasarkan paket yang dipilih saat pemasangan dan dibayarkan di muka melalui mitra pembayaran Midtrans. Instruksi pembayaran berlaku selama 24 jam sejak transaksi dibuat; transaksi yang tidak dibayar dalam periode tersebut kedaluwarsa dan harus dibuat ulang.","Jika lowongan ditolak admin, pembayaran dikembalikan penuh secara otomatis ke metode pembayaran asli melalui mekanisme refund/pembatalan Midtrans.","Setelah lowongan disetujui dan ditayangkan, biaya publikasi tidak dapat dikembalikan dalam kondisi apa pun, termasuk lowongan yang dihentikan lebih awal oleh Pemberi Kerja, lowongan yang kedaluwarsa secara alami, atau lowongan yang dihapus karena pelanggaran setelah tayang."]},{"title":"7. Masa Tayang & Pengarsipan Lowongan","body":["Masa tayang lowongan mengikuti durasi paket yang dipilih. Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan halaman detailnya masih dapat diakses publik selama 90 hari, kemudian diarsipkan secara otomatis dari situs.","Pemberi Kerja dapat memeriksa status lowongan kapan pun melalui Link Kelola Lowongan."]},{"title":"8. Peran BaliKerja & Batasan Tanggung Jawab","body":["BaliKerja bertindak semata-mata sebagai perantara (marketplace) iklan lowongan dan tidak terlibat dalam proses seleksi, wawancara, maupun hubungan kerja antara Pemberi Kerja dan Pencari Kerja. Tidak ada hubungan kerja, kemitraan, atau keterwakilan apa pun antara BaliKerja dengan Pemberi Kerja.","Meskipun setiap lowongan melalui proses moderasi, BaliKerja tidak menjamin keabsahan penuh setiap Pemberi Kerja maupun keberhasilan mendapatkan pekerjaan. Pencari Kerja dianjurkan berhati-hati: pemberi kerja sungguhan tidak akan pernah meminta pembayaran untuk melamar. Laporkan lowongan mencurigakan melalui tombol \"Lapor\".","Sejauh diizinkan oleh hukum yang berlaku, total tanggung jawab BaliKerja atas kerugian apa pun dibatasi maksimal sebesar biaya publikasi yang telah dibayarkan oleh Pemberi Kerja dalam 12 bulan terakhir.","Platform disediakan \"sebagaimana adanya\". BaliKerja tidak menjamin layanan bebas gangguan dan dapat mengubah, menghentikan sementara, atau menghentikan fitur tertentu dengan atau tanpa pemberitahuan."]},{"title":"9. Penangguhan & Pengakhiran","body":["BaliKerja berhak membatasi, menangguhkan, atau menghentikan akses pengguna yang melanggar ketentuan ini, menipu, atau membahayakan pengguna lain, tanpa ganti rugi."]},{"title":"10. Perubahan Ketentuan","body":["BaliKerja dapat memperbarui ketentuan ini dari waktu ke waktu. Versi terbaru selalu tersedia di halaman ini, dan penggunaan Platform berkelanjutan dianggap sebagai persetujuan terhadap versi terbaru."]},{"title":"11. Hukum yang Berlaku & Kontak","body":["Ketentuan ini diatur dan ditafsirkan berdasarkan hukum Republik Indonesia. Sengketakan diselesaikan secara musyawarah; bila tidak tercapai, tunduk pada yurisdiksi pengadilan Indonesia.","Pertanyaan mengenai ketentuan ini dapat disampaikan melalui halaman Kontak atau kontak resmi yang tercantum di situs."]}]',
-   '[{"title":"1. Definitions","body":["\"Platform\", \"we\", or \"BaliKerja\" means the BaliKerja website (including its domains and subdomains) that connects employers with job seekers in Bali, Indonesia.","\"Employer\" means an individual or entity that posts a vacancy on the Platform. \"Job Seeker\" means an individual who accesses or applies to vacancies through the Platform.","\"Manage Job Link\" means the private link given to the Employer to manage a listing and view applicant data."]},{"title":"2. Use of the Service","body":["Job Seekers can browse and apply to vacancies for free, with no registration. Paid services apply only to Employers posting vacancies.","By using the Platform, you confirm that you are at least 17 years old and have the legal capacity to be bound by these terms.","You agree not to use the Platform for any unlawful, misleading, or harmful purpose."]},{"title":"3. Posting Listings & Moderation","body":["Before a listing goes live, the Employer must complete the posting form, complete payment, and check the box agreeing to these Terms & Conditions. Paid listings enter the admin moderation queue.","BaliKerja may approve, request changes to, or reject any listing to keep the Platform safe and high quality. Rejected listings receive a full refund (see section 6).","Employers are fully responsible for the accuracy, legitimacy, and legality of the listing information, including salary, location, requirements, and application method. Listings must be for genuinely available positions."]},{"title":"4. Prohibited Listing Content","body":["Prohibited listings include: fake or misleading vacancies; any posting that asks job seekers for payment, a deposit, or product purchases; content violating Indonesian law; discrimination based on ethnicity, religion, gender, or disability; child labor; or MLM / get-rich-quick schemes with no clear job.","Violations may result in rejection without refund (in proven fraud cases), removal of a live listing, and blocking from the Platform."]},{"title":"5. Manage Job Link & Applicant Data","body":["The management link is secret and is the Employer''s only access to manage the listing and view the applicant list. It is sent to the email registered during posting — Employers must make sure the email entered is correct.","Employers are responsible for keeping the link confidential. Anyone holding the link can access applicant data, including CVs. BaliKerja is not liable for misuse caused by the Employer''s negligence.","Employers may use applicant data (name, contact, CV) only for recruiting for the related vacancy, and must comply with the Indonesian Personal Data Protection Law (UU PDP). Data must not be sold or shared with third parties."]},{"title":"6. Payments & Refunds","body":["Publication fees follow the package chosen at posting and are paid upfront through our payment partner Midtrans. Payment instructions are valid for 24 hours from transaction creation; unpaid transactions expire and must be recreated.","If an administrator rejects the listing, the payment is automatically refunded in full to the original payment method (via Midtrans refund or transaction cancellation).","Once a listing is approved and published, the fee is non-refundable under any circumstance, including early termination by the Employer, natural expiration, or removal for post-publication violations."]},{"title":"7. Listing Duration & Archiving","body":["A listing runs for the duration of the chosen package. After the window ends, the listing is marked \"Closed\"; its detail page remains publicly accessible for 90 days, after which it is automatically archived from the site.","Employers can check a listing''s status at any time via their Manage Job Link."]},{"title":"8. Role of BaliKerja & Limitation of Liability","body":["BaliKerja acts solely as an intermediary job-advertising marketplace and is not involved in the selection, interview, or employment relationship between Employers and Job Seekers. No employment, partnership, or agency relationship exists between BaliKerja and Employers.","Although every listing passes moderation, BaliKerja does not fully guarantee the legitimacy of every Employer or the success of any job search. Job Seekers should stay alert: a genuine employer will never ask you to pay to apply. Report suspicious listings using the \"Report\" button.","To the extent permitted by applicable law, BaliKerja''s total liability for any claim is limited to the publication fees actually paid by the Employer in the last 12 months.","The Platform is provided \"as is\". BaliKerja does not guarantee uninterrupted service and may change, suspend, or discontinue features with or without notice."]},{"title":"9. Suspension & Termination","body":["BaliKerja may restrict, suspend, or terminate access for users who violate these terms, commit fraud, or endanger other users, without compensation."]},{"title":"10. Changes to These Terms","body":["BaliKerja may update these terms from time to time. The latest version is always available on this page, and continued use of the Platform constitutes acceptance of the latest version."]},{"title":"11. Governing Law & Contact","body":["These terms are governed by and construed under the laws of the Republic of Indonesia. Disputes are resolved amicably first; otherwise they fall under the jurisdiction of Indonesian courts.","Questions about these terms can be sent via the Contact page or the official contact details listed on the site."]}]',
+   '[{"title":"1. Definisi","body":["\"Platform\", \"kami\", atau \"BaliKerja\" adalah situs web BaliKerja (termasuk domain dan subdomainnya) yang menghubungkan pemberi kerja dengan pencari kerja di wilayah Bali, Indonesia.","\"Pemberi Kerja\" adalah individu atau badan usaha yang memasang lowongan kerja di Platform. \"Pencari Kerja\" adalah individu yang mengakses atau melamar lowongan melalui Platform.","\"Link Kelola Lowongan\" adalah tautan privat yang diberikan kepada Pemberi Kerja untuk mengelola lowongan dan melihat data pelamar."]},{"title":"2. Penggunaan Layanan","body":["Pencari Kerja dapat mengakses dan melamar lowongan secara gratis tanpa registrasi. Layanan berbayar hanya berlaku untuk Pemberi Kerja yang memasang lowongan.","Dengan menggunakan Platform, Anda menyatakan setidaknya berusia 17 tahun dan memiliki kapasitas hukum untuk mengikatkan diri pada ketentuan ini.","Anda setuju untuk tidak menggunakan Platform untuk tujuan yang melanggar hukum, menyesatkan, atau merugikan pengguna lain."]},{"title":"3. Pemasangan Lowongan & Proses Moderasi","body":["Sebelum lowongan ditayangkan, Pemberi Kerja wajib mengisi formulir pemasangan lengkap, menyelesaikan pembayaran, dan mencentang persetujuan Syarat & Ketentuan. Lowongan yang telah dibayar masuk ke antrean moderasi admin.","BaliKerja berhak menyetujui, meminta perubahan, atau menolak lowongan apa pun demi menjaga kualitas dan keamanan Platform. Lowongan yang ditolak akan dana dikembalikan penuh (lihat bagian 6).","Pemberi Kerja bertanggung jawab penuh atas keakuratan, keabsahan, dan legalitas informasi lowongan, termasuk gaji, lokasi, persyaratan, dan metode lamaran. Lowongan harus untuk posisi yang benar-benar tersedia."]},{"title":"4. Larangan Konten Lowongan","body":["Dilarang memasang lowongan yang: fiktif atau menyesatkan; meminta pembayaran, deposit, atau pembelian produk dari pencari kerja dalam bentuk apa pun; melanggar hukum Republik Indonesia; diskriminatif berdasarkan SARA, jenis kelamin, atau status disabilitas; melibatkan pekerja di bawah umur; atau mengandung skema multi-level marketing / penghasilan cepat tanpa pekerjaan jelas.","Pelanggaran dapat berakibat penolakan lowongan tanpa refund (jika terbukti penipuan), penghapusan lowongan yang sedang tayang, dan pemblokiran dari Platform."]},{"title":"5. Link Kelola Lowongan & Data Pelamar","body":["Tautan pengelolaan bersifat rahasia dan menjadi satu-satunya akses Pemberi Kerja untuk mengelola lowongan serta melihat daftar pelamar. Tautan ini dikirim ke email yang didaftarkan saat pemasangan â€” Pemberi Kerja wajib memastikan email yang dimasukkan benar.","Pemberi Kerja bertanggung jawab menjaga kerahasiaan tautan. Siapa pun yang memiliki tautan dapat mengakses data pelamar, termasuk CV. BaliKerja tidak bertanggung jawab atas penyalahgunaan akibat kelalaian Pemberi Kerja.","Pemberi Kerja hanya boleh menggunakan data pelamar (nama, kontak, CV) untuk keperluan rekrutmen lowongan terkait, dan wajib mematuhi UU Perlindungan Data Pribadi (UU PDP) dalam mengelolanya. Data tidak boleh dijual atau dibagikan kepada pihak ketiga."]},{"title":"6. Pembayaran & Pengembalian Dana","body":["Biaya publikasi lowongan dihitung berdasarkan paket yang dipilih saat pemasangan dan dibayarkan di muka melalui mitra pembayaran Midtrans. Instruksi pembayaran berlaku selama 24 jam sejak transaksi dibuat; transaksi yang tidak dibayar dalam periode tersebut kedaluwarsa dan harus dibuat ulang.","Jika lowongan ditolak admin, pembayaran dikembalikan penuh secara otomatis ke metode pembayaran asli melalui mekanisme refund/pembatalan Midtrans.","Setelah lowongan disetujui dan ditayangkan, biaya publikasi tidak dapat dikembalikan dalam kondisi apa pun, termasuk lowongan yang dihentikan lebih awal oleh Pemberi Kerja, lowongan yang kedaluwarsa secara alami, atau lowongan yang dihapus karena pelanggaran setelah tayang."]},{"title":"7. Masa Tayang & Pengarsipan Lowongan","body":["Masa tayang lowongan mengikuti durasi paket yang dipilih. Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan halaman detailnya masih dapat diakses publik selama 90 hari, kemudian diarsipkan secara otomatis dari situs.","Pemberi Kerja dapat memeriksa status lowongan kapan pun melalui Link Kelola Lowongan."]},{"title":"8. Peran BaliKerja & Batasan Tanggung Jawab","body":["BaliKerja bertindak semata-mata sebagai perantara (marketplace) iklan lowongan dan tidak terlibat dalam proses seleksi, wawancara, maupun hubungan kerja antara Pemberi Kerja dan Pencari Kerja. Tidak ada hubungan kerja, kemitraan, atau keterwakilan apa pun antara BaliKerja dengan Pemberi Kerja.","Meskipun setiap lowongan melalui proses moderasi, BaliKerja tidak menjamin keabsahan penuh setiap Pemberi Kerja maupun keberhasilan mendapatkan pekerjaan. Pencari Kerja dianjurkan berhati-hati: pemberi kerja sungguhan tidak akan pernah meminta pembayaran untuk melamar. Laporkan lowongan mencurigakan melalui tombol \"Lapor\".","Sejauh diizinkan oleh hukum yang berlaku, total tanggung jawab BaliKerja atas kerugian apa pun dibatasi maksimal sebesar biaya publikasi yang telah dibayarkan oleh Pemberi Kerja dalam 12 bulan terakhir.","Platform disediakan \"sebagaimana adanya\". BaliKerja tidak menjamin layanan bebas gangguan dan dapat mengubah, menghentikan sementara, atau menghentikan fitur tertentu dengan atau tanpa pemberitahuan."]},{"title":"9. Penangguhan & Pengakhiran","body":["BaliKerja berhak membatasi, menangguhkan, atau menghentikan akses pengguna yang melanggar ketentuan ini, menipu, atau membahayakan pengguna lain, tanpa ganti rugi."]},{"title":"10. Perubahan Ketentuan","body":["BaliKerja dapat memperbarui ketentuan ini dari waktu ke waktu. Versi terbaru selalu tersedia di halaman ini, dan penggunaan Platform berkelanjutan dianggap sebagai persetujuan terhadap versi terbaru."]},{"title":"11. Hukum yang Berlaku & Kontak","body":["Ketentuan ini diatur dan ditafsirkan berdasarkan hukum Republik Indonesia. Sengketakan diselesaikan secara musyawarah; bila tidak tercapai, tunduk pada yurisdiksi pengadilan Indonesia.","Pertanyaan mengenai ketentuan ini dapat disampaikan melalui halaman Kontak atau kontak resmi yang tercantum di situs."]}]',
+   '[{"title":"1. Definitions","body":["\"Platform\", \"we\", or \"BaliKerja\" means the BaliKerja website (including its domains and subdomains) that connects employers with job seekers in Bali, Indonesia.","\"Employer\" means an individual or entity that posts a vacancy on the Platform. \"Job Seeker\" means an individual who accesses or applies to vacancies through the Platform.","\"Manage Job Link\" means the private link given to the Employer to manage a listing and view applicant data."]},{"title":"2. Use of the Service","body":["Job Seekers can browse and apply to vacancies for free, with no registration. Paid services apply only to Employers posting vacancies.","By using the Platform, you confirm that you are at least 17 years old and have the legal capacity to be bound by these terms.","You agree not to use the Platform for any unlawful, misleading, or harmful purpose."]},{"title":"3. Posting Listings & Moderation","body":["Before a listing goes live, the Employer must complete the posting form, complete payment, and check the box agreeing to these Terms & Conditions. Paid listings enter the admin moderation queue.","BaliKerja may approve, request changes to, or reject any listing to keep the Platform safe and high quality. Rejected listings receive a full refund (see section 6).","Employers are fully responsible for the accuracy, legitimacy, and legality of the listing information, including salary, location, requirements, and application method. Listings must be for genuinely available positions."]},{"title":"4. Prohibited Listing Content","body":["Prohibited listings include: fake or misleading vacancies; any posting that asks job seekers for payment, a deposit, or product purchases; content violating Indonesian law; discrimination based on ethnicity, religion, gender, or disability; child labor; or MLM / get-rich-quick schemes with no clear job.","Violations may result in rejection without refund (in proven fraud cases), removal of a live listing, and blocking from the Platform."]},{"title":"5. Manage Job Link & Applicant Data","body":["The management link is secret and is the Employer''s only access to manage the listing and view the applicant list. It is sent to the email registered during posting â€” Employers must make sure the email entered is correct.","Employers are responsible for keeping the link confidential. Anyone holding the link can access applicant data, including CVs. BaliKerja is not liable for misuse caused by the Employer''s negligence.","Employers may use applicant data (name, contact, CV) only for recruiting for the related vacancy, and must comply with the Indonesian Personal Data Protection Law (UU PDP). Data must not be sold or shared with third parties."]},{"title":"6. Payments & Refunds","body":["Publication fees follow the package chosen at posting and are paid upfront through our payment partner Midtrans. Payment instructions are valid for 24 hours from transaction creation; unpaid transactions expire and must be recreated.","If an administrator rejects the listing, the payment is automatically refunded in full to the original payment method (via Midtrans refund or transaction cancellation).","Once a listing is approved and published, the fee is non-refundable under any circumstance, including early termination by the Employer, natural expiration, or removal for post-publication violations."]},{"title":"7. Listing Duration & Archiving","body":["A listing runs for the duration of the chosen package. After the window ends, the listing is marked \"Closed\"; its detail page remains publicly accessible for 90 days, after which it is automatically archived from the site.","Employers can check a listing''s status at any time via their Manage Job Link."]},{"title":"8. Role of BaliKerja & Limitation of Liability","body":["BaliKerja acts solely as an intermediary job-advertising marketplace and is not involved in the selection, interview, or employment relationship between Employers and Job Seekers. No employment, partnership, or agency relationship exists between BaliKerja and Employers.","Although every listing passes moderation, BaliKerja does not fully guarantee the legitimacy of every Employer or the success of any job search. Job Seekers should stay alert: a genuine employer will never ask you to pay to apply. Report suspicious listings using the \"Report\" button.","To the extent permitted by applicable law, BaliKerja''s total liability for any claim is limited to the publication fees actually paid by the Employer in the last 12 months.","The Platform is provided \"as is\". BaliKerja does not guarantee uninterrupted service and may change, suspend, or discontinue features with or without notice."]},{"title":"9. Suspension & Termination","body":["BaliKerja may restrict, suspend, or terminate access for users who violate these terms, commit fraud, or endanger other users, without compensation."]},{"title":"10. Changes to These Terms","body":["BaliKerja may update these terms from time to time. The latest version is always available on this page, and continued use of the Platform constitutes acceptance of the latest version."]},{"title":"11. Governing Law & Contact","body":["These terms are governed by and construed under the laws of the Republic of Indonesia. Disputes are resolved amicably first; otherwise they fall under the jurisdiction of Indonesian courts.","Questions about these terms can be sent via the Contact page or the official contact details listed on the site."]}]',
    true),
   ('privacy', 'Kebijakan Privasi', 'Privacy Policy',
-   '[{"title":"1. Data yang Kami Kumpulkan","body":["Dari pemberi kerja: nama perusahaan, deskripsi lowongan, rentang gaji, nama/email/telepon kontak, situs web/Instagram perusahaan, dan logo (opsional).","Dari pencari kerja: tidak ada data pribadi yang wajib — tanpa registrasi, tanpa akun. Lamaran dikirim langsung ke pemberi kerja (WhatsApp/email) dan tidak melewati server kami.","Data teknis terbatas: alamat IP (untuk pembatasan laju spam) dan laporan lowongan yang Anda kirim."]},{"title":"2. Pembayaran","body":["Pembayaran diproses oleh Midtrans (penyedia pembayaran pihak ketiga). Kami tidak pernah menyimpan nomor kartu atau kredensial pembayaran Anda — hanya status transaksi dan ID pesanan."]},{"title":"3. Penggunaan Data","body":["Data kontak pemberi kerja ditampilkan pada lowongan agar pencari kerja dapat melamar, dan digunakan admin untuk verifikasi lowongan.","Kami tidak menjual atau membagikan data pribadi kepada pihak ketiga untuk pemasaran."]},{"title":"4. Penyimpanan & Retensi","body":["Lowongan yang ditutup tetap terlihat di situs publik hingga 90 hari, kemudian diarsipkan. Data transaksi disimpan untuk keperluan pembukuan dan rekonsiliasi pembayaran.","Anda dapat meminta penghapusan data kontak perusahaan dengan menghubungi kami."]},{"title":"5. Keamanan","body":["Akses admin dilindungi autentikasi dan pembatasan peran. Koneksi terenkripsi (HTTPS). Tautan pengelolaan lowongan menggunakan token acak yang sulit ditebak."]},{"title":"6. Hak Anda & Kontak","body":["Anda dapat meminta akses, koreksi, atau penghapusan data pribadi Anda dengan menghubungi kami melalui halaman Kontak."]}]',
-   '[{"title":"1. Data We Collect","body":["From employers: company name, job description, salary range, contact name/email/phone, company website/Instagram, and optional logo.","From job seekers: no personal data is required — no registration, no account. Applications go directly to the employer (WhatsApp/email) and never pass through our servers.","Limited technical data: IP address (for spam rate-limiting) and any job reports you submit."]},{"title":"2. Payments","body":["Payments are processed by Midtrans (a third-party payment provider). We never store your card numbers or payment credentials — only the transaction status and order ID."]},{"title":"3. How Data Is Used","body":["Employer contact details are shown on the listing so job seekers can apply, and are used by administrators to verify listings.","We do not sell or share personal data with third parties for marketing."]},{"title":"4. Storage & Retention","body":["Closed listings remain visible on the public site for 90 days, then are archived. Transaction data is retained for bookkeeping and payment reconciliation.","You may request deletion of company contact data by contacting us."]},{"title":"5. Security","body":["Admin access is protected by authentication and role restrictions. All connections are encrypted (HTTPS). Job management links use unguessable random tokens."]},{"title":"6. Your Rights & Contact","body":["You may request access to, correction of, or deletion of your personal data by contacting us via the Contact page."]}]',
+   '[{"title":"1. Data yang Kami Kumpulkan","body":["Dari pemberi kerja: nama perusahaan, deskripsi lowongan, rentang gaji, nama/email/telepon kontak, situs web/Instagram perusahaan, dan logo (opsional).","Dari pencari kerja: tidak ada data pribadi yang wajib â€” tanpa registrasi, tanpa akun. Lamaran dikirim langsung ke pemberi kerja (WhatsApp/email) dan tidak melewati server kami.","Data teknis terbatas: alamat IP (untuk pembatasan laju spam) dan laporan lowongan yang Anda kirim."]},{"title":"2. Pembayaran","body":["Pembayaran diproses oleh Midtrans (penyedia pembayaran pihak ketiga). Kami tidak pernah menyimpan nomor kartu atau kredensial pembayaran Anda â€” hanya status transaksi dan ID pesanan."]},{"title":"3. Penggunaan Data","body":["Data kontak pemberi kerja ditampilkan pada lowongan agar pencari kerja dapat melamar, dan digunakan admin untuk verifikasi lowongan.","Kami tidak menjual atau membagikan data pribadi kepada pihak ketiga untuk pemasaran."]},{"title":"4. Penyimpanan & Retensi","body":["Lowongan yang ditutup tetap terlihat di situs publik hingga 90 hari, kemudian diarsipkan. Data transaksi disimpan untuk keperluan pembukuan dan rekonsiliasi pembayaran.","Anda dapat meminta penghapusan data kontak perusahaan dengan menghubungi kami."]},{"title":"5. Keamanan","body":["Akses admin dilindungi autentikasi dan pembatasan peran. Koneksi terenkripsi (HTTPS). Tautan pengelolaan lowongan menggunakan token acak yang sulit ditebak."]},{"title":"6. Hak Anda & Kontak","body":["Anda dapat meminta akses, koreksi, atau penghapusan data pribadi Anda dengan menghubungi kami melalui halaman Kontak."]}]',
+   '[{"title":"1. Data We Collect","body":["From employers: company name, job description, salary range, contact name/email/phone, company website/Instagram, and optional logo.","From job seekers: no personal data is required â€” no registration, no account. Applications go directly to the employer (WhatsApp/email) and never pass through our servers.","Limited technical data: IP address (for spam rate-limiting) and any job reports you submit."]},{"title":"2. Payments","body":["Payments are processed by Midtrans (a third-party payment provider). We never store your card numbers or payment credentials â€” only the transaction status and order ID."]},{"title":"3. How Data Is Used","body":["Employer contact details are shown on the listing so job seekers can apply, and are used by administrators to verify listings.","We do not sell or share personal data with third parties for marketing."]},{"title":"4. Storage & Retention","body":["Closed listings remain visible on the public site for 90 days, then are archived. Transaction data is retained for bookkeeping and payment reconciliation.","You may request deletion of company contact data by contacting us."]},{"title":"5. Security","body":["Admin access is protected by authentication and role restrictions. All connections are encrypted (HTTPS). Job management links use unguessable random tokens."]},{"title":"6. Your Rights & Contact","body":["You may request access to, correction of, or deletion of your personal data by contacting us via the Contact page."]}]',
    true),
   ('faq', 'Pertanyaan Umum', 'FAQ',
-   '[{"title":"Apakah BaliKerja gratis?","body":["Ya, 100% gratis untuk pencari kerja — tanpa registrasi, tanpa akun. Anda langsung melamar ke pemberi kerja via WhatsApp atau email."]},{"title":"Berapa biaya pasang lowongan?","body":["Paket dimulai dari Rp5.000 dengan masa tayang 30 hari. Ada juga paket unggulan untuk visibilitas lebih. Lihat semua paket di halaman Pasang Lowongan."]},{"title":"Berapa lama lowongan tayang?","body":["Setelah disetujui admin, lowongan tayang sesuai durasi paket (umumnya 30 hari). Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan tetap dapat dilihat di halaman detailnya hingga 90 hari."]},{"title":"Apakah dana dikembalikan jika lowongan ditolak?","body":["Ya. Jika admin menolak lowongan Anda, pembayaran dikembalikan penuh secara otomatis ke metode pembayaran asli. Jika lowongan disetujui dan tayang, biaya tidak dapat dikembalikan."]},{"title":"Kapan lowongan saya ditayangkan?","body":["Admin meninjau setiap lowongan yang dibayar, umumnya dalam hitungan jam setelah pembayaran. Anda bisa memantau statusnya kapan pun lewat tautan pengelolaan yang Anda terima setelah memasang lowongan."]},{"title":"Bagaimana saya tahu lowongan ini asli?","body":["Semua lowongan ditinjau admin sebelum tayang, dan lowongan yang melanggar aturan ditolak. Tetap gunakan kehati-hatian: pemberi kerja sungguhan tidak akan meminta Anda membayar untuk melamar. Gunakan tombol \"Lapor\" jika menemukan lowongan mencurigakan."]},{"title":"Saya kehilangan tautan pengelolaan, bagaimana?","body":["Hubungi kami melalui halaman Kontak dengan menyertakan email dan nomor telepon yang Anda gunakan saat memasang lowongan, serta judul lowongannya."]}]',
-   '[{"title":"Is BaliKerja free?","body":["Yes, 100% free for job seekers — no registration, no account. You apply directly to the employer via WhatsApp or email."]},{"title":"How much does it cost to post a job?","body":["Packages start from IDR 5,000 with a 30-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page."]},{"title":"How long is a job listed?","body":["After admin approval, the listing runs for the package duration (usually 30 days). When the window ends, the listing is marked \"Closed\" and stays viewable on its detail page for 90 days."]},{"title":"Do I get a refund if my job is rejected?","body":["Yes. If an administrator rejects your listing, the payment is automatically refunded in full to the original payment method. Once approved and published, the fee is non-refundable."]},{"title":"When will my job go live?","body":["Admins review every paid listing, usually within hours of payment. You can track the status any time via the management link you received when posting."]},{"title":"How do I know a job is legitimate?","body":["Every listing is reviewed by an administrator before it goes live, and rule-breaking listings are rejected. Still, be careful: a real employer will never ask you to pay to apply. Use the \"Report\" button if a listing looks suspicious."]},{"title":"I lost my management link — what now?","body":["Contact us via the Contact page with the email and phone number you used when posting, plus the job title."]}]',
+   '[{"title":"Apakah BaliKerja gratis?","body":["Ya, 100% gratis untuk pencari kerja â€” tanpa registrasi, tanpa akun. Anda langsung melamar ke pemberi kerja via WhatsApp atau email."]},{"title":"Berapa biaya pasang lowongan?","body":["Paket dimulai dari Rp5.000 dengan masa tayang 30 hari. Ada juga paket unggulan untuk visibilitas lebih. Lihat semua paket di halaman Pasang Lowongan."]},{"title":"Berapa lama lowongan tayang?","body":["Setelah disetujui admin, lowongan tayang sesuai durasi paket (umumnya 30 hari). Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan tetap dapat dilihat di halaman detailnya hingga 90 hari."]},{"title":"Apakah dana dikembalikan jika lowongan ditolak?","body":["Ya. Jika admin menolak lowongan Anda, pembayaran dikembalikan penuh secara otomatis ke metode pembayaran asli. Jika lowongan disetujui dan tayang, biaya tidak dapat dikembalikan."]},{"title":"Kapan lowongan saya ditayangkan?","body":["Admin meninjau setiap lowongan yang dibayar, umumnya dalam hitungan jam setelah pembayaran. Anda bisa memantau statusnya kapan pun lewat tautan pengelolaan yang Anda terima setelah memasang lowongan."]},{"title":"Bagaimana saya tahu lowongan ini asli?","body":["Semua lowongan ditinjau admin sebelum tayang, dan lowongan yang melanggar aturan ditolak. Tetap gunakan kehati-hatian: pemberi kerja sungguhan tidak akan meminta Anda membayar untuk melamar. Gunakan tombol \"Lapor\" jika menemukan lowongan mencurigakan."]},{"title":"Saya kehilangan tautan pengelolaan, bagaimana?","body":["Hubungi kami melalui halaman Kontak dengan menyertakan email dan nomor telepon yang Anda gunakan saat memasang lowongan, serta judul lowongannya."]}]',
+   '[{"title":"Is BaliKerja free?","body":["Yes, 100% free for job seekers â€” no registration, no account. You apply directly to the employer via WhatsApp or email."]},{"title":"How much does it cost to post a job?","body":["Packages start from IDR 5,000 with a 30-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page."]},{"title":"How long is a job listed?","body":["After admin approval, the listing runs for the package duration (usually 30 days). When the window ends, the listing is marked \"Closed\" and stays viewable on its detail page for 90 days."]},{"title":"Do I get a refund if my job is rejected?","body":["Yes. If an administrator rejects your listing, the payment is automatically refunded in full to the original payment method. Once approved and published, the fee is non-refundable."]},{"title":"When will my job go live?","body":["Admins review every paid listing, usually within hours of payment. You can track the status any time via the management link you received when posting."]},{"title":"How do I know a job is legitimate?","body":["Every listing is reviewed by an administrator before it goes live, and rule-breaking listings are rejected. Still, be careful: a real employer will never ask you to pay to apply. Use the \"Report\" button if a listing looks suspicious."]},{"title":"I lost my management link â€” what now?","body":["Contact us via the Contact page with the email and phone number you used when posting, plus the job title."]}]',
    true)
 on conflict (slug) do nothing;
 
+/* ========================== migrations/016_announcement_colors.sql ========================== */
+-- 016: Announcement marquee custom colors â€” admin can override the ticker's
+-- background and text color per announcement (blank = use the style preset).
+
+alter table public.announcement_banners add column if not exists bg_color   text;
+alter table public.announcement_banners add column if not exists text_color text;

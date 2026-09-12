@@ -42,7 +42,8 @@ Get-Content (Join-Path $root "schema.sql") | Add-Content -Path $out -Encoding UT
 foreach ($f in @(
   '002_package_copy', '003_automation', '004_moderation_requests', '005_risk_flags',
   '007_midtrans_transaction_refs', '008_closed_jobs', '009_companies_public_read',
-  '010_announcement_banners', '011_web_apply_cv')) {
+  '010_announcement_banners', '011_web_apply_cv', '012_apply_contact_optional',
+  '013_package_promo', '014_settings_rls', '015_legal_pages_seed', '016_announcement_colors')) {
   Add-Content -Path $out -Value $("`n/* ========================== migrations/$f.sql ========================== */") -Encoding UTF8
   Get-Content (Join-Path $root "migrations\$f.sql") | Add-Content -Path $out -Encoding UTF8
 }

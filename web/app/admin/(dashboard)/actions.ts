@@ -9,6 +9,7 @@ import { requestRefundForPayment } from "@/lib/payment/webhook";
 import { getProvider } from "@/lib/payment/service";
 import { flagJob, resolveFlag } from "@/lib/risk";
 import { sanitizeRichText } from "@/lib/rich-text";
+import { isHexColor } from "@/lib/repositories/announcement-banners";
 import { parseJobBody, resolveTaxonomies } from "@/lib/job-validation";
 import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
 import { upsertCompany } from "@/lib/repositories/submission";
@@ -1519,6 +1520,8 @@ export async function createAnnouncementAction(_: AnnouncementResult, formData: 
   const textId = String(formData.get("textId") ?? "").trim();
   const textEn = String(formData.get("textEn") ?? "").trim();
   const linkUrl = String(formData.get("linkUrl") ?? "").trim();
+  const bgColor = String(formData.get("bgColor") ?? "").trim();
+  const textColor = String(formData.get("textColor") ?? "").trim();
   const speed = String(formData.get("speed") ?? "normal").trim();
   const style = String(formData.get("style") ?? "default").trim();
   const isActive = formData.get("isActive") === "on";
@@ -1530,6 +1533,8 @@ export async function createAnnouncementAction(_: AnnouncementResult, formData: 
   if (!richId.textLength) return { error: "Announcement text (Indonesian) is required." };
   if (!ANNOUNCEMENT_SPEEDS.includes(speed)) return { error: "Invalid scroll speed." };
   if (!ANNOUNCEMENT_STYLES.includes(style)) return { error: "Invalid announcement style." };
+  if (bgColor && !isHexColor(bgColor)) return { error: "Background color must be a hex value like #0f172a." };
+  if (textColor && !isHexColor(textColor)) return { error: "Text color must be a hex value like #ffffff." };
   if (startsAt && endsAt && endsAt < startsAt) return { error: "End date must be after the start date." };
 
   const { data: created, error } = await supabaseAdmin
@@ -1540,6 +1545,8 @@ export async function createAnnouncementAction(_: AnnouncementResult, formData: 
       link_url: linkUrl || null,
       speed,
       style,
+      bg_color: bgColor || null,
+      text_color: textColor || null,
       is_active: isActive,
       starts_at: startsAt,
       ends_at: endsAt,
@@ -1553,7 +1560,7 @@ export async function createAnnouncementAction(_: AnnouncementResult, formData: 
     action: "ANNOUNCEMENT_CREATE",
     entity: "announcement_banner",
     entity_id: created.id,
-    new_value: { text_id: richId.html, text_en: richEn.html, speed, style, is_active: isActive },
+    new_value: { text_id: richId.html, text_en: richEn.html, speed, style, bg_color: bgColor || null, text_color: textColor || null, is_active: isActive },
   });
   revalidatePath("/");
   revalidatePath("/admin/cms/announcements");
@@ -1566,6 +1573,8 @@ export async function updateAnnouncementAction(_: AnnouncementResult, formData: 
   const textId = String(formData.get("textId") ?? "").trim();
   const textEn = String(formData.get("textEn") ?? "").trim();
   const linkUrl = String(formData.get("linkUrl") ?? "").trim();
+  const bgColor = String(formData.get("bgColor") ?? "").trim();
+  const textColor = String(formData.get("textColor") ?? "").trim();
   const speed = String(formData.get("speed") ?? "normal").trim();
   const style = String(formData.get("style") ?? "default").trim();
   const isActive = formData.get("isActive") === "on";
@@ -1578,11 +1587,13 @@ export async function updateAnnouncementAction(_: AnnouncementResult, formData: 
   if (!richId.textLength) return { error: "Announcement text (Indonesian) is required." };
   if (!ANNOUNCEMENT_SPEEDS.includes(speed)) return { error: "Invalid scroll speed." };
   if (!ANNOUNCEMENT_STYLES.includes(style)) return { error: "Invalid announcement style." };
+  if (bgColor && !isHexColor(bgColor)) return { error: "Background color must be a hex value like #0f172a." };
+  if (textColor && !isHexColor(textColor)) return { error: "Text color must be a hex value like #ffffff." };
   if (startsAt && endsAt && endsAt < startsAt) return { error: "End date must be after the start date." };
 
   const { data: prev } = await supabaseAdmin
     .from("announcement_banners")
-    .select("text_id, text_en, link_url, speed, style, is_active, starts_at, ends_at")
+    .select("text_id, text_en, link_url, speed, style, bg_color, text_color, is_active, starts_at, ends_at")
     .eq("id", id)
     .maybeSingle();
 
@@ -1594,6 +1605,8 @@ export async function updateAnnouncementAction(_: AnnouncementResult, formData: 
       link_url: linkUrl || null,
       speed,
       style,
+      bg_color: bgColor || null,
+      text_color: textColor || null,
       is_active: isActive,
       starts_at: startsAt,
       ends_at: endsAt,
@@ -1608,7 +1621,7 @@ export async function updateAnnouncementAction(_: AnnouncementResult, formData: 
     entity: "announcement_banner",
     entity_id: id,
     previous_value: prev ?? null,
-    new_value: { text_id: richId.html, text_en: richEn.html, speed, style, is_active: isActive },
+    new_value: { text_id: richId.html, text_en: richEn.html, speed, style, bg_color: bgColor || null, text_color: textColor || null, is_active: isActive },
   });
   revalidatePath("/");
   revalidatePath("/admin/cms/announcements");

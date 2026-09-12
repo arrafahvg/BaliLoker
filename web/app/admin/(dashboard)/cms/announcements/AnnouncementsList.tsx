@@ -26,6 +26,8 @@ interface AnnouncementRow {
   isActive: boolean;
   speed: string;
   style: string;
+  bgColor: string;
+  textColor: string;
   startsAt: string | null;
   endsAt: string | null;
   createdAt: string;
@@ -64,7 +66,7 @@ export default function AnnouncementsList({ announcements }: { announcements: An
   const [isPending, startTransition] = useTransition();
 
   // Live-preview draft, kept in sync with the form fields.
-  const [draft, setDraft] = useState({ textId: "", textEn: "", speed: "normal", style: "default", isActive: true });
+  const [draft, setDraft] = useState({ textId: "", textEn: "", speed: "normal", style: "default", bgColor: "", textColor: "", isActive: true });
 
   const openModal = (mode: ModalMode) => {
     setDraft({
@@ -72,6 +74,8 @@ export default function AnnouncementsList({ announcements }: { announcements: An
       textEn: mode?.type === "edit" ? mode.announcement.textEn : "",
       speed: mode?.type === "edit" ? (SPEEDS.includes(mode.announcement.speed) ? mode.announcement.speed : "normal") : "normal",
       style: mode?.type === "edit" ? (STYLES.includes(mode.announcement.style) ? mode.announcement.style : "default") : "default",
+      bgColor: mode?.type === "edit" ? (mode.announcement.bgColor || "") : "",
+      textColor: mode?.type === "edit" ? (mode.announcement.textColor || "") : "",
       isActive: mode?.type !== "edit" || mode.announcement.isActive,
     });
     setModal(mode);
@@ -113,6 +117,8 @@ export default function AnnouncementsList({ announcements }: { announcements: An
     formData.append("linkUrl", a.linkUrl ?? "");
     formData.append("speed", a.speed);
     formData.append("style", a.style);
+    if (a.bgColor) formData.append("bgColor", a.bgColor);
+    if (a.textColor) formData.append("textColor", a.textColor);
     formData.append("isActive", next ? "on" : "");
     if (a.startsAt) formData.append("startsAt", a.startsAt);
     if (a.endsAt) formData.append("endsAt", a.endsAt);
@@ -301,6 +307,37 @@ export default function AnnouncementsList({ announcements }: { announcements: An
                 </select>
               </div>
               <div>
+                <label htmlFor="bgColor" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Background color (custom)</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="bgColor"
+                    name="bgColor"
+                    type="color"
+                    value={draft.bgColor || "#0f172a"}
+                    onChange={(e) => setDraft((d) => ({ ...d, bgColor: e.target.value }))}
+                    className="h-9 w-12 shrink-0 cursor-pointer rounded-lg border border-border bg-background p-1"
+                    aria-label="Custom background color"
+                  />
+                  <Input value={draft.bgColor} onChange={(e) => setDraft((d) => ({ ...d, bgColor: e.target.value }))} placeholder="#0f172a (blank = style preset)" />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="textColor" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Text color (custom)</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="textColor"
+                    name="textColor"
+                    type="color"
+                    value={draft.textColor || "#ffffff"}
+                    onChange={(e) => setDraft((d) => ({ ...d, textColor: e.target.value }))}
+                    className="h-9 w-12 shrink-0 cursor-pointer rounded-lg border border-border bg-background p-1"
+                    aria-label="Custom text color"
+                  />
+                  <Input value={draft.textColor} onChange={(e) => setDraft((d) => ({ ...d, textColor: e.target.value }))} placeholder="#ffffff (blank = inherit)" />
+                </div>
+              </div>
+
+              <div>
                 <label htmlFor="startsAt" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Starts at</label>
                 <Input id="startsAt" name="startsAt" type="datetime-local" defaultValue={modal.type === "edit" ? toLocalInput(modal.announcement.startsAt) : ""} />
               </div>
@@ -334,6 +371,8 @@ export default function AnnouncementsList({ announcements }: { announcements: An
                       linkUrl: null,
                       speed: draft.speed as "slow" | "normal" | "fast",
                       style: draft.style as "default" | "highlight" | "urgent",
+                      bgColor: draft.bgColor || null,
+                      textColor: draft.textColor || null,
                     }]}
                   />
                 ) : (

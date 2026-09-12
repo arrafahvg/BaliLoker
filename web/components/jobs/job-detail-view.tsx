@@ -216,7 +216,7 @@ const handleShare = async () => {
                 {urlLink && (
                   <Button asChild variant="outline" className="w-full">
                     <a href={urlLink} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="h-4 w-4" /> {t("apply_via_web")}
+                      <ExternalLink className="h-4 w-4" /> {t("apply_via_external")}
                     </a>
                   </Button>
                 )}
