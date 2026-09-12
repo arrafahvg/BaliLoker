@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { SITE_NAME, absoluteUrl } from "@/lib/seo";
 
 // CMS content can change, so render dynamically
 export const dynamic = "force-dynamic";
@@ -24,9 +25,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const locale = slug.startsWith("en/") ? "en" : "id";
   const title = locale === "en" ? page.title_en || page.title_id : page.title_id;
 
+  const description = locale === "en" ? page.body_en?.slice(0, 160) : page.body_id?.slice(0, 160);
   return {
     title: `${title} — BaliKerja`,
-    description: locale === "en" ? page.body_en?.slice(0, 160) : page.body_id?.slice(0, 160),
+    description,
+    alternates: { canonical: `/${slug}` },
+    openGraph: { title, description, type: "article", siteName: SITE_NAME, locale, url: absoluteUrl(`/${slug}`) },
+    twitter: { card: "summary_large_image", title, description },
     robots: { index: true, follow: true },
   };
 }

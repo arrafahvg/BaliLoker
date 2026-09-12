@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import JobsView from "@/components/jobs/jobs-view";
+import JsonLd from "@/components/seo/jsonld";
 import { getPublicCategories, getPublicJobTypes, getPublicLocations, getPublishedJobs, searchPublishedJobs } from "@/lib/repositories/public-jobs";
 import { getPublicBanners } from "@/lib/repositories/public-content";
+import { SITE_NAME, siteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Lowongan Kerja di Bali",
-  description: "Cari dan filter lowongan kerja terbaru di Bali berdasarkan lokasi, kategori, dan tipe pekerjaan.",
+  description: "Cari dan filter lowongan kerja terbaru di Bali berdasarkan lokasi, kategori, dan tipe pekerjaan. Gratis untuk pencari kerja, tanpa registrasi.",
   alternates: { canonical: "/jobs" },
+  openGraph: { title: "Lowongan Kerja di Bali", description: "Cari dan filter lowongan kerja terbaru di Bali berdasarkan lokasi, kategori, dan tipe pekerjaan.", type: "website", siteName: SITE_NAME, locale: "id_ID", url: siteUrl() + "/jobs" },
+  twitter: { card: "summary_large_image", title: "Lowongan Kerja di Bali", description: "Cari dan filter lowongan kerja terbaru di Bali berdasarkan lokasi, kategori, dan tipe pekerjaan." },
 };
 
 export const dynamic = "force-dynamic";
@@ -26,17 +30,41 @@ export default async function JobsPage({
     getPublicJobTypes(),
     getPublicBanners("jobs_sidebar"),
   ]);
+
+  const base = siteUrl();
+  // ItemList of the freshest vacancies so search engines and AI crawlers can
+  // enumerate actual openings directly from /jobs.
+  const collectionJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Lowongan Kerja di Bali",
+    url: `${base}/jobs`,
+    mainEntity: {
+      "@type": "ItemList",
+      itemListElement: jobs.slice(0, 20).map((j, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: `${base}/jobs/${j.slug}`,
+        name: j.title,
+      })),
+    },
+  };
+
   return (
-    <Suspense fallback={<div className="container-page py-16 text-center text-muted-foreground">Loading…</div>}>
-      <JobsView
-        jobs={jobs}
-        locations={locations}
-        categories={categories}
-        jobTypes={jobTypes}
-        sidebarBanners={banners}
-        initialQuery={keyword}
-        serverSearched={Boolean(keyword)}
-      />
-    </Suspense>
+    <>
+      <Suspense fallback={<div className="container-page py-16 text-center text-muted-foreground">Loading…</div>}>
+        <JobsView
+          jobs={jobs}
+          locations={locations}
+          categories={categories}
+          jobTypes={jobTypes}
+          sidebarBanners={banners}
+          initialQuery={keyword}
+          serverSearched={Boolean(keyword)}
+        />
+      </Suspense>
+      <JsonLd data={collectionJsonLd} />
+    </>
   );
 }
+

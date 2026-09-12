@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublicCategories, getPublishedJobs } from "@/lib/repositories/public-jobs";
 import CategoryView from "@/components/categories/category-view";
+import JsonLd from "@/components/seo/jsonld";
+import { SITE_NAME, absoluteUrl, siteUrl } from "@/lib/seo";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -17,7 +19,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title,
     description,
     alternates: { canonical: "/categories/" + slug },
-    openGraph: { title, description, type: "website" },
+    openGraph: { title, description, type: "website", siteName: SITE_NAME, locale: "id_ID", url: absoluteUrl(`/categories/${slug}`) },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
@@ -44,5 +47,21 @@ export default async function CategoryPage({ params }: PageProps) {
     ],
   };
 
-  return <CategoryView category={category} jobs={jobs} seo={seo} />;
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Beranda", item: `${siteUrl()}/` },
+      { "@type": "ListItem", position: 2, name: "Kategori Lowongan", item: `${siteUrl()}/categories` },
+      { "@type": "ListItem", position: 3, name: category.name, item: absoluteUrl(`/categories/${category.slug}`) },
+    ],
+  };
+
+  return (
+    <>
+      <JsonLd data={breadcrumbJsonLd} />
+      <CategoryView category={category} jobs={jobs} seo={seo} />
+    </>
+  );
 }
+

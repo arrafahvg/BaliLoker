@@ -23,8 +23,19 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description: "Temukan lowongan kerja terbaru di Bali. Gratis untuk pencari kerja, pasang lowongan mulai Rp5.000.",
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
-    alternates: {
-      canonical: "/",
+    applicationName: "BaliKerja",
+    category: "jobs",
+    referrer: "origin",
+    // NOTE: each page sets its own canonical explicitly (per-route), so we do
+    // NOT set one here — a global canonical "/" would wrongly apply to every
+    // CMS / not-found route.
+    openGraph: {
+      siteName: "BaliKerja",
+      locale: "id_ID",
+      type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
     },
     ...(favicon ? { icons: { icon: favicon } } : {}),
   };

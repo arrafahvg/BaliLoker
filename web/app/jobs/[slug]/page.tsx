@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublishedJobBySlug, getPublishedJobs } from "@/lib/repositories/public-jobs";
 import JobDetailView from "@/components/jobs/job-detail-view";
+import JsonLd from "@/components/seo/jsonld";
+import { SITE_NAME, absoluteUrl, plainText, siteUrl } from "@/lib/seo";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -13,7 +15,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!job) return { title: "Lowongan tidak ditemukan" };
 
   const title = `${job.title} di ${job.company} — Lowongan Kerja di Bali`;
-  const description = job.description.slice(0, 160);
+  const description = plainText(job.description, 160);
 
   return {
     title,
@@ -23,7 +25,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title,
       description,
       type: "article",
-      images: job.logo ? [{ url: job.logo }] : undefined,
+      siteName: SITE_NAME,
+      locale: "id_ID",
+      url: absoluteUrl(`/jobs/${job.slug}`),
+      ...(job.logo ? { images: [{ url: job.logo, alt: `${job.company} logo` }] } : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      ...(job.logo ? { images: [job.logo] } : {}),
     },
   };
 }
@@ -35,15 +46,24 @@ export default async function JobDetailPage({ params }: PageProps) {
   const relatedJobs = (await getPublishedJobs()).filter((item) => item.categorySlug === job.categorySlug && item.id !== job.id);
 
   const salaryVisible = job.salaryVisible && job.salaryMin;
+  const jobUrl = absoluteUrl(`/jobs/${job.slug}`);
+  const postedDate = job.publishedAt ? new Date(job.publishedAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
+    "@id": `${jobUrl}#job`,
     title: job.title,
-    description: job.description,
+    description: plainText(job.description, 500),
+    identifier: { "@type": "PropertyValue", name: SITE_NAME, value: job.slug },
+    url: jobUrl,
+    datePosted: postedDate,
+    ...(job.deadline ? { validThrough: job.deadline } : {}),
     hiringOrganization: {
       "@type": "Organization",
       name: job.company,
-      logo: job.logo || undefined,
+      ...(job.logo ? { logo: job.logo } : {}),
+      ...(job.website ? { sameAs: [job.website.startsWith("http") ? job.website : `https://${job.website}`] } : {}),
     },
     jobLocation: {
       "@type": "Place",
@@ -55,26 +75,41 @@ export default async function JobDetailPage({ params }: PageProps) {
       },
     },
     employmentType: job.type.toUpperCase().replace("-", "_"),
-    datePosted: new Date(Date.now() - job.publishedDaysAgo * 86400000).toISOString().slice(0, 10),
-    validThrough: job.deadline,
-    baseSalary: salaryVisible
+    ...(job.workMode === "remote" ? { jobLocationType: "TELECOMMUTE" } : {}),
+    ...(salaryVisible
       ? {
-          "@type": "MonetaryAmount",
-          currency: "IDR",
-          value: {
-            "@type": "QuantitativeValue",
-            minValue: job.salaryMin,
-            maxValue: job.salaryMax || undefined,
-            unitText: "MONTH",
+          baseSalary: {
+            "@type": "MonetaryAmount",
+            currency: "IDR",
+            value: {
+              "@type": "QuantitativeValue",
+              minValue: job.salaryMin,
+              maxValue: job.salaryMax || undefined,
+              unitText: "MONTH",
+            },
           },
         }
-      : undefined,
-    jobLocationType: job.workMode === "remote" ? "TELECOMMUTE" : undefined,
+      : {}),
+    ...(job.requirements.length ? { qualifications: job.requirements.map((r) => plainText(r, 200)).filter(Boolean) } : {}),
+    ...(job.responsibilities.length ? { responsibilities: job.responsibilities.map((r) => plainText(r, 200)).filter(Boolean) } : {}),
+    ...(job.benefits.length ? { jobBenefits: job.benefits.map((b) => plainText(b, 200)).filter(Boolean) } : {}),
+    ...(job.skills.length ? { skills: job.skills.map((s) => plainText(s, 100)).filter(Boolean) } : {}),
+    ...(job.applyMethods.web ? { directApply: true } : {}),
+  };
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Beranda", item: `${siteUrl()}/` },
+      { "@type": "ListItem", position: 2, name: "Lowongan Kerja Bali", item: `${siteUrl()}/jobs` },
+      { "@type": "ListItem", position: 3, name: job.title, item: jobUrl },
+    ],
   };
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <JsonLd data={[jsonLd, breadcrumbJsonLd]} />
       <JobDetailView job={job} relatedJobs={relatedJobs} closed={closed} />
     </>
   );

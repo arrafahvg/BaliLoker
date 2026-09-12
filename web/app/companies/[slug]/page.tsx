@@ -6,6 +6,7 @@ import { getCompanyPublicPage } from "@/lib/repositories/public-jobs";
 import { LogoImage } from "@/components/ui/logo-image";
 import PageHeader from "@/components/layout/page-header";
 import JobCard from "@/components/jobs/job-card";
+import { SITE_NAME, absoluteUrl } from "@/lib/seo";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -16,10 +17,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const page = await getCompanyPublicPage(slug);
   if (!page) return { title: "Perusahaan tidak ditemukan" };
   const title = `${page.company.name} — Lowongan Kerja di Bali`;
+  const description = page.company.description?.slice(0, 160) || `Lihat lowongan kerja terbaru dari ${page.company.name} di BaliKerja.`;
   return {
     title,
-    description: page.company.description?.slice(0, 160) || `Lihat lowongan kerja terbaru dari ${page.company.name} di BaliKerja.`,
+    description,
     alternates: { canonical: `/companies/${slug}` },
+    openGraph: { title, description, type: "profile", siteName: SITE_NAME, locale: "id_ID", url: absoluteUrl(`/companies/${slug}`) },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

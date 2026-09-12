@@ -4,6 +4,28 @@
 - **Deployment promotion ledger (2026-09-09):** new `docs/DEPLOY_TRACKER.md` — every push to `staging` adds a `PENDING` entry (date, commit hashes, what changed); pushing the change to production (`main`) deletes the entry. See that file's header for the full rule set.
 
 ---
+---
+
+## On-page SEO hardening for BaliKerja (2026-09-12)
+
+Goal: maximize organic + AI-assistant (Gemini/ChatGPT) visibility for "lowongan kerja di Bali" / "loker Bali" once `bali-kerja.com` is the live domain. Everything runs in the production Next.js app (`web/`).
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Fixed global wrong canonical | DONE | Root `web/app/layout.tsx` no longer emits `alternates: { canonical: "/" }`, which previously applied to every route (including CMS pages and the 404). Each public page now resolves its own canonical; CMS `[slug]` page gained `alternates: { canonical: \`/slug\` }` + OG/Twitter. |
+| 2 | Homepage WebSite + Organization JSON-LD | DONE | `web/app/page.tsx` injects `WebSite` (with Google `SearchAction` targeting `/jobs?q={search_term_string}` and `inLanguage` id/en) and `Organization` (logo from `cms_settings.site_logo_url` where set) via new reusable `web/components/seo/jsonld.tsx`. Strongest "BaliKerja = Bali job portal" signal. |
+| 3 | Indexable keyword copy on homepage | DONE | New `web/components/home/seo-content-section.tsx` (server-rendered, cookie-driven id/en) with natural "lowongan kerja di Bali / loker Bali / loker Badung/Denpasar" copy + internal links, placed just before footer so §16 main order is preserved. |
+| 4 | BreadcrumbList JSON-LD | DONE | Added to `/jobs/[slug]`, `/categories/[slug]`, `/locations/[slug]` for rich snippets and clearer crawl paths. |
+| 5 | ItemList/CollectionPage on /jobs | DONE | `web/app/jobs/page.tsx` emits a `CollectionPage` → `ItemList` of the 20 freshest published jobs. |
+| 6 | Richer JobPosting | DONE | `web/app/jobs/[slug]/page.tsx` now includes `@id`, `url`, `identifier`, real `datePosted` (from `publishedAt`), `qualifications`, `responsibilities`, `jobBenefits`, `skills`, `directApply`, org `sameAs`, and plain-text-safe descriptions (`lib/seo.plainText`). |
+| 7 | Auto social preview image | DONE | New `web/app/opengraph-image.tsx` generates a branded 1200×630 PNG (served at `/opengraph-image`, wired as default `og:image`/`twitter:image`). Job pages still override with the company logo. |
+| 8 | Expanded sitemap | DONE | `web/app/sitemap.ts` now includes /pricing, /guide, /faq, /terms, /privacy + company pages (`getPublicCompanySlugs`) + published CMS pages (excluding reserved slugs) + `lastModified` for jobs/CMS; uses shared `siteUrl()`. |
+| 9 | Meta polish everywhere | DONE | `og:locale=id_ID`, `og:site_name`, `og:url`, Twitter `summary_large_image` added across homepage, jobs, job detail, category, location, company and CMS pages; root metadata adds `applicationName`, `referrer`, `category`. `robots.ts` uses the shared `siteUrl()`. |
+| Validation | tsc + eslint + build | PASS | `npx tsc --noEmit` clean; eslint 0 errors on all touched files; `npm run build` passes with `/opengraph-image`, `/robots.txt`, `/sitemap.xml` in the route table. |
+
+**Owner follow-up (off-page — code can't do this):** set `NEXT_PUBLIC_SITE_URL=https://bali-kerja.com` in the Vercel Production env, attach the domain, submit `sitemap.xml` to Google Search Console + Bing Webmaster, and build backlinks/citations so Google and AI assistants surface the site. While rankings can't be guaranteed, the site is now fully crawlable and correctly structured.
+
+
 ## Fix: /admin/jobs action menu clipped inside the list container (2026-09-11, commit: see git log)
 
 | # | Item | Status | Note |

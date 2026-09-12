@@ -9,31 +9,75 @@ import EmployerCTA from "@/components/home/employer-cta";
 import TrustSection from "@/components/home/trust-section";
 import HowItWorksSection from "@/components/home/how-it-works";
 import BannerSlot from "@/components/home/banner-slot";
+import SeoContentSection from "@/components/home/seo-content-section";
+import JsonLd from "@/components/seo/jsonld";
 import LoadingSpinner from "@/components/ui/loading-spinner";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
-import { getPublicBanners } from "@/lib/repositories/public-content";
+import { getPublicBanners, getPublicSettings, settingString } from "@/lib/repositories/public-content";
+import { SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "BaliKerja — Lowongan Kerja di Bali",
-  description:
-    "Temukan lowongan kerja terbaru di Bali dari berbagai perusahaan. Gratis untuk pencari kerja, tanpa registrasi. Pasang lowongan mulai Rp5.000.",
+  title: `${SITE_NAME} — Lowongan Kerja di Bali`,
+  description: siteDescriptionId(),
   alternates: { canonical: "/" },
   openGraph: {
-    title: "BaliKerja — Lowongan Kerja di Bali",
-    description: "Temukan lowongan kerja terbaru di Bali. Gratis untuk pencari kerja.",
+    title: `${SITE_NAME} — Lowongan Kerja di Bali`,
+    description: siteDescriptionId(),
     type: "website",
+    locale: "id_ID",
+    siteName: SITE_NAME,
+    url: siteUrl(),
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} — Lowongan Kerja di Bali`,
+    description: siteDescriptionId(),
   },
 };
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [jobs, locations, categories, banners] = await Promise.all([
+  const [jobs, locations, categories, banners, settings] = await Promise.all([
     getPublishedJobs(),
     getPublicLocations(),
     getPublicCategories(),
     getPublicBanners(),
+    getPublicSettings(),
   ]);
+
+  const logo = settingString(settings, "site_logo_url", "");
+
+  // Structured data helps Google understand the site's purpose and powers
+  // sitelinks / AI answers for "lowongan kerja di Bali" and "loker Bali".
+  const webSiteJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    alternateName: "Loker Bali · BaliKerja",
+    url: siteUrl(),
+    description: siteDescriptionId(),
+    inLanguage: ["id", "en"],
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${absoluteUrl("/jobs")}?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
+  };
+
+  const organizationJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: SITE_NAME,
+    url: siteUrl(),
+    description: siteDescriptionId(),
+    ...(logo ? { logo: { "@type": "ImageObject", url: logo } } : {}),
+    areaServed: { "@type": "Place", name: "Bali, Indonesia" },
+  };
+
   return (
     <>
       {/* §16 order: hero → featured → latest → location → category → cta → trust → banner → footer */}
@@ -50,6 +94,10 @@ export default async function Home() {
       <EmployerCTA />
       <TrustSection />
       <BannerSlot placement="home_bottom" banners={banners} />
+      {/* §16 preserves the main order — the crawlable SEO text sits just before the footer. */}
+      <SeoContentSection />
+      <JsonLd data={[webSiteJsonLd, organizationJsonLd]} />
     </>
   );
 }
+

@@ -138,6 +138,24 @@ export async function getPublicJobTypes(): Promise<string[]> {
 // Public company pages (§57)
 // ---------------------------------------------------------------------------
 
+/**
+ * List public (non-blacklisted) companies for the sitemap (§57). The public
+ * company URL slug mirrors the UI helper: lowercased name with dashes.
+ */
+export async function getPublicCompanySlugs(): Promise<{ name: string; slug: string }[]> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase
+    .from("companies")
+    .select("name")
+    .eq("is_blacklisted", false)
+    .order("name", { ascending: true });
+  if (error) throw new Error(`COMPANY_SLUGS_FAILED: ${error.message}`);
+  return (data ?? []).map((row: { name: string }) => ({
+    name: row.name,
+    slug: row.name.toLowerCase().trim().replace(/\s+/g, "-"),
+  }));
+}
+
 export async function getCompanyPublicPage(slug: string) {
   const supabase = await publicClient();
   const nameNormalized = decodeURIComponent(slug).replace(/-/g, " ").trim();
