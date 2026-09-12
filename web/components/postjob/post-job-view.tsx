@@ -92,6 +92,29 @@ const emptyForm: PostForm = {
 const lines = (v: string) =>
   v.split("\n").map((s) => s.trim().replace(/^[-•*]\s*/, "")).filter(Boolean);
 
+type PaymentOutcome =
+  | { mode: "redirect"; url: string }
+  /** No gateway configured (dev) — job saved, no payment needed. */
+  | { mode: "pending" }
+  | { mode: "error"; message: string };
+
+/** Start (or idempotently re-start) payment for a submission. */
+const startPayment = async (submissionId: string, managementToken: string): Promise<PaymentOutcome> => {
+  try {
+    const payRes = await fetch("/api/payments/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ submissionId, managementToken }),
+    });
+    const payData = (await payRes.json().catch(() => ({}))) as { redirectUrl?: string; error?: string };
+    if (!payRes.ok) return { mode: "error", message: payData.error ?? "PAYMENT_FAILED" };
+    if (!payData.redirectUrl) return { mode: "pending" };
+    return { mode: "redirect", url: payData.redirectUrl };
+  } catch {
+    return { mode: "error", message: "PAYMENT_FAILED" };
+  }
+};
+
 export default function PostJobView({ packages }: { packages: Package[] }) {
   const { t } = useLang();
   const turnstile = useTurnstileToken();
@@ -103,6 +126,17 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
   const [showErrors, setShowErrors] = useState(false);
   const [result, setResult] = useState<{ managementToken: string; submissionId: string } | null>(null);
   const [copied, setCopied] = useState<null | "short" | "full">(null);
+  // Interstitial while the browser navigates to the Midtrans payment page —
+  // on slow connections the navigation can take a while (or stall), so the
+  // user must see that they are being redirected plus a manual fallback.
+  const [pendingRedirect, setPendingRedirect] = useState<{
+    url: string;
+    submissionId: string;
+    managementToken: string;
+  } | null>(null);
+  const [showPayFallback, setShowPayFallback] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const [retrying, setRetrying] = useState(false);
 
   const set = <K extends keyof PostForm>(key: K, val: PostForm[K]) => setForm((f) => ({ ...f, [key]: val }));
 
@@ -238,26 +272,103 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
       }
 
       // 2) Start payment (Midtrans Snap when configured; dev = skip)
-      const payRes = await fetch("/api/payments/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const outcome = await startPayment(data.submissionId, data.managementToken);
+      if (outcome.mode === "redirect") {
+        setPendingRedirect({
+          url: outcome.url,
           submissionId: data.submissionId,
           managementToken: data.managementToken,
-        }),
-      });
-      const payData = await payRes.json();
-
-      setResult({ managementToken: data.managementToken, submissionId: data.submissionId });
-
-      if (payData.redirectUrl) {
-        window.location.href = payData.redirectUrl;
+        });
         return;
       }
+      setResult({ managementToken: data.managementToken, submissionId: data.submissionId });
+      if (outcome.mode === "error") setPaymentError(outcome.message);
+    } catch {
+      setSubmitError("SUBMIT_FAILED");
     } finally {
       setSubmitting(false);
     }
   };
+
+  const retryPayment = async () => {
+    if (!result) return;
+    setRetrying(true);
+    setPaymentError("");
+    const outcome = await startPayment(result.submissionId, result.managementToken);
+    setRetrying(false);
+    if (outcome.mode === "redirect") {
+      setPendingRedirect({
+        url: outcome.url,
+        submissionId: result.submissionId,
+        managementToken: result.managementToken,
+      });
+      return;
+    }
+    if (outcome.mode === "error") setPaymentError(outcome.message);
+  };
+
+  // Auto-redirect to the payment page shortly after the interstitial paints,
+  // and reveal a manual fallback button if the navigation hasn't happened
+  // after a while (slow connections can stall or block the redirect).
+  useEffect(() => {
+    if (!pendingRedirect) return;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    const nav = setTimeout(() => {
+      window.location.href = pendingRedirect.url;
+    }, 400);
+    const fallback = setTimeout(() => setShowPayFallback(true), 6000);
+    return () => {
+      clearTimeout(nav);
+      clearTimeout(fallback);
+    };
+  }, [pendingRedirect]);
+
+  if (pendingRedirect) {
+    return (
+      <div className="container-page py-16">
+        <div className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center">
+          <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+          <h1 className="mt-4 font-heading text-2xl font-bold">{t("redirecting_title")}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{t("redirecting_payment")}</p>
+          <div className="mt-5 rounded-xl bg-secondary/60 p-4 text-left text-sm">
+            <p className="text-muted-foreground">{t("submission_id")}</p>
+            <p className="font-mono font-semibold text-foreground">
+              BK-{pendingRedirect.submissionId.slice(0, 8).toUpperCase()}
+            </p>
+          </div>
+          {showPayFallback ? (
+            <div className="mt-5">
+              <p className="text-sm text-muted-foreground">{t("redirect_fallback_hint")}</p>
+              <Button className="mt-3 w-full" onClick={() => (window.location.href = pendingRedirect.url)}>
+                <CreditCard className="mr-1.5 h-4 w-4" />
+                {t("continue_payment")}
+              </Button>
+            </div>
+          ) : null}
+          <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-left dark:border-amber-800 dark:bg-amber-950">
+            <p className="flex items-center gap-1.5 text-sm font-bold text-amber-800 dark:text-amber-300">
+              <ShieldAlert className="h-4 w-4" />
+              {t("manage_link_warning_title")}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-amber-800/90 dark:text-amber-300/90">
+              {t("manage_link_warning_body")} {t("manage_link_emailed")}
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            className="mt-4 w-full"
+            onClick={() => void copyManageLink(pendingRedirect.managementToken)}
+          >
+            {copied ? <Check className="mr-1.5 h-4 w-4" /> : <Copy className="mr-1.5 h-4 w-4" />}
+            {copied ? (copied === "short" ? t("copied_short") : t("copied")) : t("copy_link")}
+          </Button>
+          <Button asChild variant="outline" className="mt-2 w-full">
+            <Link href={`/manage/job/${pendingRedirect.managementToken}`}>{t("manage_title")}</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (result) {
     return (
@@ -283,6 +394,15 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
               {t("manage_link_warning_body")} {t("manage_link_emailed")}
             </p>
           </div>
+          {paymentError ? (
+            <div className="mt-4 rounded-xl bg-red-50 p-4 text-left text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+              <p>{t("payment_start_failed")}</p>
+              <Button size="sm" className="mt-3 w-full" onClick={() => void retryPayment()} disabled={retrying}>
+                {retrying ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <CreditCard className="mr-1.5 h-4 w-4" />}
+                {t("retry_payment")}
+              </Button>
+            </div>
+          ) : null}
           <Button asChild className="mt-5 w-full">
             <Link href={`/manage/job/${result.managementToken}`}>{t("manage_title")}</Link>
           </Button>

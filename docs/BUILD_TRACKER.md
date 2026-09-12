@@ -1140,3 +1140,15 @@ pm run build succeeds |
 | Validation | web tsc + build | PASS | 
 px tsc --noEmit clean; 
 pm run build succeeds |
+
+### Post-job payment redirect UX (2026-09-12)
+
+**Problem:** on slow connections, after Submit & Pay the browser sat on the "Submit & Pay ✓" success page while the Midtrans redirect was still pending — no indication of the redirect and no manual fallback. Payment-creation failures were also silent (payRes.ok never checked).
+
+**Fix (web/components/postjob/post-job-view.tsx):**
+- New "Mengarahkan ke Pembayaran" interstitial (spinner + "your vacancy is saved, redirecting to Midtrans" + Submission ID + keep-link-private warning + Copy Link + Your Vacancy Status).
+- Auto-redirect fires ~400ms after the interstitial paints; after 6s a manual "Lanjut ke Pembayaran" button appears as fallback.
+- Extracted startPayment() helper with payRes.ok checking; payment-creation failure now shows payment_start_failed with a "Coba Bayar Lagi" retry button (payments/create is idempotent). Network throw no longer crashes the flow.
+- New i18n keys (id+en): redirecting_title, redirecting_payment, redirect_fallback_hint, continue_payment, payment_start_failed, retry_payment.
+
+**Validation:** npm run build PASS (compile + lint + types). Sandbox E2E pending owner test on slow connection.
