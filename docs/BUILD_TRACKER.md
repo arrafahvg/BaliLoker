@@ -1227,3 +1227,21 @@ pm run build succeeds |
 **Validation:** service-role REST 200; redeployed (Version `3bf6f38a`).
 
 **Owner follow-up:** paste real `TURNSTILE_SECRET_KEY` to re-enable anti-spam bot protection.
+
+### Cloudflare migration — secrets newline corruption, definitive fix (2026-09-12)
+
+**Root cause (found via temp `/api/diag` route):** the secrets uploaded with the initial CLI command used the pattern `($val + "\`nn") | wrangler secret put KEY` (appended newline + literal `n` to auto-answer wrangler's prompt). wrangler ingested those trailing chars, so every secret value in Cloudflare ended in `\nn`. The service-role key became `eyJ…78\nn` (221 vs 219 chars). supabase-js then sent it in the `Authorization` header → `TypeError: Invalid header value.` → every `supabaseAdmin` call threw → `/admin` (dashboard) and `/post-job` (`getActivePackages`) both failed with Next "Application error" + Digest `2311852065`, while anon-key public pages worked. Local dev was fine (valid `.env.local`), confirming a runtime-only issue.
+
+**Fix:**
+| Item | Status | Note |
+|------|--------|------|
+| Re-uploaded secrets via temp file (`< file` stdin, no trailing junk) | DONE | SUPABASE_SERVICE_ROLE_KEY (len 219), MIDTRANS_SERVER/CLIENT, RESEND_API_KEY, CRON_SECRET |
+| Added real `TURNSTILE_SECRET_KEY` | DONE | from owner (`0x4AAAAA…`) |
+| Baked correct `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | DONE | `0x4AAAAAAEmeMIel6DRMJYmz` in `.env.local`, rebuilt |
+| Removed temporary `/api/diag` route | DONE | live check 404 |
+| Live verification | DONE | `/api/diag` before removal: `packages.ok=true, dashboard.ok=true`, key len 219 tail `6u78`; after removal `/post-job` 200 with real package pricing, `/admin` 200, `/` 200 |
+
+**Deployed:** Version `750a2047`.
+**Validation:** OpenNext build passes; live routes 200; DB queries OK inside the worker.
+
+**Note:** this supersedes the earlier "secrets fix" entry — the previous uploads were corrupted by the piping bug and are now replaced.
