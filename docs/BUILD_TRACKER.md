@@ -24,6 +24,20 @@
 
 ---
 
+
+---
+
+## Mobile fixes + /jobs pagination (2026-09-13)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Admin mobile nav drawer actually opens | DONE | Root cause: the off-canvas drawer applied BOTH `translate-x-0` and `-translate-x-full` at once — both set the same Tailwind CSS variable, so the drawer never slid in regardless of `mobileOpen`. Now exactly one translate state is applied on mobile (`mobileOpen ? "translate-x-0" : "-translate-x-full"`, `lg:translate-x-0` for desktop), z bumped to 50 so the drawer sits above the overlay. |
+| 2 | No horizontal page scroll on mobile for job cards | DONE | `html { overflow-x: clip }` (clip avoids creating a scroll container so sticky headers keep working) + job cards are fluid (`min-w-0 w-full` on the card root) so a grid cell can never be pushed wider than the viewport by card content. |
+| 3 | /jobs real pagination | DONE | `jobs-view.tsx` now pages the filtered list instead of the "View all" load-more: prev/next buttons, windowed page-number buttons (1 … 4 5 6 … 20), and a per-page selector (6/12/24/48). Page resets to 1 on search/filter/sort change. New i18n keys `per_page`/`pag_prev`/`pag_next` (id+en). |
+| 4 | Validation | PASS | `npx tsc --noEmit` clean; eslint 0 problems on the 4 touched components. |
+
+---
+
 ## Supabase environment guard + HHRMA apply-email change (2026-09-13)
 
 | # | Item | Status | Note |

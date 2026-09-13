@@ -167,10 +167,10 @@ export default function AdminSidebar({
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-40 transform bg-card border-r border-border transition-transform duration-200",
+        "fixed inset-y-0 left-0 z-50 transform bg-card border-r border-border transition-transform duration-200",
         // Mobile: off-canvas drawer; slides in with the overlay when open.
-        mobileOpen && "translate-x-0",
-        "-translate-x-full lg:translate-x-0",
+        mobileOpen ? "translate-x-0" : "-translate-x-full",
+        "lg:translate-x-0",
         collapsed ? "lg:w-16" : "lg:w-64"
       )}
       aria-label="Admin navigation"

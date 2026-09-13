@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, MapPin, Frown } from "lucide-react";
+import { Search, MapPin, Frown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { Category, Job, Location } from "@/types";
 import type { PublicBanner } from "@/lib/repositories/public-content";
@@ -11,7 +11,21 @@ import JobFilters from "./job-filters-main";
 import JobCard from "./job-card";
 import { Button } from "@/components/ui/button";
 
-const PAGE_SIZE = 6;
+const PAGE_SIZES = [6, 12, 24, 48];
+
+/** Windowed page-number list (1 … 4 5 6 … 20) for compact pagination. */
+function buildPageList(current: number, total: number): Array<number | "..."> {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const wanted = new Set<number>([1, 2, total - 1, total, current - 1, current, current + 1].filter((n) => n >= 1 && n <= total));
+  const out: Array<number | "..."> = [];
+  let prev = 0;
+  for (const n of [...wanted].sort((a, b) => a - b)) {
+    if (n - prev > 1) out.push("...");
+    out.push(n);
+    prev = n;
+  }
+  return out;
+}
 
 export default function JobsView({ jobs, locations, categories, jobTypes, sidebarBanners = [], initialQuery = "", serverSearched = false }: { jobs: Job[]; locations: Location[]; categories: Category[]; jobTypes: string[]; sidebarBanners?: PublicBanner[]; initialQuery?: string; serverSearched?: boolean }) {
   const { t, lang } = useLang();
@@ -26,6 +40,7 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
   const [keyword, setKeyword] = useState(initialQuery || params.get("q") || "");
   const [sort, setSort] = useState("recommended");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(6);
 
   // Keep the search box in sync when the server performs an FTS navigation.
   useEffect(() => {
@@ -77,8 +92,10 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
     return list;
   }, [jobs, locations, keyword, filters, sort]);
 
-  const visible = filtered.slice(0, page * PAGE_SIZE);
-  const hasMore = visible.length < filtered.length;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pageIndex = Math.min(Math.max(page, 1), totalPages);
+  const visible = filtered.slice((pageIndex - 1) * pageSize, pageIndex * pageSize);
+  const pageNumbers = buildPageList(pageIndex, totalPages);
 
   const sortOptions = [
     { value: "recommended", label: t("sort_recommended") },
@@ -112,7 +129,10 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
               <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <select
                 value={filters.locations[0] || ""}
-                onChange={(e) => setFilters((f) => ({ ...f, locations: e.target.value ? [e.target.value] : [] }))}
+                onChange={(e) => {
+                  setPage(1);
+                  setFilters((f) => ({ ...f, locations: e.target.value ? [e.target.value] : [] }));
+                }}
                 className="w-full appearance-none rounded-xl border border-border bg-background py-2.5 pl-10 pr-8 text-sm outline-none focus:border-primary"
               >
                 <option value="">{t("location")}</option>
@@ -137,7 +157,7 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
       <div className="container-page py-6">
         <div className="grid gap-6 md:grid-cols-[260px_1fr]">
           <div className="space-y-6">
-            <JobFilters filters={filters} setFilters={setFilters} locations={locations} categories={categories} jobTypes={jobTypes} />
+            <JobFilters filters={filters} setFilters={(next) => { setPage(1); setFilters(next); }} locations={locations} categories={categories} jobTypes={jobTypes} />
             {sidebarBanners.length > 0 && (
               <div className="space-y-4">
                 {sidebarBanners.map((banner) => {
@@ -168,7 +188,10 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
                 <label className="hidden text-sm text-muted-foreground sm:inline">{t("sort")}:</label>
                 <select
                   value={sort}
-                  onChange={(e) => setSort(e.target.value)}
+                  onChange={(e) => {
+                    setPage(1);
+                    setSort(e.target.value);
+                  }}
                   className="rounded-lg border border-border bg-card py-2 pl-3 pr-8 text-sm outline-none focus:border-primary"
                 >
                   {sortOptions.map((o) => (
@@ -203,11 +226,46 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
                     <JobCard key={job.id} job={job} />
                   ))}
                 </div>
-                {hasMore && (
-                  <div className="mt-8 flex justify-center">
-                    <Button variant="outline" onClick={() => setPage((p) => p + 1)} className="rounded-full px-8">
-                      {t("view_all")}
+                {totalPages > 1 && (
+                  <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+                    <Button variant="outline" size="sm" aria-label={t("pag_prev")} disabled={pageIndex === 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="px-2.5">
+                      <ChevronLeft className="h-4 w-4" />
                     </Button>
+
+                    {pageNumbers.map((entry, idx) =>
+                      entry === "..." ? (
+                        <span key={`gap-${idx}`} className="px-1 text-muted-foreground" aria-hidden="true">…</span>
+                      ) : (
+                        <button
+                          key={`page-${entry}`}
+                          type="button"
+                          onClick={() => setPage(entry)}
+                          aria-current={entry === pageIndex ? "page" : undefined}
+                          className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-medium transition-colors ${entry === pageIndex ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}
+                        >
+                          {entry}
+                        </button>
+                      )
+                    )}
+
+                    <Button variant="outline" size="sm" aria-label={t("pag_next")} disabled={pageIndex === totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="px-2.5">
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+
+                    <label className="ml-2 inline-flex items-center gap-2 text-sm text-muted-foreground">
+                      <select
+                        value={pageSize}
+                        onChange={(e) => {
+                          setPageSize(Number(e.target.value));
+                          setPage(1);
+                        }}
+                        aria-label={t("per_page")}
+                        className="rounded-lg border border-border bg-card py-1.5 pl-2 pr-7 text-sm outline-none focus:border-primary"
+                      >
+                        {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+                      </select>
+                      {t("per_page")}
+                    </label>
                   </div>
                 )}
               </>

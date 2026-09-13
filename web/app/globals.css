@@ -61,6 +61,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Prevent accidental page-level horizontal scroll on small screens (mobile
+   job cards) - overflow: clip does not create a scroll container, so the
+   sticky public/admin headers keep working. */
+html {
+  overflow-x: clip;
+}
+
 @layer utilities {
   .container-page {
     margin-inline: auto;

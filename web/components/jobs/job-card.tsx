@@ -77,7 +77,7 @@ export default function JobCard({ job, className }: { job: Job; className?: stri
     <Link
       href={`/jobs/${job.slug}`}
       className={cn(
-        "group relative flex flex-col rounded-2xl border border-border bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 sm:p-5",
+        "group relative flex min-w-0 w-full flex-col rounded-2xl border border-border bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 sm:p-5",
         job.tier === "premium" && "border-amber-300/60 bg-amber-50/40",
         job.tier === "featured" && "border-primary/30 bg-primary/[0.03]",
         className
