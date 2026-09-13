@@ -1273,3 +1273,17 @@ pm run build succeeds |
 |---|------|--------|------|
 | 1 | Add devDependencies | DONE | `npm i -D @opennextjs/cloudflare@1.20.6 wrangler@4.131.1` (matches tracker note that these were supposed to be devDeps); package-lock updated. |
 | Validation | web tsc | PASS | `npx tsc --noEmit` clean with `open-next.config.ts` type-checked |
+\n---
+
+## /categories + /locations featured/premium pinning, /jobs pagination, mobile admin nav fix (2026-09-13)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Pin featured & premium jobs to top on /categories/* pages | DONE | category-view.tsx: jobs split into pinned (tier featured/premium) + rest; pinned rendered in own section under "Lowongan Unggulan" label (i18n key featured_jobs, id+en). |
+| 2 | Pin featured & premium jobs to top on /locations/* pages | DONE | location-view.tsx: same pinning logic applied (pinned in featured section, rest below). |
+| 3 | /jobs real pagination (no "View all") | DONE | jobs-view.tsx: prev/next + windowed page-number buttons (1 ... N); per-page selector 6/12/24/48; page resets on search/filter/sort change. New i18n keys per_page/pag_prev/pag_next (id+en). |
+| 4 | Admin mobile nav drawer actually opens | DONE | Off-canvas drawer applied both translate-x-0 and -translate-x-full at once (same Tailwind CSS var) -- drawer never slid. Fixed to apply exactly one state on mobile. + always-visible mobile top-bar hamburger trigger in admin-shell.tsx. |
+| 5 | No horizontal page scroll on mobile job cards | DONE | html { overflow-x: clip } + job cards fluid (min-w-0 w-full). |
+| 6 | JSON batch import (8 jobs from submitted JSON) | DONE | web/scripts/import-json-jobs.mjs + web/scripts/json-batch-data.json. All 8 jobs imported to **staging** as BASIC (created=8, skipped=0, failed=0). Category/type/area mappings handled: front-office->hospitality-tourism, kitchen-culinary/spa-wellness/food-beverage->restaurant-fnb/healthcare, executive-management->hotel-villa, sales-marketing/digital-marketing->sales, engineering-maintenance->engineering; "Full Time">"Full-time"; "Berawa, Canggu"->"Berawa". Idempotent by slug; staging-only guard intact. Ready for production run via ALLOW_PRODUCTION=1. |
+| 7 | Validation | PASS | npx tsc --noEmit clean; node --check passes; staging import verified (8/8 created, applied contacts from JSON, poster contact = arrafahvega@gmail.com / 6282114421125). |
+\n

@@ -13,6 +13,11 @@ export default function LocationView({ location: loc, jobs, seo }: { location: L
   const { t } = useLang();
   const list = jobs.filter((job) => job.regency === loc.name || loc.areas.includes(job.area));
 
+  // Featured (tier === "featured") and Premium (tier === "premium") jobs are
+  // always pinned to the top of the location results, ahead of Basic jobs.
+  const pinned = list.filter((job) => job.tier === "featured" || job.tier === "premium");
+  const rest = list.filter((job) => job.tier !== "featured" && job.tier !== "premium");
+
   return (
     <>
       <PageHeader title={t("jobs_in") + " " + loc.name} subtitle={list.length + " " + t("jobs_count")}>
@@ -41,11 +46,25 @@ export default function LocationView({ location: loc, jobs, seo }: { location: L
             <p className="mt-1 text-sm text-muted-foreground">{t("no_results_sub")}</p>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {list.map((job) => (
-              <JobCard key={job.id} job={job} />
-            ))}
-          </div>
+          <>
+            {pinned.length > 0 && (
+              <div className="mb-8">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t("featured_jobs")}
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {pinned.map((job) => (
+                    <JobCard key={job.id} job={job} />
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {rest.map((job) => (
+                <JobCard key={job.id} job={job} />
+              ))}
+            </div>
+          </>
         )}
       </div>
     </>
