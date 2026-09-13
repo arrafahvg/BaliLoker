@@ -53,27 +53,39 @@ export async function createProviderPayment(
   const job = Array.isArray(jobsRaw) ? jobsRaw[0] : jobsRaw;
   const managementToken = job?.management_token;
 
-  // Already has an active payment? Return it (idempotent re-entry).
+  // Already has an active payment? Reuse it (idempotent re-entry).
   const { data: existing } = await supabaseAdmin
     .from("payments")
-    .select("external_id")
+    .select("external_id, provider_ref, status")
     .eq("submission_id", submissionId)
     .in("status", ["PENDING", "PAID"])
     .maybeSingle();
+
+  let externalId: string;
   if (existing) {
-    return { externalId: existing.external_id, redirectUrl: null, configured: false };
+    if (existing.status === "PAID" || existing.provider_ref) {
+      // Settled, or a live gateway session already exists for this payment —
+      // never create a second transaction for the same submission.
+      return { externalId: existing.external_id, redirectUrl: null, configured: false };
+    }
+    // Orphaned PENDING row: a previous attempt inserted the record but the
+    // gateway session was never created (transient Midtrans failure after the
+    // insert). Reuse the SAME external_id and create the session now —
+    // otherwise every retry silently returns "no redirect" and the employer
+    // is stuck with no way to pay.
+    externalId = existing.external_id;
+  } else {
+    externalId = `BKJ-${submissionId.slice(0, 8)}-${Date.now().toString(36)}`;
+
+    const { error } = await supabaseAdmin.from("payments").insert({
+      submission_id: submissionId,
+      provider: getProvider().name,
+      external_id: externalId,
+      amount_idr: pricing.finalPrice,
+      status: "PENDING",
+    });
+    if (error) throw new Error(`PAYMENT_RECORD_FAILED: ${error.message}`);
   }
-
-  const externalId = `BKJ-${submissionId.slice(0, 8)}-${Date.now().toString(36)}`;
-
-  const { error } = await supabaseAdmin.from("payments").insert({
-    submission_id: submissionId,
-    provider: getProvider().name,
-    external_id: externalId,
-    amount_idr: pricing.finalPrice,
-    status: "PENDING",
-  });
-  if (error) throw new Error(`PAYMENT_RECORD_FAILED: ${error.message}`);
 
   const configured = Boolean(process.env.MIDTRANS_SERVER_KEY);
   if (!configured) {
