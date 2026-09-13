@@ -76,7 +76,6 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
 
       {/* Sidebar */}
       <AdminSidebar
-        onMobileOpen={openMobile}
         mobileOpen={mobileOpen}
         collapsed={collapsed}
         onToggleCollapsed={toggleCollapsed}

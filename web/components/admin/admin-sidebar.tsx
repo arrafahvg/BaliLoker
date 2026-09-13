@@ -123,8 +123,6 @@ const sections: NavSectionDef[] = [
 ];
 
 interface AdminSidebarProps {
-  /** Open the mobile drawer (called from the always-visible hamburger). */
-  onMobileOpen?: () => void;
   /** Close the mobile drawer (mobile header close button). */
   onMobileClose?: () => void;
   /** Whether the mobile drawer is currently open (slides the rail in). */
@@ -134,7 +132,6 @@ interface AdminSidebarProps {
   onToggleCollapsed?: () => void;
 }
 export default function AdminSidebar({
-  onMobileOpen,
   onMobileClose,
   mobileOpen = false,
   collapsed = false,
