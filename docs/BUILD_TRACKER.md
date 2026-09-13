@@ -1201,6 +1201,13 @@ pm run build succeeds |
 | Validation | build + deploy + live | PASS | `npm run build:cf` PASS; `npx wrangler deploy` → Version `8663dde0`; live `https://balikerja.arrafahvega.workers.dev` `/` and `/jobs` HTTP 200, wider SEO section present in HTML. |
 | Pending | CI secrets | IN PROGRESS | Owner to add `CLOUDFLARE_API_TOKEN` (+ `CLOUDFLARE_ACCOUNT_ID`) as GitHub repo secrets to activate auto-deploy. |
 
+### CF workflow build failure: missing NEXT_PUBLIC_* at build time (2026-09-13)
+**Problem:** first auto-deploy run failed in `npm run build:cf` with `Error: supabaseUrl is required` — Next.js bakes `NEXT_PUBLIC_*` into the bundle during build, and CI has no `.env.local`, so the Supabase client init crashed while precompiling API routes.
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Inject build-time env in workflow | DONE | `deploy-cloudflare.yml` build step now passes `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` from repo secrets, and hardcodes `NEXT_PUBLIC_SITE_URL=https://balikerja.arrafahvega.workers.dev` (the CF origin for metadataBase/payment callbacks/emails until the custom domain moves). |
+| Pending | owner secrets | IN PROGRESS | Owner to add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` repo secrets (same values as the Vercel Production project env). |
+
 ### Vercel production build failure fix (2026-09-13)
 **Problem:** production deployment of `6ba41c5` (merge of CF config) failed on Vercel — `next build` type-check hit `./open-next.config.ts:1:40 Type error: Cannot find module '@opennextjs/cloudflare'`. The adapter + wrangler were installed locally but never added to `package.json` devDependencies, so Vercel's `npm ci` couldn't resolve them.
 | # | Item | Status | Note |

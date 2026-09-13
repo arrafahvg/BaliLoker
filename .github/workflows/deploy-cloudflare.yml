@@ -28,6 +28,13 @@ jobs:
 
       - name: Build OpenNext worker
         working-directory: web
+        # NEXT_PUBLIC_* values are baked into the client bundle at build time,
+        # so they must be present during the build (there is no .env.local in CI).
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          NEXT_PUBLIC_SITE_URL: https://balikerja.arrafahvega.workers.dev
         run: npm run build:cf
 
       - name: Deploy via Wrangler
