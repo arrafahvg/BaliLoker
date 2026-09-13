@@ -16,6 +16,12 @@ dist
 dist-ssr
 *.local
 
+# OpenNext / Wrangler build output - generated, may bake real env + secrets.
+# Defense-in-depth: web/.gitignore already ignores under web/, this covers any
+# other nesting level so artifacts can never be committed anywhere.
+**/.open-next/
+**/.wrangler/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
