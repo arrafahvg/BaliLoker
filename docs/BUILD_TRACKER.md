@@ -1190,3 +1190,13 @@ pm run build succeeds |
 | 1 | SEO content section wider | DONE | `web/components/home/seo-content-section.tsx`: content container `max-w-3xl` → `max-w-5xl` (both id + en variants). |
 | 2 | Text centered instead of justified/left | REVERTED | `text-center` was applied then reverted per owner feedback — text alignment is back to default (left/justify). Only the width change is kept. |
 | Validation | web tsc | PASS | `npx tsc --noEmit` clean |
+
+### Cloudflare config restored + git auto-deploy (2026-09-13)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Recreate `web/wrangler.jsonc` | DONE | Was never committed and lost from disk. Rebuilt from remote worker config diff + tracker notes: worker `balikerja`, `main` `.open-next/worker.js`, compat `2026-09-01` + `nodejs_compat` + `global_fetch_strictly_public`, ASSETS binding, IMAGES binding, WORKER_SELF_REFERENCE (production), vars (PUBLIC_URL, EMAIL_FROM, PAYMENT_PROVIDER, MIDTRANS_ENVIRONMENT=production), cron `15 3 * * *`. Secrets remain via `wrangler secret put` (unchanged). |
+| 2 | Recreate `web/open-next.config.ts` | DONE | Default config; R2 incremental cache commented out (R2 not enabled on account). |
+| 3 | Recreate `web/scripts/inject-scheduled.mjs` + `build:cf`/`preview:cf`/`deploy:cf` scripts | DONE | `build:cf` = opennextjs-cloudflare build → inject `scheduled()` cron handler (self-fetches `/api/cron/maintenance` with PUBLIC_URL + CRON_SECRET). |
+| 4 | Git auto-deploy workflow | DONE | `.github/workflows/deploy-cloudflare.yml` — on push to `main` (or manual dispatch): npm ci → `npm run build:cf` → `npx wrangler deploy`. Requires repo secrets `CLOUDFLARE_API_TOKEN` (+ optional `CLOUDFLARE_ACCOUNT_ID`). |
+| Validation | build + deploy + live | PASS | `npm run build:cf` PASS; `npx wrangler deploy` → Version `8663dde0`; live `https://balikerja.arrafahvega.workers.dev` `/` and `/jobs` HTTP 200, wider SEO section present in HTML. |
+| Pending | CI secrets | IN PROGRESS | Owner to add `CLOUDFLARE_API_TOKEN` (+ `CLOUDFLARE_ACCOUNT_ID`) as GitHub repo secrets to activate auto-deploy. |

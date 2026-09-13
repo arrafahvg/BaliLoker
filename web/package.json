@@ -6,7 +6,10 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:cf": "opennextjs-cloudflare build && node scripts/inject-scheduled.mjs",
+    "preview:cf": "opennextjs-cloudflare preview",
+    "deploy:cf": "npm run build:cf && wrangler deploy"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.3.3",
