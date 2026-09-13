@@ -21,6 +21,19 @@
 
 ---
 
+
+---
+
+## Supabase environment guard + HHRMA apply-email change (2026-09-13)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Document staging vs production Supabase + gitignore secrets | DONE | `docs/SUPABASE_ENVIRONMENTS.md` maps the two projects (staging `zkmlflyxgrvplvfqwvpp`, production `gahusuyqowyruuxinbcl`) with agent rules: default to staging, never seed production unless explicitly asked. Both projects' keys live only in gitignored `web/.supabase-envs.local` (explicit `web/.gitignore` entry added). |
+| 2 | Importer staging-only guard | DONE | `web/scripts/seed-hhrma-jobs.mjs` refuses to run against any non-staging project unless `ALLOW_PRODUCTION=1`. |
+| 3 | HHRMA listings: no `mail@hhrmabali.com` apply email | DONE | Importer now writes `apply_email = null` (apply via external `apply_url` + `apply_whatsapp`). Applied to production: `update jobs set apply_email=null where apply_email='mail@hhrmabali.com'` (12 rows affected). |
+
+---
+
 ## Domain cutover + email sender (2026-09-13)
 
 | # | Item | Status | Note |

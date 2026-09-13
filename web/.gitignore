@@ -44,3 +44,5 @@ next-env.d.ts
 
 .vercel
 .env*
+# Supabase environment reference (contains secrets) - never commit
+.supabase-envs.local

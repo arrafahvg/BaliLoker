@@ -14,8 +14,15 @@ for (const line of fs.readFileSync(path.join(__dirname, "..", ".env.local"), "ut
 
 const URL = env.NEXT_PUBLIC_SUPABASE_URL;
 const KEY = env.SUPABASE_SERVICE_ROLE_KEY;
+
 if (!URL || !KEY) {
   console.error("Missing SUPABASE env in web/.env.local");
+  process.exit(1);
+}
+const STAGING_URL = "https://zkmlflyxgrvplvfqwvpp.supabase.co";
+const PROD_URL = "https://gahusuyqowyruuxinbcl.supabase.co";
+if (URL !== STAGING_URL && !env.ALLOW_PRODUCTION) {
+  console.error(`REFUSING: importer defaults to STAGING (${STAGING_URL}). Target ${URL} is not staging. Set ALLOW_PRODUCTION=1 to explicitly write to PRODUCTION (${PROD_URL}).`);
   process.exit(1);
 }
 const sb = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -152,12 +159,11 @@ function moderationDates(durationDays, featuredDays) {
 let created = 0, skipped = 0, failed = 0;
 for (const j of JOBS) {
   try {
-    const [cat, type, loc, pkg, applyEmail] = await Promise.all([
+    const [cat, type, loc, pkg] = await Promise.all([
       sb.from("job_categories").select("id").eq("slug", j.categorySlug).single().then((r) => r.data ?? null),
       sb.from("job_types").select("id").eq("name", j.type).single().then((r) => r.data ?? null),
       sb.from("job_locations").select("id,areas").eq("slug", j.regency).single().then((r) => r.data ?? null),
       sb.from("job_packages").select("id,code,price_idr,duration_days,featured_days").eq("code", j.packageCode).eq("is_active", true).single().then((r) => r.data ?? null),
-      fetchApplyEmail(j.sourceUrl),
     ]);
     if (!cat || !type || !loc || !pkg) throw new Error(`taxonomy missing (cat=${!!cat},type=${!!type},loc=${!!loc},pkg=${!!pkg})`);
     if (j.area && !loc.areas.includes(j.area)) throw new Error(`area invalid: ${j.area}`);
@@ -180,7 +186,7 @@ for (const j of JOBS) {
       description: htmlPara(j.description), responsibilities: j.responsibilities, requirements: j.requirements,
       benefits: j.benefits, skills: j.skills, languages: j.languages, salary_min: null, salary_max: null, salary_visible: false,
       experience: j.experience || null, education: null, positions: 1, work_mode: "onsite", deadline: j.deadline,
-      location_id: loc.id, area: j.area, apply_whatsapp: j.applyWhatsapp, apply_email: applyEmail, apply_url: j.sourceUrl, apply_web: false,
+      location_id: loc.id, area: j.area, apply_whatsapp: j.applyWhatsapp, apply_email: null, apply_url: j.sourceUrl, apply_web: false,
       company_id: companyId, company_name: j.company.trim(), package_id: pkg.id, reviewed_at: new Date().toISOString(), rejection_reason: null, ...dates,
     }).select("id").single();
     if (jerr || !job) throw new Error(`job insert: ${jerr?.message ?? "?"}`);
@@ -190,9 +196,9 @@ for (const j of JOBS) {
     }).select("id").single();
     if (sub) await sb.from("jobs").update({ submission_id: sub.id }).eq("id", job.id);
 
-    await sb.from("audit_logs").insert({ admin_id: null, action: "CREATE_JOB", entity: "job", entity_id: job.id, new_value: { status: "PUBLISHED", bypassed_payment: true, package: pkg.code, source: "hhrmabali-import", apply_email: applyEmail } });
+    await sb.from("audit_logs").insert({ admin_id: null, action: "CREATE_JOB", entity: "job", entity_id: job.id, new_value: { status: "PUBLISHED", bypassed_payment: true, package: pkg.code, source: "hhrmabali-import", apply_email: null } });
 
-    console.log(`CREATED ${slug}  [${pkg.code}]  apply_email=${applyEmail ?? "none"}  apply_phone=${j.applyWhatsapp ?? "none"}`);
+    console.log(`CREATED ${slug}  [${pkg.code}]  url=${j.sourceUrl}  phone=${j.applyWhatsapp ?? "none"}`);
     created++;
   } catch (e) {
     console.log(`FAILED ${j.title}: ${e.message}`);
