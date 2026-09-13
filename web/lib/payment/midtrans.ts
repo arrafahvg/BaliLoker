@@ -38,7 +38,9 @@ const API_HOSTS = {
 function serverKey(): string {
   const key = process.env.MIDTRANS_SERVER_KEY;
   if (!key) throw new Error("MIDTRANS_NOT_CONFIGURED");
-  return key;
+  // Stray whitespace (e.g. a CRLF from a Windows terminal paste) makes Midtrans
+  // reject the Basic-auth header with 401 — trim defensively.
+  return key.trim();
 }
 
 function host(): string {
@@ -108,7 +110,14 @@ export const midtransProvider: PaymentProvider = {
 
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(`MIDTRANS_CREATE_FAILED: ${res.status} ${text}`);
+      // Ops hint: Midtrans keys are self-identifying by prefix (sandbox keys
+      // start with "SB-Mid-server-", production with "Mid-server-"). A 401 here
+      // is almost always a sandbox key pointing at the production host (or
+      // vice versa) — surface the mismatch without exposing the key itself.
+      const key = process.env.MIDTRANS_SERVER_KEY ?? "";
+      const keyLooksLike = key.startsWith("SB-Mid-") ? "sandbox" : key.startsWith("Mid-") ? "production" : "unknown";
+      const envLooksLike = process.env.MIDTRANS_ENVIRONMENT === "production" ? "production" : "sandbox";
+      throw new Error(`MIDTRANS_CREATE_FAILED: ${res.status} ${text} [key looks like: ${keyLooksLike}, MIDTRANS_ENVIRONMENT: ${envLooksLike}]`);
     }
 
     const data = (await res.json()) as { redirect_url: string; token: string };
