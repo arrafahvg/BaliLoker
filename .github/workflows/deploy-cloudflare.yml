@@ -26,23 +26,23 @@ jobs:
         working-directory: web
         run: npm ci
 
-      - name: Diagnose env presence (prints SET/EMPTY only, never values)
+      - name: Write .env.local for Next.js build
         working-directory: web
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
-        run: node scripts/ci-check-env.mjs
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          MIDTRANS_SERVER_KEY: ${{ secrets.MIDTRANS_SERVER_KEY }}
+          MIDTRANS_CLIENT_KEY: ${{ secrets.MIDTRANS_CLIENT_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        # Next.js only reads env from .env files during "Collecting page data",
+        # so we persist the build-time secrets to web/.env.local (ephemeral in CI).
+        run: node scripts/ci-write-env.mjs
 
       - name: Build OpenNext worker
         working-directory: web
-        # NEXT_PUBLIC_* values are baked into the client bundle at build time,
-        # so they must be present during the build (there is no .env.local in CI).
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
-          NEXT_PUBLIC_SITE_URL: https://balikerja.arrafahvega.workers.dev
         run: npm run build:cf
 
       - name: Deploy via Wrangler
