@@ -1188,5 +1188,5 @@ pm run build succeeds |
 | # | Item | Status | Note |
 |---|------|--------|------|
 | 1 | SEO content section wider | DONE | `web/components/home/seo-content-section.tsx`: content container `max-w-3xl` → `max-w-5xl` (both id + en variants). |
-| 2 | Text centered instead of justified/left | DONE | Added `text-center` to the section container (both id + en variants). |
+| 2 | Text centered instead of justified/left | REVERTED | `text-center` was applied then reverted per owner feedback — text alignment is back to default (left/justify). Only the width change is kept. |
 | Validation | web tsc | PASS | `npx tsc --noEmit` clean |
