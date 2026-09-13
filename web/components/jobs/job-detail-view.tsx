@@ -92,7 +92,7 @@ const handleShare = async () => {
   };
 
   return (
-    <div className="pb-24 md:pb-0">
+    <div>
       <div className="container-page pt-5">
         <Link href="/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary">
           <ArrowLeft className="h-4 w-4" /> {t("nav_jobs")}
@@ -181,6 +181,51 @@ const handleShare = async () => {
                 <Share2 className="h-4 w-4" /> {t("share")}
               </button>
             </div>
+
+            {/* Mobile-only inline Apply CTA — placed directly in the page
+                content flow, right below the job specification card, so it never
+                overlaps the fixed bottom navigation (Task 1). Desktop and
+                tablet use the sidebar apply box instead. */}
+            <div className="mt-6 rounded-2xl border border-primary/20 bg-card p-5 md:hidden">
+              {closed ? (
+                <Button disabled className="w-full bg-amber-500 text-white">
+                  {t("job_closed")}
+                </Button>
+              ) : (
+                <>
+                  <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{t("choose_apply")}</p>
+                  <div className="mt-3 space-y-2.5">
+                    {applyWeb && (
+                      <Button className="w-full" onClick={() => setApplyOpen(true)}>
+                        <FileText className="h-4 w-4" /> {t("apply_now")}
+                      </Button>
+                    )}
+                    {wa && (
+                      <Button asChild className="w-full bg-[#25D366] text-white hover:bg-[#1da851]">
+                        <a href={wa} target="_blank" rel="noopener noreferrer">
+                          <MessageCircle className="h-4 w-4" /> {t("apply_now")}
+                        </a>
+                      </Button>
+                    )}
+                    {mailLink && (
+                      <Button asChild variant="outline" className="w-full">
+                        <a href={mailLink}>
+                          <Mail className="h-4 w-4" /> Email
+                        </a>
+                      </Button>
+                    )}
+                    {urlLink && (
+                      <Button asChild variant="outline" className="w-full">
+                        <a href={urlLink} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink className="h-4 w-4" /> {t("apply_via_external")}
+                        </a>
+                      </Button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
 
           <aside className="lg:sticky lg:top-20 lg:self-start">
@@ -191,9 +236,12 @@ const handleShare = async () => {
               </div>
             ) : (
             <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-              <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{t("choose_apply")}</p>
-              <div className="mt-4 space-y-2.5">
+              {/* Apply buttons live in the inline mobile CTA below the spec card
+                  (<md); on sm+ screens this sidebar box takes over. */}
+              <div className="hidden md:block">
+                <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{t("choose_apply")}</p>
+                <div className="mt-4 space-y-2.5">
                 {applyWeb && (
                   <Button className="w-full" onClick={() => setApplyOpen(true)}>
                     <FileText className="h-4 w-4" /> {t("apply_via_web")}
@@ -220,6 +268,7 @@ const handleShare = async () => {
                     </a>
                   </Button>
                 )}
+                </div>
               </div>
               <div className="mt-4 rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">
                 {job.deadline ? (
@@ -247,40 +296,6 @@ const handleShare = async () => {
               ))}
             </div>
           </div>
-        )}
-      </div>
-
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-border bg-background/95 p-3 backdrop-blur-md md:hidden">
-        {closed ? (
-          <Button disabled className="w-full bg-amber-500 text-white">
-            {t("job_closed")}
-          </Button>
-        ) : (
-        <div className="flex items-center gap-2">
-          {applyWeb ? (
-            <Button className="flex-1" onClick={() => setApplyOpen(true)}>
-              <FileText className="h-4 w-4" /> {t("apply_now")}
-            </Button>
-          ) : wa ? (
-            <Button asChild className="flex-1 bg-[#25D366] text-white hover:bg-[#1da851]">
-              <a href={wa} target="_blank" rel="noopener noreferrer">
-                <MessageCircle className="h-4 w-4" /> {t("apply_now")}
-              </a>
-            </Button>
-          ) : mailLink ? (
-            <Button asChild className="flex-1">
-              <a href={mailLink}>
-                <Mail className="h-4 w-4" /> {t("apply_now")}
-              </a>
-            </Button>
-          ) : urlLink ? (
-            <Button asChild className="flex-1">
-              <a href={urlLink} target="_blank" rel="noopener noreferrer">
-                {t("apply_now")}
-              </a>
-            </Button>
-          ) : null}
-        </div>
         )}
       </div>
 

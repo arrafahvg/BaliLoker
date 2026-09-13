@@ -11,17 +11,27 @@ import { LogoImage } from "@/components/ui/logo-image";
 import { categoryIcon } from "@/lib/category-icons";
 import type { Job } from "@/types";
 
-function TierBadge({ tier }: { tier: Job["tier"] }) {
+function TierBadge({ tier, prominent = false }: { tier: Job["tier"]; prominent?: boolean }) {
   if (tier === "premium") {
     return (
-      <span className="rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
+      <span
+        className={cn(
+          "rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm",
+          prominent && "px-2.5 py-1 text-[11px] shadow-md ring-1 ring-amber-300/70"
+        )}
+      >
         PREMIUM
       </span>
     );
   }
   if (tier === "featured") {
     return (
-      <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">
+      <span
+        className={cn(
+          "rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground",
+          prominent && "bg-gradient-to-r from-emerald-500 to-emerald-600 px-2.5 py-1 text-[11px] text-white shadow-md ring-1 ring-emerald-300/70"
+        )}
+      >
         FEATURED
       </span>
     );
@@ -29,7 +39,7 @@ function TierBadge({ tier }: { tier: Job["tier"] }) {
   return null;
 }
 
-export default function JobCard({ job, className }: { job: Job; className?: string }) {
+export default function JobCard({ job, className, featured = false }: { job: Job; className?: string; featured?: boolean }) {
   const { t, lang } = useLang();
   const [copied, setCopied] = useState(false);
 
@@ -80,6 +90,11 @@ export default function JobCard({ job, className }: { job: Job; className?: stri
         "group relative flex min-w-0 w-full flex-col rounded-2xl border border-border bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 sm:p-5",
         job.tier === "premium" && "border-amber-300/60 bg-amber-50/40",
         job.tier === "featured" && "border-primary/30 bg-primary/[0.03]",
+        // Homepage "Lowongan Unggulan" section (Task 2B): distinct premium look —
+        // subtle brand border, elevated resting shadow, stronger hover lift.
+        featured && (job.tier === "premium"
+          ? "shadow-md shadow-amber-500/10 hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-500/15"
+          : "border-primary/20 shadow-md shadow-primary/10 hover:-translate-y-1 hover:border-primary/50 hover:shadow-xl hover:shadow-primary/15"),
         className
       )}
     >
@@ -89,7 +104,7 @@ export default function JobCard({ job, className }: { job: Job; className?: stri
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <TierBadge tier={job.tier} />
+            <TierBadge tier={job.tier} prominent={featured} />
             <span className="text-[11px] text-muted-foreground">{job.type}</span>
           </div>
           <h3 className="mt-1 truncate font-heading text-base font-bold leading-tight text-foreground group-hover:text-primary">

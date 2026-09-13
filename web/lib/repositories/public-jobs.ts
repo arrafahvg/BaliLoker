@@ -57,7 +57,16 @@ async function publicClient() {
 
 export async function getPublishedJobs(): Promise<Job[]> {
   const supabase = await publicClient();
-  const { data, error } = await supabase.from("jobs").select(jobSelect).eq("status", "PUBLISHED").order("publication_start", { ascending: false });
+  const { data, error } = await supabase
+    .from("jobs")
+    .select(jobSelect)
+    .eq("status", "PUBLISHED")
+    // Strict chronological ordering for the homepage "Semua Lowongan" section:
+    // published date DESC, ties broken by creation date DESC. Featured/Premium
+    // pinning is intentionally NOT applied in this query — it stays client-side
+    // on the /jobs listing where the spec calls for it.
+    .order("publication_start", { ascending: false })
+    .order("created_at", { ascending: false });
   if (error) throw new Error(`PUBLIC_JOBS_FAILED: ${error.message}`);
   return (data as unknown as PublicJobRow[]).map(toPublicJob);
 }

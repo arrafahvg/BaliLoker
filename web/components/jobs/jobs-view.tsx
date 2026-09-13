@@ -40,7 +40,7 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
   const [keyword, setKeyword] = useState(initialQuery || params.get("q") || "");
   const [sort, setSort] = useState("recommended");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(6);
+  const [pageSize, setPageSize] = useState(12);
 
   // Keep the search box in sync when the server performs an FTS navigation.
   useEffect(() => {
