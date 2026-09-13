@@ -1200,3 +1200,10 @@ pm run build succeeds |
 | 4 | Git auto-deploy workflow | DONE | `.github/workflows/deploy-cloudflare.yml` — on push to `main` (or manual dispatch): npm ci → `npm run build:cf` → `npx wrangler deploy`. Requires repo secrets `CLOUDFLARE_API_TOKEN` (+ optional `CLOUDFLARE_ACCOUNT_ID`). |
 | Validation | build + deploy + live | PASS | `npm run build:cf` PASS; `npx wrangler deploy` → Version `8663dde0`; live `https://balikerja.arrafahvega.workers.dev` `/` and `/jobs` HTTP 200, wider SEO section present in HTML. |
 | Pending | CI secrets | IN PROGRESS | Owner to add `CLOUDFLARE_API_TOKEN` (+ `CLOUDFLARE_ACCOUNT_ID`) as GitHub repo secrets to activate auto-deploy. |
+
+### Vercel production build failure fix (2026-09-13)
+**Problem:** production deployment of `6ba41c5` (merge of CF config) failed on Vercel — `next build` type-check hit `./open-next.config.ts:1:40 Type error: Cannot find module '@opennextjs/cloudflare'`. The adapter + wrangler were installed locally but never added to `package.json` devDependencies, so Vercel's `npm ci` couldn't resolve them.
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Add devDependencies | DONE | `npm i -D @opennextjs/cloudflare@1.20.6 wrangler@4.131.1` (matches tracker note that these were supposed to be devDeps); package-lock updated. |
+| Validation | web tsc | PASS | `npx tsc --noEmit` clean with `open-next.config.ts` type-checked |
