@@ -17,7 +17,7 @@
 | 3 | Featured + premium placement | DONE | `FEATURED` on housekeeping-seminyak, villa-supervisor-seminyak, senior-bartender-ubud; `PREMIUM` on floor-crew-waitress-bar-crew-berawa (Tama Izakaya); remaining 8 are `BASIC`. |
 | 4 | Admin mobile navigation bug fixed | DONE | /admin had no visible nav on mobile: the off-canvas sidebar (`-translate-x-full lg:translate-x-0`) held the only hamburger inside it, so on <lg screens the trigger was off-screen. Fix: always-visible `lg:hidden` sticky mobile top bar with a hamburger in `admin-shell.tsx` calling `openMobile()`; drawer's internal button is now a close (X → `onMobileClose`); overlay z-index bumped to cover the top bar. |
 | 5 | Validation | PASS | `npx tsc --noEmit` clean after the nav fix. Import verified against staging: all 12 PUBLISHED with correct companies, apply contacts, poster contact on submissions. |
-| 6 | Promotion to production (main) | PENDING | Data live on staging first, per policy. Running `web/scripts/seed-hhrma-jobs.mjs` against the production Supabase env, then merging `staging` → `main` promotes the DB rows and the nav fix. See `docs/DEPLOY_TRACKER.md`. |
+| 6 | Promotion to production (main) | IN PROGRESS | Code promoted to `main` (origin/main fast-forwarded to staging `210faec`; GitHub Actions deploy-cloudflare.yml deploys the worker). The 12 DB rows are live on the **staging** Supabase; re-run `web/scripts/seed-hhrma-jobs.mjs` against the **production** Supabase env (owner-controlled secrets) to promote the data. |
 
 ---
 
