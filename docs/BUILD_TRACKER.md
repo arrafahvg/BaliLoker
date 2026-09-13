@@ -1183,3 +1183,10 @@ pm run build succeeds |
 - New i18n keys (id+en): redirecting_title, redirecting_payment, redirect_fallback_hint, continue_payment, payment_start_failed, retry_payment.
 
 **Validation:** npm run build PASS (compile + lint + types). Sandbox E2E pending owner test on slow connection.
+
+### Homepage SEO section: wider + centered (2026-09-13)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | SEO content section wider | DONE | `web/components/home/seo-content-section.tsx`: content container `max-w-3xl` → `max-w-5xl` (both id + en variants). |
+| 2 | Text centered instead of justified/left | DONE | Added `text-center` to the section container (both id + en variants). |
+| Validation | web tsc | PASS | `npx tsc --noEmit` clean |
