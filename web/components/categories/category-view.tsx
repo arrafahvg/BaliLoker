@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Frown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { Category, Job } from "@/types";
 import JobCard from "@/components/jobs/job-card";
 import PageHeader from "@/components/layout/page-header";
 import SeoBlock from "@/components/seo/seo-block";
-import { Frown } from "lucide-react";
 
 export interface SeoContent {
   title: string;
@@ -19,6 +18,11 @@ export interface SeoContent {
 export default function CategoryView({ category: cat, jobs, seo }: { category: Category; jobs: Job[]; seo?: SeoContent }) {
   const { t } = useLang();
   const list = jobs.filter((job) => job.categorySlug === cat.slug);
+
+  // Featured (tier === "featured") and Premium (tier === "premium") jobs are
+  // always pinned to the top of the category results, ahead of Basic jobs.
+  const pinned = list.filter((job) => job.tier === "featured" || job.tier === "premium");
+  const rest = list.filter((job) => job.tier !== "featured" && job.tier !== "premium");
 
   return (
     <>
@@ -36,11 +40,25 @@ export default function CategoryView({ category: cat, jobs, seo }: { category: C
             <p className="mt-1 text-sm text-muted-foreground">{t("no_results_sub")}</p>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {list.map((job) => (
-              <JobCard key={job.id} job={job} />
-            ))}
-          </div>
+          <>
+            {pinned.length > 0 && (
+              <div className="mb-8">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t("featured_jobs")}
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {pinned.map((job) => (
+                    <JobCard key={job.id} job={job} />
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {rest.map((job) => (
+                <JobCard key={job.id} job={job} />
+              ))}
+            </div>
+          </>
         )}
       </div>
     </>
