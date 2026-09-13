@@ -18,9 +18,9 @@ import {
   ChevronRight,
   ArrowLeft,
   LogOut,
-  Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useActionState } from "react";
@@ -125,6 +125,8 @@ const sections: NavSectionDef[] = [
 interface AdminSidebarProps {
   /** Open the mobile drawer (called from the always-visible hamburger). */
   onMobileOpen?: () => void;
+  /** Close the mobile drawer (mobile header close button). */
+  onMobileClose?: () => void;
   /** Whether the mobile drawer is currently open (slides the rail in). */
   mobileOpen?: boolean;
   /** Desktop rail (icons-only) collapse state. */
@@ -133,6 +135,7 @@ interface AdminSidebarProps {
 }
 export default function AdminSidebar({
   onMobileOpen,
+  onMobileClose,
   mobileOpen = false,
   collapsed = false,
   onToggleCollapsed,
@@ -181,10 +184,10 @@ export default function AdminSidebar({
           <button
             type="button"
             className="p-2 rounded-lg hover:bg-secondary lg:hidden"
-            aria-label="Open sidebar"
-            onClick={onMobileOpen}
+            aria-label="Close sidebar"
+            onClick={onMobileClose}
           >
-            <Menu className="h-5 w-5" />
+            <X className="h-5 w-5" />
           </button>
           {!collapsed && (
             <Link href="/admin" className="font-heading text-lg font-bold text-foreground min-w-0 truncate">

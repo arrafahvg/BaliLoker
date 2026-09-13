@@ -5,6 +5,22 @@
 
 ---
 ---
+
+---
+
+## HHRMA Bali listings import + admin mobile navigation fix (2026-09-13)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Imported 12 real vacancies from hhrmabali.com into the **staging** Supabase as PUBLISHED | DONE | `web/scripts/seed-hhrma-jobs.mjs` (idempotent: resolve-taxonomy + unique-slug + company upsert + submission, mirrors `createAdminJobAction`, writes audit_logs). 12 jobs created (skipped=0, failed=0). Every job: `apply_url` = source posting (routes to HHRMA's "Apply for the job now" form), `apply_email` = `mail@hhrmabali.com`, `apply_whatsapp` = employer phone where published. `deadline` from source (2026-10-12 / 2026-10-13). |
+| 2 | Poster contact on every submission | DONE | Each job has a `job_submissions` row (contact_name "BaliKerja", `contact_email=arrafahvega@gmail.com`, `contact_phone=6282114421125`, agree_terms true) and its `submission_id` is linked for ownership + management-link email. |
+| 3 | Featured + premium placement | DONE | `FEATURED` on housekeeping-seminyak, villa-supervisor-seminyak, senior-bartender-ubud; `PREMIUM` on floor-crew-waitress-bar-crew-berawa (Tama Izakaya); remaining 8 are `BASIC`. |
+| 4 | Admin mobile navigation bug fixed | DONE | /admin had no visible nav on mobile: the off-canvas sidebar (`-translate-x-full lg:translate-x-0`) held the only hamburger inside it, so on <lg screens the trigger was off-screen. Fix: always-visible `lg:hidden` sticky mobile top bar with a hamburger in `admin-shell.tsx` calling `openMobile()`; drawer's internal button is now a close (X → `onMobileClose`); overlay z-index bumped to cover the top bar. |
+| 5 | Validation | PASS | `npx tsc --noEmit` clean after the nav fix. Import verified against staging: all 12 PUBLISHED with correct companies, apply contacts, poster contact on submissions. |
+| 6 | Promotion to production (main) | PENDING | Data live on staging first, per policy. Running `web/scripts/seed-hhrma-jobs.mjs` against the production Supabase env, then merging `staging` → `main` promotes the DB rows and the nav fix. See `docs/DEPLOY_TRACKER.md`. |
+
+---
+
 ## Domain cutover + email sender (2026-09-13)
 
 | # | Item | Status | Note |
