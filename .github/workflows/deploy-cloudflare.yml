@@ -26,6 +26,14 @@ jobs:
         working-directory: web
         run: npm ci
 
+      - name: Diagnose env presence (prints SET/EMPTY only, never values)
+        working-directory: web
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+        run: node -e "for (const k of ['NEXT_PUBLIC_SUPABASE_URL','NEXT_PUBLIC_SUPABASE_ANON_KEY','NEXT_PUBLIC_TURNSTILE_SITE_KEY']) console.log(k, process.env[k] ? 'SET('+process.env[k].length+')' : 'EMPTY')"
+
       - name: Build OpenNext worker
         working-directory: web
         # NEXT_PUBLIC_* values are baked into the client bundle at build time,
