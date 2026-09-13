@@ -22,10 +22,10 @@ const CLEAR = [
 
 // Static build constants (public / non-secret).
 const STATIC = {
-  NEXT_PUBLIC_SITE_URL: "https://balikerja.arrafahvega.workers.dev",
+  NEXT_PUBLIC_SITE_URL: "https://bali-kerja.com",
   PAYMENT_PROVIDER: "midtrans",
   MIDTRANS_ENVIRONMENT: "production",
-  EMAIL_FROM: '"BaliKerja" <no-reply@balikerja.com>',
+  EMAIL_FROM: '"BaliKerja" <no-reply@updates.bali-kerja.com>',
   NEXT_PUBLIC_ANALYTICS_ID: "",
 };
 

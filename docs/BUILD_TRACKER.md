@@ -5,6 +5,18 @@
 
 ---
 ---
+## Domain cutover + email sender (2026-09-13)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Public URL constants point at `bali-kerja.com` | DONE | `web/scripts/ci-write-env.mjs` → `NEXT_PUBLIC_SITE_URL="https://bali-kerja.com"` (SEO canonical/sitemap/robots/OG, Snap redirect fallback, manage-link emails). `web/wrangler.jsonc` → `PUBLIC_URL="https://bali-kerja.com"` (cron `scheduled()` maintenance self-fetch). Old `balikerja.arrafahvega.workers.dev` value removed from both. |
+| 2 | Worker serves the custom domain | DONE (owner, off-page) | `bali-kerja.com` added as a custom domain on the `balikerja` worker in the Cloudflare dashboard; nameservers propagated and domain "Active". Same worker serves `/api/payments/midtrans/webhook` under both hosts. |
+| 3 | Redeploy production worker | PENDING | Push to `main` triggers `.github/workflows/deploy-cloudflare.yml` (build:cf → wrangler deploy) with the updated constants. |
+| 4 | Midtrans Payment Notification URL updated | PENDING (owner, off-page) | Midtrans dashboard **Settings → Configuration → Payment Notification URL** → `https://bali-kerja.com/api/payments/midtrans/webhook`, only after `https://bali-kerja.com` serves over HTTPS. An outdated URL = payments that never flip jobs to `PENDING_REVIEW`. |
+| 5 | `EMAIL_FROM` → `no-reply@updates.bali-kerja.com` | IN PROGRESS | Changed in `web/scripts/ci-write-env.mjs` + `web/wrangler.jsonc`. Direct Resend send to the new address returned **403 "updates.bali-kerja.com domain is not verified"** — the Resend DNS records were lost in the nameserver migration to Cloudflare (legacy `balikerja.com` also 403s, so email is broken on all current senders regardless of this change). |
+| 6 | Re-verify sender in Resend + add DNS records in Cloudflare | PENDING (owner, off-page) | In the Resend dashboard (full-access) add/verify a root domain (recommend `bali-kerja.com`, or the existing `updates.bali-kerja.com`), copy the DNS records into Cloudflare DNS, click Verify, then re-run a direct Resend send until it returns 200. Not doable from code / with the send-only API key. |
+
+---
 
 ## Homepage copywriting: em-dash removal + staging promotion (2026-09-12)
 

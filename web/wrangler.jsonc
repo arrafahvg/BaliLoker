@@ -25,8 +25,8 @@
     // Public, non-secret runtime config. NEXT_PUBLIC_* values are baked at
     // build time from .env.local; PUBLIC_URL is used by the cron scheduled()
     // handler to self-fetch the maintenance endpoint.
-    "PUBLIC_URL": "https://balikerja.arrafahvega.workers.dev",
-    "EMAIL_FROM": "BaliKerja <no-reply@balikerja.com>",
+    "PUBLIC_URL": "https://bali-kerja.com",
+    "EMAIL_FROM": "BaliKerja <no-reply@updates.bali-kerja.com>",
     "PAYMENT_PROVIDER": "midtrans",
     "MIDTRANS_ENVIRONMENT": "production"
   },
