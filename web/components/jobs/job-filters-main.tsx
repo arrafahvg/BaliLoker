@@ -25,6 +25,7 @@ export default function JobFilters({
 
   const activeCount =
     filters.locations.length +
+    filters.areas.length +
     filters.categories.length +
     filters.types.length +
     filters.workModes.length +

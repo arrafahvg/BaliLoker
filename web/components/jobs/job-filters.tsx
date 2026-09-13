@@ -7,6 +7,8 @@ import type { Category, Location } from "@/types";
 
 export interface JobFiltersState {
   locations: string[];
+  /** Areas nested under `locations[0]` — only meaningful when exactly one location is selected. */
+  areas: string[];
   categories: string[];
   types: string[];
   workModes: string[];
@@ -17,6 +19,7 @@ export interface JobFiltersState {
 
 export const emptyFilters: JobFiltersState = {
   locations: [],
+  areas: [],
   categories: [],
   types: [],
   workModes: [],
@@ -82,6 +85,7 @@ export function FilterContent({
   jobTypes: string[];
 }) {
   const { t } = useLang();
+  const selectedLocation = locations.find((l) => l.slug === filters.locations[0]);
   const set = (key: keyof JobFiltersState) => (val: unknown) =>
     setFilters((f) => ({ ...f, [key]: val }) as JobFiltersState);
 
@@ -100,11 +104,38 @@ export function FilterContent({
                   locations: f.locations.includes(l.slug)
                     ? f.locations.filter((s) => s !== l.slug)
                     : [...f.locations, l.slug],
+                  // Location changed — drop selected areas so they never leak
+                  // across regencies.
+                  areas: [],
                 }))
               }
             />
           ))}
         </div>
+      </FilterGroup>
+
+      <FilterGroup label={t("area_filter")}>
+        {filters.locations.length !== 1 || !selectedLocation || selectedLocation.areas.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {filters.locations.length === 1 ? t("area_hint_none") : t("area_hint_pick")}
+          </p>
+        ) : (
+          <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+            {selectedLocation.areas.map((area) => (
+              <CheckRow
+                key={area}
+                label={area}
+                checked={filters.areas.includes(area)}
+                onChange={() =>
+                  setFilters((f) => ({
+                    ...f,
+                    areas: f.areas.includes(area) ? f.areas.filter((a) => a !== area) : [...f.areas, area],
+                  }))
+                }
+              />
+            ))}
+          </div>
+        )}
       </FilterGroup>
 
       <FilterGroup label={t("category")}>

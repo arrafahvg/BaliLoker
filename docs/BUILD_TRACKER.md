@@ -1307,3 +1307,12 @@ pm run build succeeds |
 | 3 | Redesign homepage "Lowongan Unggulan" section | DONE | featured-jobs.tsx: wrapped in soft mint accent container bg-[#F4FBF7], rounded-3xl, padding + ring-emerald-500/10; added "Unggulan"/"Featured" tag badge. JobCard gained optional featured prop: brand border (border-primary/20, amber for premium), elevated shadow (shadow-md) + stronger hover lift (hover:shadow-xl, -translate-y-1), prominent tier badges (emerald/amber gradients with ring). New i18n keys all_jobs + featured_badge (id+en). |
 | 4 | /jobs default page limit 12 | DONE | jobs-view.tsx: default pageSize 6 -> 12. Per-page selector still offers 6/12/24/48; pagination math reflects limit 12 per loaded page. |
 | 5 | Validation | PASS | npx tsc --noEmit clean; eslint clean on changed files; npm run build (next build) succeeds (jobs + jobs/[slug] routes compile). |
+### Homepage view-more CTAs / 9-card grid, /jobs area filter (2026-09-13)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Featured section "View all" no longer opens /jobs with featured filter | DONE | featured-jobs.tsx: top-right link changed from /jobs?featured=1 to /jobs (plain listing, filter off). |
+| 2 | "Show More / View All" bottom CTA on featured + all-jobs sections | DONE | Both featured-jobs.tsx and latest-jobs.tsx render a centered outline button under the grid (Button asChild + next/link) linking to /jobs with no filter; label via new i18n key show_more (id "Lihat Lebih" / en "Show More"). Top-right View all links kept. |
+| 3 | All-jobs section: 3 rows (9 cards) on desktop, 6 on mobile | DONE | latest-jobs.tsx: slice 0,6 -> 0,9. Cards 7-9 wrapped in hidden sm:contents so they only render on sm+ screens (grid 2/3 cols); mobile stays at 6 cards. |
+| 4 | /jobs optional area filter under location | DONE | JobFiltersState gained areas: string[] (job-filters.tsx). FilterContent renders an Area checkbox group only when exactly one location is selected (areas looked up from Location.areas); hints otherwise. Location change resets areas (sidebar toggle + top location dropdown). jobs-view.tsx applies filters.areas as exact j.area match. activeCount includes areas (job-filters-main.tsx). New i18n keys area_filter/area_hint_pick/area_hint_none (id+en). |
+| 5 | Validation | PASS | npx tsc --noEmit clean; eslint clean on changed files; npm run build (next build) succeeds. |

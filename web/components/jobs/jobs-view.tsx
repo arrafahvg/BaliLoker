@@ -75,6 +75,8 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
         })
       );
     }
+    // Optional area narrowing — areas belong to a single selected location.
+    if (filters.areas.length) list = list.filter((j) => filters.areas.includes(j.area));
     if (filters.categories.length) list = list.filter((j) => filters.categories.includes(j.categorySlug));
     if (filters.types.length) list = list.filter((j) => filters.types.includes(j.type));
     if (filters.workModes.length) list = list.filter((j) => filters.workModes.includes(j.workMode));
@@ -131,7 +133,7 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
                 value={filters.locations[0] || ""}
                 onChange={(e) => {
                   setPage(1);
-                  setFilters((f) => ({ ...f, locations: e.target.value ? [e.target.value] : [] }));
+                  setFilters((f) => ({ ...f, locations: e.target.value ? [e.target.value] : [], areas: [] }));
                 }}
                 className="w-full appearance-none rounded-xl border border-border bg-background py-2.5 pl-10 pr-8 text-sm outline-none focus:border-primary"
               >

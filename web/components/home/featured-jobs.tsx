@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import JobCard from "@/components/jobs/job-card";
+import { Button } from "@/components/ui/button";
 import type { Job } from "@/types";
 
 export default function FeaturedJobs({ jobs }: { jobs: Job[] }) {
@@ -29,7 +30,7 @@ export default function FeaturedJobs({ jobs }: { jobs: Job[] }) {
             <h2 className="mt-2 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{t("featured_jobs")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t("trust_reviewed")}</p>
           </div>
-          <Link href="/jobs?featured=1" className="inline-flex items-center gap-1 text-sm font-semibold text-primary transition-all hover:gap-1.5">
+          <Link href="/jobs" className="inline-flex items-center gap-1 text-sm font-semibold text-primary transition-all hover:gap-1.5">
             {t("view_all")} <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -37,6 +38,13 @@ export default function FeaturedJobs({ jobs }: { jobs: Job[] }) {
           {featured.map((job) => (
             <JobCard key={job.id} job={job} featured />
           ))}
+        </div>
+        <div className="mt-7 flex justify-center">
+          <Button asChild variant="outline">
+            <Link href="/jobs" className="inline-flex items-center gap-2">
+              {t("show_more")} <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
         </div>
       </div>
     </section>
