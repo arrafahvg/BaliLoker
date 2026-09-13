@@ -36,7 +36,7 @@ const env = {};
 const envPath = path.join(__dirname, "..", ".env.local");
 if (fs.existsSync(envPath)) {
   for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const m = line.match(/^([A-Z0-9_]+)=?"(.*?)"?$/);
+    const m = line.match(/^([A-Z0-9_]+)="?(.*?)"?$/);
     if (m) env[m[1]] = m[2];
   }
 }

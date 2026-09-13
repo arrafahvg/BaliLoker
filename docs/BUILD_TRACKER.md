@@ -8,6 +8,17 @@
 
 ---
 
+## Locations pinning + 8-job JSON batch on production (2026-09-13)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Featured/Premium pinned on `/locations/*` | DONE | `web/components/locations/location-view.tsx` now splits the filtered list into `pinned` (tier `featured`/`premium`) rendered first under a "Featured Jobs" label, then the rest. Mirrors `category-view.tsx` exactly (uses existing `t("featured_jobs")` i18n key). |
+| 2 | JSON batch of 8 jobs (The Mulia, Savaya, Maya Ubud, COMO Shambhala, Potato Head, Alila Uluwatu, Mamaka by Ovolo, Finns Beach Club) | DONE (production) | `web/scripts/import-json-jobs.mjs` + `web/scripts/json-batch-data.json`. Idempotent (slug guard — re-run skipped all 8, no duplicates). **All 8 forced to `BASIC`** regardless of JSON `package_code`. Verify pass against production: all PUBLISHED, BASIC, correct `apply_email`/`apply_whatsapp`/`apply_url`, full description/responsibilities/requirements/benefits/skills, mapped taxonomy (hospitality-tourism, restaurant-fnb, hotel-villa, healthcare, sales, engineering, human-resources), `Full-time` type, poster contact `arrafahvega@gmail.com` / `6282114421125` on every submission. |
+| 3 | Importer env-regex fix | DONE | `import-json-jobs.mjs` line 39: `="?(.*?)"?$/` (was `=?"(.*?)"?$`) — the old regex required a `"` after `=`, so unquoted `ALLOW_PRODUCTION=1` in `.env.local` never parsed and the guard always refused against production. With the fix, `ALLOW_PRODUCTION=1` now works as documented. |
+| 4 | Validation | PASS | `node --check` clean on importer; production rows verified via service-role queries (all 8 slugs present, BASIC, complete detail fields). `npx tsc --noEmit` clean. |
+
+---
+
 ## HHRMA Bali listings import + admin mobile navigation fix (2026-09-13)
 
 | # | Item | Status | Note |
