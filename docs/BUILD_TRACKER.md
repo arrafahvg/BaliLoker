@@ -1154,7 +1154,8 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 ext/image Image component, but 
 ext.config.ts had no images.remotePatterns configured — remote images were silently blocked. Changed footer to use a plain <img> tag (matching the header, which worked). Removed unused Image import. |
 | 2 | Favicon not changing | DONE | A static web/app/favicon.ico file was taking precedence over the admin-managed favicon set via generateMetadata() in layout.tsx. Removed the static file so the metadata favicon (from cms_settings.favicon_url) is used. |
-| 3 | Add emotePatterns to Next.js config | DONE | Added images.remotePatterns for *.supabase.co and *.supabase.in to 
+| 3 | Add 
+emotePatterns to Next.js config | DONE | Added images.remotePatterns for *.supabase.co and *.supabase.in to 
 ext.config.ts so 
 ext/image can be used for optimized images in the future. |
 | Validation | web tsc + build | PASS | 
@@ -1245,3 +1246,9 @@ pm run build succeeds |
 **Validation:** OpenNext build passes; live routes 200; DB queries OK inside the worker.
 
 **Note:** this supersedes the earlier "secrets fix" entry — the previous uploads were corrupted by the piping bug and are now replaced.
+### Homepage SEO section: wider + centered (2026-09-13)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | SEO content section wider | DONE | `web/components/home/seo-content-section.tsx`: content container `max-w-3xl` → `max-w-5xl` (both id + en variants). |
+| 2 | Text centered instead of justified/left | REVERTED | `text-center` was applied then reverted per owner feedback — text alignment is back to default (left/justify). Only the width change is kept. |
+| Validation | web tsc | PASS | `npx tsc --noEmit` clean |

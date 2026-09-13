@@ -21,7 +21,7 @@ export default async function SeoContentSection() {
     return (
       <section className="border-t border-border bg-background">
         <div className="container-page py-10 sm:py-14">
-          <div className="mx-auto max-w-3xl space-y-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+          <div className="mx-auto max-w-5xl space-y-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
             <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               Jobs in Bali: Find New Job Vacancies Every Day
             </h2>
@@ -57,7 +57,7 @@ export default async function SeoContentSection() {
   return (
     <section className="border-t border-border bg-background">
       <div className="container-page py-10 sm:py-14">
-        <div className="mx-auto max-w-3xl space-y-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+        <div className="mx-auto max-w-5xl space-y-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
           <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Lowongan Kerja di Bali: Cari Loker Bali Terbaru Setiap Hari
           </h2>
