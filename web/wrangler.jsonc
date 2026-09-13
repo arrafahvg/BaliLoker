@@ -1,34 +1,39 @@
+// BaliKerja — Cloudflare Worker (OpenNext adapter output)
+// Secrets are NOT stored here — upload with: npx wrangler secret put <NAME>
+// (SUPABASE_SERVICE_ROLE_KEY, MIDTRANS_SERVER_KEY, MIDTRANS_CLIENT_KEY,
+//  TURNSTILE_SECRET_KEY, RESEND_API_KEY, CRON_SECRET)
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "balikerja",
-	"main": ".open-next/worker.js",
-	"compatibility_date": "2026-09-01",
-	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-	"assets": {
-		"directory": ".open-next/assets",
-		"binding": "ASSETS"
-	},
-	"services": [
-		{
-			// Self-reference service binding, the service name must match the worker name
-			"binding": "WORKER_SELF_REFERENCE",
-			"service": "balikerja"
-		}
-	],
-	"images": {
-		// Enable image optimization (Next Image loader)
-		"binding": "IMAGES"
-	},
-	"vars": {
-		// Non-secret runtime config. Real secrets are set via `wrangler secret put`
-		// (not stored in this file) — see the deploy note in docs/BUILD_TRACKER.md.
-		"MIDTRANS_ENVIRONMENT": "production",
-		"PAYMENT_PROVIDER": "midtrans",
-		"EMAIL_FROM": "BaliKerja <no-reply@balikerja.com>",
-		"PUBLIC_URL": "https://balikerja.arrafahvega.workers.dev"
-	},
-	"triggers": {
-		// Mirrors the previous Vercel cron (daily 03:15) -> /api/cron/maintenance
-		"crons": ["15 3 * * *"]
-	}
+  "name": "balikerja",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "images": {
+    "binding": "IMAGES"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "balikerja",
+      "environment": "production"
+    }
+  ],
+  "vars": {
+    // Public, non-secret runtime config. NEXT_PUBLIC_* values are baked at
+    // build time from .env.local; PUBLIC_URL is used by the cron scheduled()
+    // handler to self-fetch the maintenance endpoint.
+    "PUBLIC_URL": "https://balikerja.arrafahvega.workers.dev",
+    "EMAIL_FROM": "BaliKerja <no-reply@balikerja.com>",
+    "PAYMENT_PROVIDER": "midtrans",
+    "MIDTRANS_ENVIRONMENT": "production"
+  },
+  "triggers": {
+    "crons": ["15 3 * * *"]
+  },
+  "observability": {
+    "enabled": false
+  }
 }

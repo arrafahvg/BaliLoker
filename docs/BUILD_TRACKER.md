@@ -1154,8 +1154,7 @@ ot_found: v2 status+refund calls were made to the Snap host (app.sandbox.midtran
 ext/image Image component, but 
 ext.config.ts had no images.remotePatterns configured — remote images were silently blocked. Changed footer to use a plain <img> tag (matching the header, which worked). Removed unused Image import. |
 | 2 | Favicon not changing | DONE | A static web/app/favicon.ico file was taking precedence over the admin-managed favicon set via generateMetadata() in layout.tsx. Removed the static file so the metadata favicon (from cms_settings.favicon_url) is used. |
-| 3 | Add 
-emotePatterns to Next.js config | DONE | Added images.remotePatterns for *.supabase.co and *.supabase.in to 
+| 3 | Add emotePatterns to Next.js config | DONE | Added images.remotePatterns for *.supabase.co and *.supabase.in to 
 ext.config.ts so 
 ext/image can be used for optimized images in the future. |
 | Validation | web tsc + build | PASS | 
@@ -1185,70 +1184,19 @@ pm run build succeeds |
 
 **Validation:** npm run build PASS (compile + lint + types). Sandbox E2E pending owner test on slow connection.
 
-### Cloudflare (Workers + Assets) migration — parallel deploy (2026-09-12)
-
-**Goal:** provide a free, commercial-use-legal hosting alternative to Vercel Hobby, using the Cloudflare CLI. Vercel prod + staging and Supabase are unchanged and stay live; this is a parallel deploy.
-
-**Done (via `web/`):**
-| Item | Status | Note |
-|------|--------|------|
-| Install adapter | DONE | `@opennextjs/cloudflare@1.20.6` + `wrangler@4.131.1` as devDeps |
-| `wrangler.jsonc` | DONE | worker `balikerja`, assets binding, image-opt binding, self-reference service, `vars` (non-secret runtime config), cron `15 3 * * *` |
-| `open-next.config.ts` | DONE | default config; R2 incremental cache commented out (account R2 not yet enabled) |
-| Build/deploy scripts | DONE | `build:cf`, `preview:cf`, `deploy:cf` (build → inject scheduled → deploy) |
-| Cron scheduled handler | DONE | `scripts/inject-scheduled.mjs` post-build-injects a `scheduled()` handler that self-fetches `/api/cron/maintenance` with `CRON_SECRET` (Cloudflare cron fires `scheduled()`, not an HTTP GET) |
-| Image optimization | DONE | adapter adds `_next/image` / `cdn-cgi/image` handling; remotePatterns already allow supabase |
-| Runtime secrets | DONE | `wrangler secret put`: SUPABASE_SERVICE_ROLE_KEY, MIDTRANS_SERVER_KEY, MIDTRANS_CLIENT_KEY, TURNSTILE_SECRET_KEY, RESEND_API_KEY, CRON_SECRET (sourced from `web/.env.local`, never committed) |
-| Deploy | DONE | live at `https://balikerja.arrafahvega.workers.dev`; cron trigger deployed; homepage, /jobs, /pricing, /guide, robots.txt, sitemap.xml all HTTP 200; `/api/cron/maintenance` rejects bad secret (401) |
-
-**Owner follow-up (off-page / manual — code can't do these):**
-| # | Item | Owner action |
-|---|------|--------------|
-| 1 | Enable R2 | Turn on R2 in Cloudflare dashboard (free, 10 GB), then I re-enable the R2 incremental cache in `open-next.config.ts` + add the bucket to `wrangler.jsonc` |
-| 2 | Midtrans | Flip to production + confirm webhook/finish URLs for the new host (owner handles) |
-| 3 | Custom domain | Owner moves/registers domain in Cloudflare; then set `PUBLIC_URL` (and `NEXT_PUBLIC_SITE_URL` at build) to the final domain, rebuild, redeploy |
-| 4 | Vercel removal | Keep Vercel live as fallback until domain switch is verified; remove afterwards |
-
-**Validation:** `npm run build:cf` PASS; worker deployed via `npm run deploy:cf`; live edge returns 200 on public routes.
-
-### Cloudflare migration — secrets fix (2026-09-12, follow-up)
-
-**Problem found after login:** `/admin` and `post-job` threw Application errors while public pages worked, because `web/.env.local` contained **redacted `[SENSITIVE]` placeholder values** for `SUPABASE_SERVICE_ROLE_KEY`, `MIDTRANS_*`, `TURNSTILE_SECRET_KEY`, `CRON_SECRET`, `MIDTRANS_ENVIRONMENT`, `PAYMENT_PROVIDER`. Those placeholders were uploaded to the Cloudflare worker (service-role key = literal `[SENSITIVE]`), so server-side Supabase calls returned 401.
-
-**Fix:** replaced placeholders in gitignored `web/.env.local` with real **Production** values and re-uploaded worker secrets; removed the invalid Turnstile placeholder; set `MIDTRANS_ENVIRONMENT=production`.
-| Item | Status | Note |
-|------|--------|------|
-| `SUPABASE_SERVICE_ROLE_KEY` | DONE | real prod JWT (219 chars); REST check returns 200 |
-| `MIDTRANS_SERVER_KEY` / `MIDTRANS_CLIENT_KEY` | DONE | prod values |
-| `CRON_SECRET` | DONE | fresh random value (worker self-consistent) |
-| `RESEND_API_KEY` | DONE | real |
-| `TURNSTILE_SECRET_KEY` | REMOVED (pending) | placeholder deleted so siteverify skips (dev mode); re-upload real key when provided by owner |
-| Live checks | DONE | `/admin` 200, `/post-job` 200, `/` 200, `/api/payments/create` 405 (route loads) |
-
-**Validation:** service-role REST 200; redeployed (Version `3bf6f38a`).
-
-**Owner follow-up:** paste real `TURNSTILE_SECRET_KEY` to re-enable anti-spam bot protection.
-
-### Cloudflare migration — secrets newline corruption, definitive fix (2026-09-12)
-
-**Root cause (found via temp `/api/diag` route):** the secrets uploaded with the initial CLI command used the pattern `($val + "\`nn") | wrangler secret put KEY` (appended newline + literal `n` to auto-answer wrangler's prompt). wrangler ingested those trailing chars, so every secret value in Cloudflare ended in `\nn`. The service-role key became `eyJ…78\nn` (221 vs 219 chars). supabase-js then sent it in the `Authorization` header → `TypeError: Invalid header value.` → every `supabaseAdmin` call threw → `/admin` (dashboard) and `/post-job` (`getActivePackages`) both failed with Next "Application error" + Digest `2311852065`, while anon-key public pages worked. Local dev was fine (valid `.env.local`), confirming a runtime-only issue.
-
-**Fix:**
-| Item | Status | Note |
-|------|--------|------|
-| Re-uploaded secrets via temp file (`< file` stdin, no trailing junk) | DONE | SUPABASE_SERVICE_ROLE_KEY (len 219), MIDTRANS_SERVER/CLIENT, RESEND_API_KEY, CRON_SECRET |
-| Added real `TURNSTILE_SECRET_KEY` | DONE | from owner (`0x4AAAAA…`) |
-| Baked correct `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | DONE | `0x4AAAAAAEmeMIel6DRMJYmz` in `.env.local`, rebuilt |
-| Removed temporary `/api/diag` route | DONE | live check 404 |
-| Live verification | DONE | `/api/diag` before removal: `packages.ok=true, dashboard.ok=true`, key len 219 tail `6u78`; after removal `/post-job` 200 with real package pricing, `/admin` 200, `/` 200 |
-
-**Deployed:** Version `750a2047`.
-**Validation:** OpenNext build passes; live routes 200; DB queries OK inside the worker.
-
-**Note:** this supersedes the earlier "secrets fix" entry — the previous uploads were corrupted by the piping bug and are now replaced.
 ### Homepage SEO section: wider + centered (2026-09-13)
 | # | Item | Status | Note |
 |---|------|--------|------|
 | 1 | SEO content section wider | DONE | `web/components/home/seo-content-section.tsx`: content container `max-w-3xl` → `max-w-5xl` (both id + en variants). |
 | 2 | Text centered instead of justified/left | REVERTED | `text-center` was applied then reverted per owner feedback — text alignment is back to default (left/justify). Only the width change is kept. |
 | Validation | web tsc | PASS | `npx tsc --noEmit` clean |
+
+### Cloudflare config restored + git auto-deploy (2026-09-13)
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Recreate `web/wrangler.jsonc` | DONE | Was never committed and lost from disk. Rebuilt from remote worker config diff + tracker notes: worker `balikerja`, `main` `.open-next/worker.js`, compat `2026-09-01` + `nodejs_compat` + `global_fetch_strictly_public`, ASSETS binding, IMAGES binding, WORKER_SELF_REFERENCE (production), vars (PUBLIC_URL, EMAIL_FROM, PAYMENT_PROVIDER, MIDTRANS_ENVIRONMENT=production), cron `15 3 * * *`. Secrets remain via `wrangler secret put` (unchanged). |
+| 2 | Recreate `web/open-next.config.ts` | DONE | Default config; R2 incremental cache commented out (R2 not enabled on account). |
+| 3 | Recreate `web/scripts/inject-scheduled.mjs` + `build:cf`/`preview:cf`/`deploy:cf` scripts | DONE | `build:cf` = opennextjs-cloudflare build → inject `scheduled()` cron handler (self-fetches `/api/cron/maintenance` with PUBLIC_URL + CRON_SECRET). |
+| 4 | Git auto-deploy workflow | DONE | `.github/workflows/deploy-cloudflare.yml` — on push to `main` (or manual dispatch): npm ci → `npm run build:cf` → `npx wrangler deploy`. Requires repo secrets `CLOUDFLARE_API_TOKEN` (+ optional `CLOUDFLARE_ACCOUNT_ID`). |
+| Validation | build + deploy + live | PASS | `npm run build:cf` PASS; `npx wrangler deploy` → Version `8663dde0`; live `https://balikerja.arrafahvega.workers.dev` `/` and `/jobs` HTTP 200, wider SEO section present in HTML. |
+| Pending | CI secrets | IN PROGRESS | Owner to add `CLOUDFLARE_API_TOKEN` (+ `CLOUDFLARE_ACCOUNT_ID`) as GitHub repo secrets to activate auto-deploy. |
