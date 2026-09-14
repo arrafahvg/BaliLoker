@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MapPin, Briefcase, Wallet, Clock, MessageCircle, Share2, Check } from "lucide-react";
+import { MapPin, Briefcase, Globe, LayoutGrid, Wallet, Clock, MessageCircle, Share2, Check } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
 import { formatPostedTime, cn } from "@/lib/utils";
@@ -105,7 +105,6 @@ export default function JobCard({ job, className, featured = false }: { job: Job
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <TierBadge tier={job.tier} prominent={featured} />
-            <span className="text-[11px] text-muted-foreground">{job.type}</span>
           </div>
           <h3 className="mt-1 truncate font-heading text-base font-bold leading-tight text-foreground group-hover:text-primary">
             {job.title}
@@ -143,8 +142,25 @@ export default function JobCard({ job, className, featured = false }: { job: Job
           <MapPin className="h-3.5 w-3.5" /> {job.area ? `${job.area}, ` : ""}
           {job.regency}
         </span>
+        {job.type && (
+          <span className="inline-flex items-center gap-1">
+            <Briefcase className="h-3.5 w-3.5" /> {job.type}
+          </span>
+        )}
+        {job.workMode && (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+              job.workMode === "remote" && "bg-primary/10 text-primary",
+              job.workMode === "hybrid" && "bg-amber-500/10 text-amber-700",
+              job.workMode === "onsite" && "bg-secondary text-muted-foreground"
+            )}
+          >
+            <Globe className="h-3 w-3" /> {t(job.workMode)}
+          </span>
+        )}
         <span className="inline-flex items-center gap-1">
-          <Briefcase className="h-3.5 w-3.5" /> {job.category}
+          <LayoutGrid className="h-3.5 w-3.5" /> {job.category}
         </span>
         <span className="inline-flex items-center gap-1">
           <Wallet className="h-3.5 w-3.5" /> {salary}

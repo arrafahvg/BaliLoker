@@ -1323,3 +1323,11 @@ pm run build succeeds |
 | 1 | Move "Featured Only" toggle to very top of /jobs filter list | DONE | job-filters.tsx: FilterContent now renders the featured_only group (label t("featured_only"), checked via filters.featuredOnly) as the first FilterGroup, above Location/Area/Category/etc. |
 | 2 | Validation | PASS | npx tsc --noEmit clean; eslint clean; npm run build succeeds. |
 | 3 | Promote staging -> main/production | DONE | All staging work (d505c1d, 53ba20f, featured-only reorder) fast-forward merged into main and pushed to origin/main. |
+### Job card type/arrangement chips, category-icon logo fallback fix, skeleton loading (2026-09-13)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Job cards show Job Type + Work Arrangement | DONE | job-card.tsx meta row now renders a Job Type chip (Briefcase + job.type) and a Work Arrangement pill (Globe + t(workMode), tinted: remote=primary, hybrid=amber, onsite=neutral). Removed the old tiny muted job.type text next to the tier badge. Category chip switched to LayoutGrid icon. Renders everywhere JobCard is used (homepage featured+all jobs, /jobs, category/location pages, related jobs). |
+| 2 | Fix category-icon logo fallback (suitcase bug) | DONE | lib/category-icons.ts: categoryIcon() only looked up Lucide icon component names, but job-card + job-detail-view passed category slugs -> every lookup fell back to Briefcase (suitcase). Added categorySlugIcons map (22 slugs) and dual lookup so no-logo jobs now show the matching category icon; icon-name lookups (browse-by-category, categories pages) unchanged. |
+| 3 | Skeleton loading instead of spinners | DONE | New components/jobs/job-card-skeleton.tsx (JobCardSkeleton + JobGridSkeleton built on existing Skeleton pulse primitive). /jobs Suspense fallback "Loading..." -> 12-card skeleton grid. app/loading.tsx (root nav loading) spinner circle -> hero-bar + 6-card skeleton grid. app/page.tsx HeroSearch fallback spinner -> hero skeleton. Card logos remain lazy; single-fetch architecture kept. |
+| 4 | Validation | PASS | npx tsc --noEmit clean; eslint clean on all changed files; npm run build succeeds. |

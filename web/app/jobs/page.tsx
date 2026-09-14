@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import JobsView from "@/components/jobs/jobs-view";
+import { JobGridSkeleton } from "@/components/jobs/job-card-skeleton";
 import JsonLd from "@/components/seo/jsonld";
 import { getPublicCategories, getPublicJobTypes, getPublicLocations, getPublishedJobs, searchPublishedJobs } from "@/lib/repositories/public-jobs";
 import { getPublicBanners } from "@/lib/repositories/public-content";
@@ -52,7 +53,13 @@ export default async function JobsPage({
 
   return (
     <>
-      <Suspense fallback={<div className="container-page py-16 text-center text-muted-foreground">Loading…</div>}>
+      <Suspense
+        fallback={
+          <div className="container-page py-16">
+            <JobGridSkeleton count={12} />
+          </div>
+        }
+      >
         <JobsView
           jobs={jobs}
           locations={locations}

@@ -11,9 +11,9 @@ import HowItWorksSection from "@/components/home/how-it-works";
 import BannerSlot from "@/components/home/banner-slot";
 import SeoContentSection from "@/components/home/seo-content-section";
 import JsonLd from "@/components/seo/jsonld";
-import LoadingSpinner from "@/components/ui/loading-spinner";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
 import { getPublicBanners, getPublicSettings, settingString } from "@/lib/repositories/public-content";
+import { Skeleton } from "@/components/ui/label";
 import { SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -82,7 +82,17 @@ export default async function Home() {
     <>
       {/* §16 order: hero → featured → latest → location → category → cta → trust → banner → footer */}
       <BannerSlot placement="home_top" banners={banners} />
-      <Suspense fallback={<LoadingSpinner />}>
+      <Suspense
+        fallback={
+          <div className="container-page pt-12 pb-16">
+            <div className="mx-auto max-w-2xl space-y-3">
+              <Skeleton className="h-5 w-40 rounded-full" />
+              <Skeleton className="h-9 w-3/4 rounded-lg" />
+              <Skeleton className="h-11 rounded-full" />
+            </div>
+          </div>
+        }
+      >
         <HeroSearch locations={locations} />
       </Suspense>
       <FeaturedJobs jobs={jobs} />
