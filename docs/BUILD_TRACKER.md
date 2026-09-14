@@ -1316,3 +1316,10 @@ pm run build succeeds |
 | 3 | All-jobs section: 3 rows (9 cards) on desktop, 6 on mobile | DONE | latest-jobs.tsx: slice 0,6 -> 0,9. Cards 7-9 wrapped in hidden sm:contents so they only render on sm+ screens (grid 2/3 cols); mobile stays at 6 cards. |
 | 4 | /jobs optional area filter under location | DONE | JobFiltersState gained areas: string[] (job-filters.tsx). FilterContent renders an Area checkbox group only when exactly one location is selected (areas looked up from Location.areas); hints otherwise. Location change resets areas (sidebar toggle + top location dropdown). jobs-view.tsx applies filters.areas as exact j.area match. activeCount includes areas (job-filters-main.tsx). New i18n keys area_filter/area_hint_pick/area_hint_none (id+en). |
 | 5 | Validation | PASS | npx tsc --noEmit clean; eslint clean on changed files; npm run build (next build) succeeds. |
+### /jobs Featured Only filter moved to top (2026-09-13)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Move "Featured Only" toggle to very top of /jobs filter list | DONE | job-filters.tsx: FilterContent now renders the featured_only group (label t("featured_only"), checked via filters.featuredOnly) as the first FilterGroup, above Location/Area/Category/etc. |
+| 2 | Validation | PASS | npx tsc --noEmit clean; eslint clean; npm run build succeeds. |
+| 3 | Promote staging -> main/production | DONE | All staging work (d505c1d, 53ba20f, featured-only reorder) fast-forward merged into main and pushed to origin/main. |

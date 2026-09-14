@@ -91,6 +91,15 @@ export function FilterContent({
 
   return (
     <div>
+      {/* Featured-only toggle pinned to the very top of the filter list. */}
+      <FilterGroup label={t("featured_only")}>
+        <CheckRow
+          label={t("featured_jobs")}
+          checked={filters.featuredOnly}
+          onChange={() => setFilters((f) => ({ ...f, featuredOnly: !f.featuredOnly }))}
+        />
+      </FilterGroup>
+
       <FilterGroup label={t("location")}>
         <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
           {locations.map((l) => (
@@ -172,14 +181,6 @@ export function FilterContent({
 
       <FilterGroup label={t("education")}>
         <CheckboxList options={educationLevels} value={filters.education} onChange={set("education")} />
-      </FilterGroup>
-
-      <FilterGroup label={t("featured_only")}>
-        <CheckRow
-          label={t("featured_jobs")}
-          checked={filters.featuredOnly}
-          onChange={() => setFilters((f) => ({ ...f, featuredOnly: !f.featuredOnly }))}
-        />
       </FilterGroup>
     </div>
   );
