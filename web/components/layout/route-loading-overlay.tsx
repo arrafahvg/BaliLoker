@@ -160,13 +160,15 @@ export default function RouteLoadingOverlay({ logoUrl = "" }: { logoUrl?: string
   return (
     <div
       data-route-loading-overlay=""
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-foreground/25 p-6 backdrop-blur-[2px]"
+      // Transparent by design (owner request): no dim/blur, just the branded
+      // spinner centered over the still-visible page. Never intercepts clicks.
+      className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center"
     >
       <div
         role="status"
         aria-live="polite"
         aria-busy="true"
-        className="flex flex-col items-center gap-4 rounded-3xl border border-border bg-card px-9 py-7 text-center shadow-2xl shadow-primary/10"
+        className="flex flex-col items-center gap-4 text-center"
       >
         {logoUrl ? (
           // Admin-uploaded logo via /admin/settings → Branding (same source as the header).
@@ -183,7 +185,9 @@ export default function RouteLoadingOverlay({ logoUrl = "" }: { logoUrl?: string
           </>
         )}
         <div className="h-9 w-9 animate-spin rounded-full border-2 border-muted border-t-ring motion-reduce:animate-none" />
-        <p className="text-sm font-medium text-muted-foreground">{t("loading")}</p>
+        <p className="text-sm font-semibold text-foreground drop-shadow-[0_1px_2px_rgb(255_255_255/0.9)]">
+          {t("loading")}
+        </p>
       </div>
     </div>
   );

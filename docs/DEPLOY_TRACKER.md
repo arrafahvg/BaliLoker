@@ -11,7 +11,7 @@
 
 ## On staging — PENDING production promotion
 
-*(All pending entries promoted to production — empty.)*
+- **2026-09-15** — `cf1ce9c` **fix(seo):** sitemap XML escaping + canonical company slugs (+ legacy 308s), real 404/308 statuses (root loading.tsx removed, per-page Suspense skeletons), job-card SSR fix, GSC verification meta tag. `ae44f31` **feat(ux):** client-side branded route-loading overlay (V3). Latest: **feat(ux):** transparent overlay style. These three will be promoted to `main` in the same session; ledger cleared on promotion. `PENDING`
 
 ---
 
