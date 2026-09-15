@@ -105,6 +105,33 @@ Goal: maximize organic + AI-assistant (Gemini/ChatGPT) visibility for "lowongan 
 **Owner follow-up (off-page — code can't do this):** set `NEXT_PUBLIC_SITE_URL=https://bali-kerja.com` in the Vercel Production env, attach the domain, submit `sitemap.xml` to Google Search Console + Bing Webmaster, and build backlinks/citations so Google and AI assistants surface the site. While rankings can't be guaranteed, the site is now fully crawlable and correctly structured.
 
 
+## Google Search Console integration (2026-09-15)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Site-verification meta tag support | DONE | `web/app/layout.tsx` `generateMetadata` now emits `verification: { google: ... }` (→ `<meta name="google-site-verification">`) when `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` is set; omitted when unset (DNS TXT verification needs no tag). |
+| 2 | Env wiring | DONE | Added to `web/scripts/ci-write-env.mjs` STATIC map (empty default, so CI builds stay unchanged until the token exists) and to local `web/.env.local` as a fill-in slot. |
+| 3 | Validation | PASS | `npx tsc --noEmit` clean; `npm run build` passes with `/robots.txt` and `/sitemap.xml` in the route table. |
+| 4 | GSC property + sitemap submission | PENDING (owner, off-page) | Add the property at search.google.com/search-console (Domain property `bali-kerja.com` via Cloudflare DNS TXT recommended, or URL property `https://bali-kerja.com` + paste the meta-tag token into the env var), then submit `https://bali-kerja.com/sitemap.xml` in GSC → Sitemaps. |
+
+
+## Sitemap XML fix + company-slug canonicalization (2026-09-15)
+
+Context: GSC reported **"Sitemap could not be read — xmlParseEntityRef: no name"**, blocking every URL in `sitemap.xml` from being discovered.
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Sitemap XML escaping (the reported bug) | DONE | `web/app/sitemap.ts`: every `<loc>` is now built by a `loc(base, path)` helper that `encodeURI`s the URL and then XML-escapes `&` `<` `>` `"` `'`. Root cause: company names like "Maya Ubud Resort & Spa" produced a **raw `&`** in the URL; Next does not escape `sitemap.ts` output, so one ampersand invalidated the whole 400+ line file. Local `next start` check: `sitemap.xml` parses as XML (83 URLs). |
+| 2 | Canonical company slugs | DONE | `companySlug()` (`web/lib/utils.ts`) is now the single source of truth: lowercase, NFKD accents stripped, `&` → `and`, every other non-alphanumeric collapsed to a single dash, trimmed. Results: `maya-ubud-resort-and-spa`, `the-mulia-mulia-resort-and-villas-nusa-dua`, `restaurant-front-office-ubud` (previously `...&-spa`, `...,-...---nusa-dua`, `...(ubud)`). Used by the sitemap (`getPublicCompanySlugs`), job-card/job-detail links and the company page's canonical + `og:url`. |
+| 3 | Legacy company URLs keep working | DONE | `legacyCompanySlug()` (old slug shape) + `getCompanyPublicPage()` now resolve both shapes: cheap exact `name_normalized` lookup first (with whitespace collapsed), then a slug comparison against every non-blacklisted company. `/companies/[slug]` issues `permanentRedirect` to the canonical URL for legacy/non-canonical slugs, so the ampersand URLs Google already saw are consolidated instead of 404-ing. |
+| 4 | Job cards missing from server-rendered HTML (production bug, found while testing) | DONE | `web/components/jobs/job-card.tsx` read `window.location.origin` **during render**; that throws in SSR, so Next bailed out of server rendering for every job card — the live homepage HTML contained **0** `/jobs/...` links. The URL is now built lazily inside the share handler (`shareUrl()`), so cards are server-rendered again (local `/` now serves 14 job links, 216 KB vs 90 KB). |
+| 5 | Real 404/308 statuses for unknown or non-canonical URLs | DONE | (a) Every slug route's `generateMetadata` (`/jobs/[slug]`, `/categories/[slug]`, `/locations/[slug]`, `/companies/[slug]`, `/[slug]` CMS) now calls `notFound()` instead of returning a "not found" title with a 200. (b) The root cause of the soft 404s was `app/loading.tsx`: it pre-streamed the app shell, and once the shell is on the wire the HTTP status is locked, so a later `notFound()`/`permanentRedirect()` could never change it. The global boundary was removed (owner-approved, option (a+)) and replaced by per-route skeletons — see item 6. Verified locally: unknown slugs → **404**, legacy company slugs → **308** to the canonical URL (previously all 200). |
+| 6 | Loading UX preserved after removing the global skeleton | DONE | `web/app/page.tsx`: the 5 home fetches moved into an async `HomeContent` child rendered inside `<Suspense fallback={<HomeSkeleton />}>` (hero bar + `JobGridSkeleton count={6}`, same shape as the old root skeleton). `web/app/jobs/page.tsx`: the 5 fetches moved into an async `JobsContent` child inside `<Suspense fallback={<JobGridSkeleton count={12} />}>` (the previous boundary wrapped an already-fetched client component, so it was inert for SSR). Both boundaries sit *below* the route's own render, so the route still streams its skeleton while statuses stay correct. `app/admin/(dashboard)/loading.tsx` is untouched (admin-only segment). Verified: `/` TTFB 0.80 s < complete 0.92 s with 14 job links + skeleton markup in the streamed HTML; `/jobs` TTFB 0.48 s < complete 0.49 s with 33 job links. |
+| 7 | `npm run lint` usable again | DONE | `web/eslint.config.mjs` now ignores the generated `.open-next/**` and `.wrangler/**` bundles (both already gitignored). `npm run lint` went from 1335 errors/19726 warnings (100% generated code) to **0 errors / 14 pre-existing warnings**. |
+| 8 | Validation | PASS | `npx tsc --noEmit` clean; eslint clean on all touched files; `npm run build` passes. Local `next start` probe matrix: `/` 200 (+14 job links, skeleton streams), `/jobs` 200 (33 links), `/jobs/villa-operation-manager-maya-ubud` 200, `/companies/maya-ubud-resort-and-spa` 200, legacy `/companies/maya-ubud-resort-%26-spa` + `/companies/the-mulia,-mulia-resort-%26-villas---nusa-dua` + `/companies/restaurant-front-office-(ubud)` → 308 to canonical, `/categories/hotel-villa` + `/locations/gianyar` 200, `/faq` `/terms` `/privacy` `/pricing` `/guide` `/post-job` `/categories` `/robots.txt` 200, unknown `/bogus-slug-xyz` `/jobs/bogus-job-xyz` `/categories/bogus` `/locations/bogus` `/companies/bogus` → 404, `sitemap.xml` valid XML with 83 URLs and 0 URLs containing `& ( ) ,`. |
+| 9 | Deploy + re-submit sitemap | PENDING (owner) | After deploying: confirm `https://bali-kerja.com/sitemap.xml` parses, then submit it in GSC and request indexing for `/`. |
+
+
 ## Fix: /admin/jobs action menu clipped inside the list container (2026-09-11, commit: see git log)
 
 | # | Item | Status | Note |

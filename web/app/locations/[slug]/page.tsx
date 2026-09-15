@@ -12,7 +12,9 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const loc = (await getPublicLocations()).find((item) => item.slug === slug);
-  if (!loc) return { title: "Lowongan tidak ditemukan" };
+  // 404 from generateMetadata so the HTTP status is real (the app shell in
+  // app/loading.tsx has already been streamed by the time the page body runs).
+  if (!loc) notFound();
   const title = "Lowongan Kerja di " + loc.name + " Bali Terbaru — Lamar Gratis | BaliKerja";
   const description = "Temukan lowongan kerja terbaru di " + loc.name + ", Bali. Semua lowongan ditinjau admin, lamar langsung via WhatsApp atau email. Gratis untuk pencari kerja.";
   return {

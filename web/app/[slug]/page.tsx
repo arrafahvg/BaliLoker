@@ -13,14 +13,16 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const supabase = await createClient();
-  const { data: page } = await supabase
+  const { data: page, error } = await supabase
     .from("cms_pages")
     .select("title_id, title_en, body_id, body_en")
     .eq("slug", slug)
     .eq("is_published", true)
     .single();
 
-  if (!page) return { title: "Page Not Found" };
+  // 404 from generateMetadata so the HTTP status is real (the app shell in
+  // app/loading.tsx has already been streamed by the time the page body runs).
+  if (error || !page) notFound();
 
   const locale = slug.startsWith("en/") ? "en" : "id";
   const title = locale === "en" ? page.title_en || page.title_id : page.title_id;

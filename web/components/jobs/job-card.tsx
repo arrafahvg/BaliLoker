@@ -43,11 +43,18 @@ export default function JobCard({ job, className, featured = false }: { job: Job
   const { t, lang } = useLang();
   const [copied, setCopied] = useState(false);
 
-  const jobUrl = `${window.location.origin}/jobs/${job.slug}`;
+  /**
+   * Share URL, resolved lazily inside the click handler. Reading `window` while
+   * rendering throws during SSR — which made Next bail out of server rendering
+   * for every job card (the HTML carried no job links at all).
+   */
+  const shareUrl = () =>
+    typeof window === "undefined" ? `/jobs/${job.slug}` : `${window.location.origin}/jobs/${job.slug}`;
 
   const handleShare = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    const jobUrl = shareUrl();
     try {
       if (navigator.share) {
         await navigator.share({ title: job.title, text: `${job.title} — ${job.company}`, url: jobUrl });

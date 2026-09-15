@@ -24,6 +24,28 @@ export default async function JobsPage({
 }) {
   const { q } = await searchParams;
   const keyword = (q ?? "").trim();
+
+  return (
+    <Suspense
+      fallback={
+        <div className="container-page py-16">
+          <JobGridSkeleton count={12} />
+        </div>
+      }
+    >
+      <JobsContent keyword={keyword} />
+    </Suspense>
+  );
+}
+
+/**
+ * Filters + listings are fetched in this child so `/jobs` renders immediately and
+ * streams the grid skeleton. Fetching at page level would suspend the page; the
+ * global `app/loading.tsx` boundary that used to absorb that was removed on
+ * purpose, because a pre-streamed shell locks the HTTP status and silently turns
+ * every `notFound()` / `permanentRedirect()` in the app into an HTTP 200.
+ */
+async function JobsContent({ keyword }: { keyword: string }) {
   const [jobs, locations, categories, jobTypes, banners] = await Promise.all([
     keyword ? searchPublishedJobs(keyword) : getPublishedJobs(),
     getPublicLocations(),
@@ -53,23 +75,15 @@ export default async function JobsPage({
 
   return (
     <>
-      <Suspense
-        fallback={
-          <div className="container-page py-16">
-            <JobGridSkeleton count={12} />
-          </div>
-        }
-      >
-        <JobsView
-          jobs={jobs}
-          locations={locations}
-          categories={categories}
-          jobTypes={jobTypes}
-          sidebarBanners={banners}
-          initialQuery={keyword}
-          serverSearched={Boolean(keyword)}
-        />
-      </Suspense>
+      <JobsView
+        jobs={jobs}
+        locations={locations}
+        categories={categories}
+        jobTypes={jobTypes}
+        sidebarBanners={banners}
+        initialQuery={keyword}
+        serverSearched={Boolean(keyword)}
+      />
       <JsonLd data={collectionJsonLd} />
     </>
   );

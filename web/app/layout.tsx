@@ -37,6 +37,14 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: {
       card: "summary_large_image",
     },
+    // Google Search Console ownership verification. Set
+    // NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION to the `content` value Google gives
+    // you (URL property → "HTML tag" method) and Next.js renders
+    // <meta name="google-site-verification" content="...">. Leave unset when
+    // verifying via DNS TXT instead (no meta tag is rendered).
+    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+      ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } }
+      : {}),
     ...(favicon ? { icons: { icon: favicon } } : {}),
   };
 }

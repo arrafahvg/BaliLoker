@@ -12,7 +12,9 @@ interface PageProps {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const { job } = await getPublishedJobBySlug(slug);
-  if (!job) return { title: "Lowongan tidak ditemukan" };
+  // 404 from generateMetadata so the status is real (the app shell in
+  // app/loading.tsx is already streamed by the time the page body runs).
+  if (!job) notFound();
 
   const title = `${job.title} di ${job.company} — Lowongan Kerja di Bali`;
   const description = plainText(job.description, 160);

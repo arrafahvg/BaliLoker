@@ -14,6 +14,7 @@ import JsonLd from "@/components/seo/jsonld";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
 import { getPublicBanners, getPublicSettings, settingString } from "@/lib/repositories/public-content";
 import { Skeleton } from "@/components/ui/label";
+import { JobGridSkeleton } from "@/components/jobs/job-card-skeleton";
 import { SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -37,7 +38,35 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+/**
+ * Skeleton shown while the home sections stream in. It replaces the global
+ * `app/loading.tsx` boundary that used to wrap every route (see HomeContent).
+ */
+function HomeSkeleton() {
+  return (
+    <div className="container-page py-10 sm:py-12">
+      <div className="mx-auto max-w-2xl space-y-3">
+        <Skeleton className="h-5 w-40 rounded-full" />
+        <Skeleton className="h-9 w-3/4 rounded-lg" />
+        <Skeleton className="h-11 rounded-full" />
+      </div>
+      <JobGridSkeleton count={6} className="mt-10" />
+    </div>
+  );
+}
+
+/**
+ * All home data is fetched here — in a child of the route — so `Home` itself
+ * renders immediately and only this boundary streams.
+ *
+ * Why not fetch at page level: any page-level `await` suspends the page, and the
+ * global `app/loading.tsx` boundary that used to absorb that streamed the shell
+ * *before* the page resolved. Once the shell is on the wire the HTTP status is
+ * locked, so every `notFound()` / `permanentRedirect()` (and every SSR error)
+ * in the app silently became an HTTP 200. The boundary now sits below the
+ * route's own render, so statuses stay correct while the skeleton still shows.
+ */
+async function HomeContent() {
   const [jobs, locations, categories, banners, settings] = await Promise.all([
     getPublishedJobs(),
     getPublicLocations(),
@@ -108,6 +137,14 @@ export default async function Home() {
       <SeoContentSection />
       <JsonLd data={[webSiteJsonLd, organizationJsonLd]} />
     </>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<HomeSkeleton />}>
+      <HomeContent />
+    </Suspense>
   );
 }
 

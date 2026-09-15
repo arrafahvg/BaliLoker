@@ -8,6 +8,24 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/seo";
 
+/**
+ * Build a valid `<loc>` value.
+ *
+ * Percent-encodes unsafe characters (spaces, non-ASCII) and XML-escapes the
+ * result. A raw `&` — e.g. from a company name like "Maya Ubud Resort & Spa" or
+ * an admin-created CMS slug — makes the whole sitemap fail to parse in Google
+ * Search Console ("xmlParseEntityRef: no name"), which blocks every other URL in
+ * the file from being discovered.
+ */
+function loc(base: string, path: string): string {
+  return encodeURI(`${base}${path}`)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
 export const dynamic = "force-dynamic";
 
 /** Slugs that have a dedicated static route and must not re-appear from CMS pages. */
@@ -38,40 +56,40 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
 
   const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${base}/`, changeFrequency: "daily", priority: 1 },
-    { url: `${base}/jobs`, changeFrequency: "daily", priority: 0.9 },
-    { url: `${base}/categories`, changeFrequency: "weekly", priority: 0.6 },
-    { url: `${base}/post-job`, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${base}/pricing`, changeFrequency: "monthly", priority: 0.6 },
-    { url: `${base}/guide`, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${base}/about`, changeFrequency: "monthly", priority: 0.4 },
-    { url: `${base}/contact`, changeFrequency: "monthly", priority: 0.3 },
-    { url: `${base}/faq`, changeFrequency: "monthly", priority: 0.3 },
-    { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.2 },
-    { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },
+    { url: loc(base, "/"), changeFrequency: "daily", priority: 1 },
+    { url: loc(base, "/jobs"), changeFrequency: "daily", priority: 0.9 },
+    { url: loc(base, "/categories"), changeFrequency: "weekly", priority: 0.6 },
+    { url: loc(base, "/post-job"), changeFrequency: "monthly", priority: 0.7 },
+    { url: loc(base, "/pricing"), changeFrequency: "monthly", priority: 0.6 },
+    { url: loc(base, "/guide"), changeFrequency: "monthly", priority: 0.5 },
+    { url: loc(base, "/about"), changeFrequency: "monthly", priority: 0.4 },
+    { url: loc(base, "/contact"), changeFrequency: "monthly", priority: 0.3 },
+    { url: loc(base, "/faq"), changeFrequency: "monthly", priority: 0.3 },
+    { url: loc(base, "/terms"), changeFrequency: "yearly", priority: 0.2 },
+    { url: loc(base, "/privacy"), changeFrequency: "yearly", priority: 0.2 },
   ];
 
   const jobRoutes: MetadataRoute.Sitemap = jobs.map((j) => ({
-    url: `${base}/jobs/${j.slug}`,
+    url: loc(base, `/jobs/${j.slug}`),
     changeFrequency: "daily",
     priority: 0.8,
     ...(j.publishedAt ? { lastModified: new Date(j.publishedAt) } : {}),
   }));
 
   const categoryRoutes: MetadataRoute.Sitemap = categories.map((c) => ({
-    url: `${base}/categories/${c.slug}`,
+    url: loc(base, `/categories/${c.slug}`),
     changeFrequency: "weekly",
     priority: 0.5,
   }));
 
   const locationRoutes: MetadataRoute.Sitemap = locations.map((l) => ({
-    url: `${base}/locations/${l.slug}`,
+    url: loc(base, `/locations/${l.slug}`),
     changeFrequency: "weekly",
     priority: 0.5,
   }));
 
   const companyRoutes: MetadataRoute.Sitemap = companies.map((c) => ({
-    url: `${base}/companies/${c.slug}`,
+    url: loc(base, `/companies/${c.slug}`),
     changeFrequency: "weekly",
     priority: 0.4,
   }));
@@ -87,7 +105,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     cmsRoutes = (pages ?? [])
       .filter((p) => typeof p.slug === "string" && !RESERVED_CMS_SLUGS.has(p.slug))
       .map((p) => ({
-        url: `${base}/${p.slug}`,
+        url: loc(base, `/${p.slug}`),
         changeFrequency: "monthly" as const,
         priority: 0.3,
         ...(p.updated_at ? { lastModified: new Date(p.updated_at) } : {}),

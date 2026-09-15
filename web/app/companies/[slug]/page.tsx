@@ -1,28 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Globe, AtSign } from "lucide-react";
 import { getCompanyPublicPage } from "@/lib/repositories/public-jobs";
 import { LogoImage } from "@/components/ui/logo-image";
 import PageHeader from "@/components/layout/page-header";
 import JobCard from "@/components/jobs/job-card";
 import { SITE_NAME, absoluteUrl } from "@/lib/seo";
+import { decodeSlugParam } from "@/lib/utils";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+/**
+ * Both the 404 and the canonical-slug decision live here, in `generateMetadata`,
+ * so they happen before the app shell (see `app/loading.tsx`) is streamed. A
+ * `notFound()` / `permanentRedirect()` raised later in the page body can no
+ * longer change the HTTP status, which used to leave Google with a 200
+ * "soft 404" for every unknown company URL.
+ */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const page = await getCompanyPublicPage(slug);
-  if (!page) return { title: "Perusahaan tidak ditemukan" };
-  const title = `${page.company.name} — Lowongan Kerja di Bali`;
-  const description = page.company.description?.slice(0, 160) || `Lihat lowongan kerja terbaru dari ${page.company.name} di BaliKerja.`;
+  if (!page) notFound();
+
+  const { company, canonicalSlug } = page;
+  if (decodeSlugParam(slug) !== canonicalSlug) permanentRedirect(`/companies/${canonicalSlug}`);
+
+  const name = company.name;
+  const title = `${name} — Lowongan Kerja di Bali`;
+  const description = company.description?.slice(0, 160) || `Lihat lowongan kerja terbaru dari ${name} di BaliKerja.`;
   return {
     title,
     description,
-    alternates: { canonical: `/companies/${slug}` },
-    openGraph: { title, description, type: "profile", siteName: SITE_NAME, locale: "id_ID", url: absoluteUrl(`/companies/${slug}`) },
+    alternates: { canonical: `/companies/${canonicalSlug}` },
+    openGraph: { title, description, type: "profile", siteName: SITE_NAME, locale: "id_ID", url: absoluteUrl(`/companies/${canonicalSlug}`) },
     twitter: { card: "summary_large_image", title, description },
   };
 }
@@ -31,7 +44,10 @@ export default async function CompanyPage({ params }: PageProps) {
   const { slug } = await params;
   const page = await getCompanyPublicPage(slug);
   if (!page) notFound();
-  const { company, jobs } = page;
+  const { company, jobs, canonicalSlug } = page;
+
+  // Same guard as generateMetadata, in case the page is reached without it.
+  if (decodeSlugParam(slug) !== canonicalSlug) permanentRedirect(`/companies/${canonicalSlug}`);
 
   return (
     <>

@@ -1,9 +1,19 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { companySlug, decodeSlugParam, legacyCompanySlug } from "@/lib/utils";
 import type { Category, Job, Location } from "@/types";
 
 type Relation<T> = T | T[] | null;
+
+type PublicCompanyRow = {
+  id: string;
+  name: string;
+  description: string;
+  logo_url: string | null;
+  website: string | null;
+  instagram: string | null;
+};
 
 type PublicJobRow = {
   id: string; slug: string; status?: string; title: string; description: string; responsibilities: string[] | null;
@@ -148,8 +158,10 @@ export async function getPublicJobTypes(): Promise<string[]> {
 // ---------------------------------------------------------------------------
 
 /**
- * List public (non-blacklisted) companies for the sitemap (§57). The public
- * company URL slug mirrors the UI helper: lowercased name with dashes.
+ * List public (non-blacklisted) companies for the sitemap (§57). Slugs come from
+ * the shared `companySlug()` helper so sitemap URLs, in-page links and
+ * canonical/Open Graph URLs always agree (and never contain `&`, which is
+ * invalid in XML `<loc>` values).
  */
 export async function getPublicCompanySlugs(): Promise<{ name: string; slug: string }[]> {
   const supabase = await publicClient();
@@ -161,21 +173,49 @@ export async function getPublicCompanySlugs(): Promise<{ name: string; slug: str
   if (error) throw new Error(`COMPANY_SLUGS_FAILED: ${error.message}`);
   return (data ?? []).map((row: { name: string }) => ({
     name: row.name,
-    slug: row.name.toLowerCase().trim().replace(/\s+/g, "-"),
+    slug: companySlug(row.name),
   }));
 }
 
-export async function getCompanyPublicPage(slug: string) {
+/**
+ * Resolve a `/companies/[slug]` URL segment to a company row.
+ *
+ * Slugs are lossy (an `&`, a comma or a " - " separator cannot be recovered by
+ * reversing dashes), so after a cheap exact `name_normalized` lookup we fall back
+ * to comparing the slug against both the canonical and the legacy slug of every
+ * company name. That keeps URLs Google already indexed working while new links
+ * use the canonical shape.
+ */
+async function resolveCompanyBySlug(slug: string): Promise<PublicCompanyRow | null> {
   const supabase = await publicClient();
-  const nameNormalized = decodeURIComponent(slug).replace(/-/g, " ").trim();
+  const decoded = decodeSlugParam(slug);
+  const asName = decoded.replace(/-/g, " ").replace(/\s+/g, " ").trim();
 
-  const { data: company, error: companyError } = await supabase
+  const { data: exact } = await supabase
     .from("companies")
     .select("id, name, description, logo_url, website, instagram")
-    .eq("name_normalized", nameNormalized)
+    .eq("name_normalized", asName)
     .eq("is_blacklisted", false)
     .maybeSingle();
-  if (companyError) throw new Error(`COMPANY_PAGE_FAILED: ${companyError.message}`);
+  if (exact) return exact as PublicCompanyRow;
+
+  const { data: all } = await supabase
+    .from("companies")
+    .select("id, name, description, logo_url, website, instagram")
+    .eq("is_blacklisted", false);
+  const rows = (all ?? []) as PublicCompanyRow[];
+  return (
+    rows.find((row) => companySlug(row.name) === decoded || legacyCompanySlug(row.name) === decoded) ?? null
+  );
+}
+
+/**
+ * Public company page data. `canonicalSlug` lets the route redirect legacy or
+ * non-canonical slugs to the single indexable URL.
+ */
+export async function getCompanyPublicPage(slug: string) {
+  const supabase = await publicClient();
+  const company = await resolveCompanyBySlug(slug);
   if (!company) return null;
 
   const { data: jobRows, error: jobsError } = await supabase
@@ -188,6 +228,7 @@ export async function getCompanyPublicPage(slug: string) {
 
   return {
     company,
+    canonicalSlug: companySlug(company.name),
     jobs: (jobRows as unknown as PublicJobRow[]).map(toPublicJob),
   };
 }
