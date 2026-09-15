@@ -92,6 +92,37 @@ const emptyForm: PostForm = {
 const lines = (v: string) =>
   v.split("\n").map((s) => s.trim().replace(/^[-•*]\s*/, "")).filter(Boolean);
 
+/**
+ * Server error code → translation key. The API returns bare codes like
+ * TITLE_LENGTH; we show a friendly bilingual message instead, falling back
+ * to the raw code for anything unmapped (t() returns the key as-is).
+ */
+const SERVER_ERROR_KEY: Record<string, string> = {
+  TITLE_LENGTH: "err_title_length",
+  COMPANY_REQUIRED: "err_company",
+  DESCRIPTION_TOO_SHORT: "err_desc_min",
+  DESCRIPTION_TOO_LONG: "err_desc_long",
+  CONTACT_NAME_REQUIRED: "err_required",
+  CONTACT_EMAIL_INVALID: "err_email",
+  CONTACT_PHONE_REQUIRED: "err_phone",
+  TERMS_NOT_AGREED: "err_terms",
+  PACKAGE_REQUIRED: "err_select",
+  SALARY_INVALID: "err_salary_invalid",
+  SALARY_RANGE: "err_salary_range",
+  APPLY_METHOD_REQUIRED: "err_apply_method",
+  APPLY_URL_INVALID: "err_apply_url",
+  LOGO_URL_INVALID: "err_logo_url",
+  CATEGORY_INVALID: "err_taxonomy",
+  TYPE_INVALID: "err_taxonomy",
+  LOCATION_INVALID: "err_taxonomy",
+  AREA_INVALID: "err_taxonomy",
+  TURNSTILE_FAILED: "err_turnstile",
+  RATE_LIMITED: "err_rate_limited",
+  INVALID_JSON: "err_submit_failed",
+  SUBMIT_FAILED: "err_submit_failed",
+  PAYMENT_FAILED: "err_submit_failed",
+};
+
 type PaymentOutcome =
   | { mode: "redirect"; url: string }
   /** No gateway configured (dev) — job saved, no payment needed. */
@@ -140,6 +171,9 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
 
   const set = <K extends keyof PostForm>(key: K, val: PostForm[K]) => setForm((f) => ({ ...f, [key]: val }));
 
+  /** Store a human-readable message for a server error code (falls back to the raw code). */
+  const showServerError = (code: string) => setSubmitError(t(SERVER_ERROR_KEY[code] ?? code));
+
   const copyManageLink = async (token: string) => {
     const full = `${window.location.origin}/manage/job/${token}`;
     // Prefer a short link (is.gd via /api/shorten); fall back to the full URL.
@@ -163,7 +197,8 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
     const salaryMaxNum = form.salaryMax ? Number(form.salaryMax) : null;
     const salaryOk = !(salaryMinNum !== null && salaryMaxNum !== null && salaryMaxNum < salaryMinNum);
     if (step === 0)
-      return salaryOk && !!form.title && !!form.company && !!form.categorySlug && !!form.type && !!form.regency && plainTextLength(form.description) >= 30;
+      return salaryOk && form.title.trim().length >= 5 && form.title.trim().length <= 120 &&
+        !!form.company && !!form.categorySlug && !!form.type && !!form.regency && plainTextLength(form.description) >= 30;
     if (step === 1) {
       const hasApply = form.applyMethods.length > 0 &&
         (form.applyMethods.includes("wa") ? form.whatsapp.trim().length >= 9 : true) &&
@@ -190,6 +225,12 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step]);
+
+  // The submit error banner is rendered at the top of the form; scroll up so
+  // the user actually sees it after clicking Submit & Pay at the bottom.
+  useEffect(() => {
+    if (submitError) window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [submitError]);
 
   const submit = async () => {
     setSubmitting(true);
@@ -262,12 +303,12 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
         if (retryRes.ok) {
           res = retryRes;
         } else {
-          setSubmitError(data.error ?? "SUBMIT_FAILED");
+          showServerError(data.error ?? "SUBMIT_FAILED");
           return;
         }
       }
       if (!res.ok) {
-        setSubmitError(data.error ?? "SUBMIT_FAILED");
+        showServerError(data.error ?? "SUBMIT_FAILED");
         return;
       }
 
@@ -284,7 +325,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
       setResult({ managementToken: data.managementToken, submissionId: data.submissionId });
       if (outcome.mode === "error") setPaymentError(outcome.message);
     } catch {
-      setSubmitError("SUBMIT_FAILED");
+      showServerError("SUBMIT_FAILED");
     } finally {
       setSubmitting(false);
     }
@@ -457,18 +498,18 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
 
       <div className="container-page py-8">
         <div className="mx-auto max-w-2xl">
+          {submitError ? (
+            <p role="alert" className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+              {submitError}
+            </p>
+          ) : null}
+
           {step === 0 && <JobInfoStep form={form} set={set} showErrors={showErrors} />}
           {step === 1 && <CompanyStep form={form} set={set} showErrors={showErrors} />}
           {step === 2 && <PackageStep packages={packages} selected={form.pkgId} onSelect={(id) => set("pkgId", id)} />}
           {step === 3 && <PreviewStep form={form} packages={packages} set={set} />}
 
           <TurnstileMount containerRef={turnstile.containerRef} />
-
-          {submitError ? (
-            <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-              {submitError}
-            </p>
-          ) : null}
 
           <div className="mt-8 flex items-center justify-between border-t border-border pt-6">
             <Button variant="outline" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} className="rounded-full">

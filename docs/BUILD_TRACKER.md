@@ -7,6 +7,19 @@
 ---
 
 ---
+---
+
+## Post-job submit error UX: TITLE_LENGTH shown bare at form bottom (2026-09-15)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Server validation codes surfaced as raw codes at the bottom of the form | DONE (fix) | `/api/post-job` returns bare codes (e.g. `TITLE_LENGTH`) which `post-job-view.tsx` rendered verbatim below the step content (just above Back/Submit) — user saw "TITLE_LENGTH" with no explanation at the end of the form. |
+| 2 | Error banner moved to the top + explained | DONE | `web/components/postjob/post-job-view.tsx`: banner now renders above the step content (start of the form) and auto-scrolls to top on failure. New `SERVER_ERROR_KEY` map translates all `/api/post-job` codes (TITLE_LENGTH, COMPANY_REQUIRED, DESCRIPTION_*, CONTACT_*, SALARY_*, APPLY_*, taxonomy, TURNSTILE_FAILED, RATE_LIMITED, …) to friendly bilingual messages via new `err_*` keys in `web/lib/i18n/translations.ts` (id+en); unknown codes fall back to the raw code. |
+| 3 | Title length validated live at the field (start of wizard) | DONE | `web/components/postjob/job-info-step.tsx` mirrors the server rule (5–120 chars): live `Err` + `aria-invalid` on the title input; `canNext()` step-0 gate now also enforces the length so an invalid title can't reach Submit & Pay silently. |
+| 4 | Validation | PASS | `npx tsc --noEmit` clean (0 errors); `npx eslint` clean on the three touched files. |
+
+---
+
 
 ## Locations pinning + 8-job JSON batch on production (2026-09-13)
 

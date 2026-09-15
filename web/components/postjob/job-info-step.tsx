@@ -65,10 +65,20 @@ export default function JobInfoStep({
   const salaryRangeInvalid =
     salaryMinNum !== null && salaryMaxNum !== null && Number.isFinite(salaryMinNum) && Number.isFinite(salaryMaxNum) && salaryMaxNum < salaryMinNum;
 
+  // Immediate live validation: title must be 5–120 chars (mirrors server rule).
+  const titleLen = form.title.trim().length;
+  const titleLengthInvalid = titleLen > 0 && (titleLen < 5 || titleLen > 120);
+
   return (
     <div className="space-y-5">
       <Field label={t("job_title")} required>
-        <Input value={form.title} onChange={(e) => set("title", e.target.value)} placeholder={t("job_title")} />
+        <Input
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+          placeholder={t("job_title")}
+          aria-invalid={titleLengthInvalid || undefined}
+        />
+        {titleLengthInvalid && <Err>{t("err_title_length")}</Err>}
         {showErrors && !form.title.trim() && <Err>{t("err_required")}</Err>}
       </Field>
 
