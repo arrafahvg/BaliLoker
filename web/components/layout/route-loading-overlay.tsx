@@ -160,9 +160,9 @@ export default function RouteLoadingOverlay({ logoUrl = "" }: { logoUrl?: string
   return (
     <div
       data-route-loading-overlay=""
-      // Transparent by design (owner request): no dim/blur, just the branded
-      // spinner centered over the still-visible page. Never intercepts clicks.
-      className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center"
+      // Dimmed + blurred backdrop (owner request): the page stays dimly visible
+      // behind a translucent scrim with backdrop blur while navigation runs.
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-foreground/25 p-6 backdrop-blur-sm"
     >
       <div
         role="status"
