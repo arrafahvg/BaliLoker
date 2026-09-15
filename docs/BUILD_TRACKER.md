@@ -132,6 +132,16 @@ Context: GSC reported **"Sitemap could not be read — xmlParseEntityRef: no nam
 | 9 | Deploy + re-submit sitemap | PENDING (owner) | After deploying: confirm `https://bali-kerja.com/sitemap.xml` parses, then submit it in GSC and request indexing for `/`. |
 
 
+## Route-loading overlay (V3) — nav feedback without a server-side loading.tsx (2026-09-15)
+
+Follow-up to the "real 404/308 statuses" work above: the global `app/loading.tsx` was removed because a pre-streamed shell locks the HTTP status. To keep navigation feeling smooth (the owner request), a **client-only** branded overlay now covers in-flight navigations.
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Client-only branded navigation overlay | DONE | New `web/components/layout/route-loading-overlay.tsx`, mounted in `web/components/providers.tsx` (public branch only; admin keeps its own loading.tsx). Dims the page (`bg-foreground/25 backdrop-blur`) and shows a centered card: the uploaded logo — or the header's Waves mark + Bali**Kerja** wordmark — the standard ring spinner and `t("loading")`. It renders `null` while idle, so **no overlay markup appears in SSR HTML and 404/308 statuses are untouched**. |
+| 2 | Trigger coverage | DONE | Every internal link click via a capture-phase document listener (skips external / modified / `target=_blank` / `download` / interactive controls nested in links such as the job-card WhatsApp + share buttons / admin routes / same-URL clicks, plus a `data-no-route-loading` opt-out), and programmatic `router.push` via the exported `setRouteLoading(true)` in `hero-search.tsx` and `jobs-view.tsx` (server search). The language switcher / manage-form `router.refresh()` are intentionally unwired — in-place refreshes with instant client-side i18n/state feedback already. |
+| 3 | Timing / robustness | DONE | Shows after 120 ms (so prefetched/instant navigations never flash it), enforces a 300 ms minimum, hides on URL commit (60 ms poll — covers query-only moves like `?q=`) and on bfcache `pageshow`, with a 10 s safety timeout so it can never get stuck. Dev-only `?rll=1` holds the card on screen for a quick visual check. |
+| 4 | Validation | PASS | `npx tsc --noEmit` clean; eslint clean; `npm run build` passes. Local `next start`: the full status matrix is unchanged (all 200s, legacy company slugs 308, bogus slugs 404); `route-loading-overlay` markup found **0 times** in the SSR HTML of `/`, `/jobs`, job detail, company page and a 404 page; prior skeleton streaming still intact (`/` 14 job links + pulse skeleton, `/jobs` 54 links); `sitemap.xml` still parses (83 URLs). |
 ## Fix: /admin/jobs action menu clipped inside the list container (2026-09-11, commit: see git log)
 
 | # | Item | Status | Note |

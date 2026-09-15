@@ -6,6 +6,7 @@ import { Search, MapPin, Sparkles, ShieldCheck } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { Location } from "@/types";
 import { Button } from "@/components/ui/button";
+import { setRouteLoading } from "@/components/layout/route-loading-overlay";
 
 export default function HeroSearch({ locations }: { locations: Location[] }) {
   const { t } = useLang();
@@ -19,6 +20,7 @@ export default function HeroSearch({ locations }: { locations: Location[] }) {
     const sp = new URLSearchParams();
     if (keyword) sp.set("q", keyword);
     if (loc) sp.set("location", loc);
+    setRouteLoading(true); // programmatic push: the click listener cannot see it
     router.push(`/jobs?${sp.toString()}`);
   };
 

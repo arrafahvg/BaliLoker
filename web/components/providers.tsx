@@ -7,6 +7,7 @@ import type { Dict } from "@/lib/i18n/translations";
 import Header from "./layout/header";
 import Footer from "./layout/footer";
 import BottomNav from "./layout/bottom-nav";
+import RouteLoadingOverlay from "./layout/route-loading-overlay";
 
 /**
  * Detects whether the current route is part of the admin section.
@@ -55,6 +56,8 @@ export default function Providers({
         <main className="flex-1 pb-bottomnav">{children}</main>
         <Footer settings={settings} />
         <BottomNav />
+        {/* Branded navigation overlay (client-only; keeps 404/308 statuses intact). */}
+        <RouteLoadingOverlay logoUrl={siteLogoUrl} />
       </div>
     </LanguageProvider>
   );

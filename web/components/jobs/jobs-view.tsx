@@ -10,6 +10,7 @@ import { emptyFilters, type JobFiltersState } from "./job-filters";
 import JobFilters from "./job-filters-main";
 import JobCard from "./job-card";
 import { Button } from "@/components/ui/button";
+import { setRouteLoading } from "@/components/layout/route-loading-overlay";
 
 const PAGE_SIZES = [6, 12, 24, 48];
 
@@ -51,6 +52,7 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
   /** Enter (or search submit) → server-side full-text search (§72). */
   const runServerSearch = () => {
     const q = keyword.trim();
+    setRouteLoading(true); // programmatic push: the click listener cannot see it
     router.push(q ? `/jobs?q=${encodeURIComponent(q)}` : "/jobs");
   };
 
