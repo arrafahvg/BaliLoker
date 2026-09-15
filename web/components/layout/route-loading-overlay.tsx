@@ -21,10 +21,38 @@ import { useLang } from "@/lib/i18n/context";
  * `router.push()` (hero search form, /jobs server search).
  */
 
-const SHOW_DELAY_MS = 120; // let prefetched/instant navigations pass without a flash
 const MIN_VISIBLE_MS = 300; // once shown, stay visible long enough to not flicker
 const SAFETY_TIMEOUT_MS = 10_000; // never leave the overlay stuck on screen
 const WATCH_INTERVAL_MS = 60; // how often we check whether the router committed
+
+/**
+ * How long to wait before showing the overlay.
+ *
+ * Fast connections get a long threshold: ordinary navigations complete before
+ * it elapses and the overlay simply never appears (no flash). Slow connections
+ * get a short threshold so the branded spinner still shows up quickly.
+ */
+function showDelayMs(): number {
+  const connection = typeof navigator !== "undefined" && "connection" in navigator
+    ? (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } }).connection
+    : undefined;
+  if (connection) {
+    if (connection.saveData) return 150;
+    switch (connection.effectiveType) {
+      case "slow-2g":
+      case "2g":
+        return 150;
+      case "3g":
+        return 250;
+      case "4g":
+      default:
+        return 700;
+    }
+  }
+  // API unavailable (e.g. some browsers) — conservative default: only show when
+  // the navigation really drags.
+  return 700;
+}
 
 type Listener = (active: boolean) => void;
 
@@ -127,7 +155,7 @@ export default function RouteLoadingOverlay({ logoUrl = "" }: { logoUrl?: string
         shownAt.current = Date.now();
         setVisible(true);
         safetyTimer.current = setTimeout(() => setVisible(false), SAFETY_TIMEOUT_MS);
-      }, SHOW_DELAY_MS);
+      }, showDelayMs());
     };
 
     const onDocumentClick = (event: MouseEvent) => {
