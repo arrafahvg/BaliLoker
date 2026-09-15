@@ -43,15 +43,17 @@ function showDelayMs(): number {
       case "2g":
         return 150;
       case "3g":
-        return 250;
+        return 400;
+      // Fast links: pages here still take ~0.5-1.5s to render server-side, so
+      // the threshold must sit above that — only genuinely long loads show it.
       case "4g":
       default:
-        return 700;
+        return 1500;
     }
   }
   // API unavailable (e.g. some browsers) — conservative default: only show when
   // the navigation really drags.
-  return 700;
+  return 1500;
 }
 
 type Listener = (active: boolean) => void;
