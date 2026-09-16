@@ -22,6 +22,11 @@
 | 7 | Validation | PASS | `npx tsc --noEmit` clean (0 errors); `npx eslint lib/repositories/public-jobs.ts` clean. Live verify after deploy: `/jobs?q=Bartender` must return the "Senior Bartender" listing. |
 
 ---
+| 8 | /contact page ignored admin settings — email, location and WhatsApp were hardcoded | DONE (fix) | `web/components/contact/contact-view.tsx` rendered literal `admin@balikerja.id`, `Bali, Indonesia` and a **fake** WhatsApp (`wa.me/6281234567890` / `+62 812-3456-7890`) instead of the admin-managed values from `/admin/settings` → Site Details (`cms_settings.contact_email` / `contact_address` / `contact_whatsapp` — the exact keys the footer already renders). Fix: `web/app/contact/page.tsx` is now an async server component that fetches `getPublicSettings()` and passes the map to `ContactView`; the view reads the three keys with the same JSONB-quote-stripping helper the footer uses and identical fallbacks. Email card is now a `mailto:` link; the WhatsApp card links to `https://wa.me/<digits>` and **only renders when a number is configured** (no more fake number). |
+| 9 | Validation | PASS | `npx tsc --noEmit` clean (0 errors); `npx eslint app/contact/page.tsx components/contact/contact-view.tsx` clean. Live verify after deploy: edit the values in /admin/settings and confirm /contact (and footer) reflect them. |
+
+---
+
 
 
 ---
