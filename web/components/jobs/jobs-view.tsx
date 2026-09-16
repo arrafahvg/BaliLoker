@@ -42,18 +42,29 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
   const [sort, setSort] = useState("recommended");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
+  // String value only: `useSearchParams()` returns a NEW object on every render,
+  // so depending on `params` made this effect fire on every keystroke and reset
+  // the input back to the URL's ?q= — which made re-searching impossible.
+  const urlQuery = params.get("q") ?? "";
 
   // Keep the search box in sync when the server performs an FTS navigation.
   useEffect(() => {
-    const q = params.get("q") ?? "";
-    setKeyword(q);
-  }, [params]);
+    setKeyword(urlQuery);
+  }, [urlQuery]);
 
   /** Enter (or search submit) → server-side full-text search (§72). */
   const runServerSearch = () => {
     const q = keyword.trim();
+    const target = q ? `/jobs?q=${encodeURIComponent(q)}` : "/jobs";
+    if (window.location.pathname + window.location.search === target) {
+      // Re-search with the same term: router.push to the same URL is a no-op,
+      // so force the server data to re-run instead. No route-loading overlay —
+      // it hides on URL change, which never happens on a same-URL refresh.
+      router.refresh();
+      return;
+    }
     setRouteLoading(true); // programmatic push: the click listener cannot see it
-    router.push(q ? `/jobs?q=${encodeURIComponent(q)}` : "/jobs");
+    router.push(target);
   };
 
   const filtered = useMemo(() => {
@@ -112,7 +123,13 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
     <>
       <div className="border-b border-border bg-card/40">
         <div className="container-page py-6">
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              runServerSearch();
+            }}
+            className="flex flex-col gap-3 sm:flex-row"
+          >
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -120,9 +137,6 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
                 onChange={(e) => {
                   setKeyword(e.target.value);
                   setPage(1);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") runServerSearch();
                 }}
                 placeholder={t("keyword")}
                 aria-label={t("keyword")}
@@ -147,7 +161,10 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
                 ))}
               </select>
             </div>
-          </div>
+            <Button type="submit" className="shrink-0 gap-1.5 rounded-xl px-5">
+              <Search className="h-4 w-4" /> {t("hero_search_btn")}
+            </Button>
+          </form>
           {serverSearched && keyword && (
             <p className="mt-2 text-xs text-muted-foreground">
               {lang === "id"

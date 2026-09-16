@@ -9,6 +9,17 @@
 ---
 ---
 
+## Fix: /jobs search — retyping a keyword then pressing Enter did nothing (2026-09-16)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Search box input kept reverting while typing (re-search impossible) | DONE (fix) | Root cause: `jobs-view.tsx` synced the input via `useEffect(..., [params])`. Next.js `useSearchParams()` returns a **new object on every render**, so each keystroke re-ran the effect and reset `keyword` back to the URL's old `?q=`. Pressing Enter then pushed the same `/jobs?q=chef` URL, which `router.push` no-ops — "nothing happens". Fix: depend on the `q` **string** (`urlQuery`), not the params object. |
+| 2 | No visible Search button on /jobs | DONE | The keyword + location controls are now inside a real `<form onSubmit>` with a `Cari / Search` submit button (reuses `t("hero_search_btn")`); Enter submits via the form, so the manual `onKeyDown` handler was removed. |
+| 3 | Re-search with the same term never re-ran the server query | DONE | `runServerSearch()` now detects a same-URL submit and calls `router.refresh()` instead of `router.push` (which is a no-op for identical URLs), so results are always re-fetched. The route-loading overlay is intentionally not triggered for the refresh path (it hides on URL change, which never happens there). |
+| 4 | Validation | PASS | `npx tsc --noEmit` clean (0 errors); `npx eslint components/jobs/jobs-view.tsx` clean. Live verification on production pending deploy. |
+
+---
+
 ## Post-job submit error UX: TITLE_LENGTH shown bare at form bottom (2026-09-15)
 
 | # | Item | Status | Note |
