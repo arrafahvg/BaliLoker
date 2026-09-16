@@ -17,6 +17,7 @@
 | 2 | No visible Search button on /jobs | DONE | The keyword + location controls are now inside a real `<form onSubmit>` with a `Cari / Search` submit button (reuses `t("hero_search_btn")`); Enter submits via the form, so the manual `onKeyDown` handler was removed. |
 | 3 | Re-search with the same term never re-ran the server query | DONE | `runServerSearch()` now detects a same-URL submit and calls `router.refresh()` instead of `router.push` (which is a no-op for identical URLs), so results are always re-fetched. The route-loading overlay is intentionally not triggered for the refresh path (it hides on URL change, which never happens there). |
 | 4 | Validation | PASS | `npx tsc --noEmit` clean (0 errors); `npx eslint components/jobs/jobs-view.tsx` clean. Live verification on production pending deploy. |
+| 5 | Search button moved inside the search bar | DONE | `/jobs` standalone "Cari / Search" button removed; the submit is now a small magnifying-glass icon `Button` (size icon, 7×7, rounded-lg) absolutely positioned inside the input's right corner (`right-1.5`, vertically centered). Input got `pr-11` so text never runs under the button; `aria-label={t("hero_search_btn")}` keeps it accessible. Re-validated: `tsc --noEmit` + eslint clean. |
 
 ---
 

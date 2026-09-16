@@ -140,8 +140,18 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
                 }}
                 placeholder={t("keyword")}
                 aria-label={t("keyword")}
-                className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-3 text-sm outline-none focus:border-primary"
+                className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-11 text-sm outline-none focus:border-primary"
               />
+              {/* Inline submit: small magnifying-glass button tucked into the
+                  right corner of the search bar (inside the input). */}
+              <Button
+                type="submit"
+                size="icon"
+                aria-label={t("hero_search_btn")}
+                className="absolute right-1.5 top-1/2 h-7 w-7 -translate-y-1/2 rounded-lg"
+              >
+                <Search className="h-4 w-4" />
+              </Button>
             </div>
             <div className="relative sm:w-52">
               <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -161,9 +171,6 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
                 ))}
               </select>
             </div>
-            <Button type="submit" className="shrink-0 gap-1.5 rounded-xl px-5">
-              <Search className="h-4 w-4" /> {t("hero_search_btn")}
-            </Button>
           </form>
           {serverSearched && keyword && (
             <p className="mt-2 text-xs text-muted-foreground">
