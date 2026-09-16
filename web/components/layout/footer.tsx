@@ -1,9 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { Waves } from "lucide-react";
+import { Mail, MapPin, MessageCircle, Waves } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { SiteSettings } from "@/components/providers";
+
+/**
+ * Instagram glyph (lucide dropped brand icons, so inline the classic
+ * rounded-rect + lens + dot mark in the same 24×24 stroke style).
+ */
+function InstagramIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  );
+}
 
 function s(settings: SiteSettings | undefined, key: string, fallback: string): string {
   let v = settings?.[key];
@@ -65,13 +88,27 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
           </div>
           <div>
             <h3 className="text-sm font-semibold text-foreground">{t("footer_contact")}</h3>
-            <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li><a className="hover:text-primary" href={`mailto:${email}`}>{email}</a></li>
-              <li>{address}</li>
-              {(whatsapp || instagram) && (
-                <li className="space-x-3">
-                  {whatsapp && <a className="hover:text-primary" href={`https://wa.me/${whatsapp.replace(/[^0-9]/g, "")}`}>WhatsApp</a>}
-                  {instagram && <a className="hover:text-primary" href={`https://instagram.com/${instagram.replace(/^@/, "")}`}>Instagram</a>}
+            <ul className="mt-3 space-y-2.5 text-sm text-muted-foreground">
+              <li className="flex items-center gap-2">
+                <Mail className="h-4 w-4 shrink-0 text-primary" />
+                <a className="hover:text-primary" href={`mailto:${email}`}>{email}</a>
+              </li>
+              <li className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 shrink-0 text-primary" />
+                <span>{address}</span>
+              </li>
+              {whatsapp && (
+                <li className="flex items-center gap-2">
+                  <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" />
+                  {/* Plain number, not a wa.me link (owner request). */}
+                  <span>{whatsapp}</span>
+                </li>
+              )}
+              {instagram && (
+                <li className="flex items-center gap-2">
+                  <InstagramIcon className="h-4 w-4 shrink-0 text-[#E1306C]" />
+                  {/* Show the handle itself, not a link (owner request). */}
+                  <span>@{instagram.replace(/^@/, "")}</span>
                 </li>
               )}
             </ul>

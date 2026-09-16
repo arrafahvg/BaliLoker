@@ -27,6 +27,11 @@
 
 ---
 
+| 10 | Footer contact block: icons + plain WhatsApp/Instagram values | DONE | `web/components/layout/footer.tsx` now renders one row per contact with a leading icon: `Mail` (email, kept as `mailto:`), `MapPin` (address), `MessageCircle` (WhatsApp — shows the **number itself, plain text, no wa.me link**) and an inline Instagram glyph (lucide dropped brand icons, so the classic rounded-rect + lens + dot mark is inlined in the same 24×24 stroke style) showing the **handle as `@username`, plain text, no link**. Rows render conditionally when the setting is empty. |
+| 11 | Validation | PASS | `npx tsc --noEmit` clean (0 errors); `npx eslint components/layout/footer.tsx` clean. |
+
+---
+
 
 
 ---
