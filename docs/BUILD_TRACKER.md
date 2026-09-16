@@ -18,6 +18,11 @@
 | 3 | Re-search with the same term never re-ran the server query | DONE | `runServerSearch()` now detects a same-URL submit and calls `router.refresh()` instead of `router.push` (which is a no-op for identical URLs), so results are always re-fetched. The route-loading overlay is intentionally not triggered for the refresh path (it hides on URL change, which never happens there). |
 | 4 | Validation | PASS | `npx tsc --noEmit` clean (0 errors); `npx eslint components/jobs/jobs-view.tsx` clean. Live verification on production pending deploy. |
 | 5 | Search button moved inside the search bar | DONE | `/jobs` standalone "Cari / Search" button removed; the submit is now a small magnifying-glass icon `Button` (size icon, 7×7, rounded-lg) absolutely positioned inside the input's right corner (`right-1.5`, vertically centered). Input got `pr-11` so text never runs under the button; `aria-label={t("hero_search_btn")}` keeps it accessible. Re-validated: `tsc --noEmit` + eslint clean. |
+| 6 | Enter-search found nothing for valid job titles (e.g. "Bartender" missed "Senior Bartender") | DONE (fix) | Root cause: config mismatch in `web/lib/repositories/public-jobs.ts` — `search_vector` is generated with `to_tsvector('simple', …)` (lexeme `bartender`), but `.textSearch(..., { type: "websearch" })` built the tsquery with the DB default config (`english`), stemming "Bartender" → `bartend`, which never matches → 0 rows. That's why typing showed "Senior Bartender" (client substring filter over the loaded list) but Enter found nothing. Fix: pass `config: "simple"` so the tsquery matches the column's lexemes, AND extend the ILIKE substring fallback to run when FTS returns **zero rows** (previously only on error), so partial words like "Bartend" still match. |
+| 7 | Validation | PASS | `npx tsc --noEmit` clean (0 errors); `npx eslint lib/repositories/public-jobs.ts` clean. Live verify after deploy: `/jobs?q=Bartender` must return the "Senior Bartender" listing. |
+
+---
+
 
 ---
 

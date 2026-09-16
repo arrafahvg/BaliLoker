@@ -85,7 +85,15 @@ export async function getPublishedJobs(): Promise<Job[]> {
  * Full-text keyword search over published jobs (§72).
  * Uses the generated `search_vector` (title + description + company) with the
  * GIN index via PostgREST websearch syntax — supports multi-word queries,
- * quoted phrases, and OR. Falls back to ILIKE if the column is unavailable.
+ * quoted phrases, and OR.
+ *
+ * The generated column is built with `to_tsvector('simple', …)`, so the query
+ * MUST use the same config: `websearch_to_tsquery('english', …)` (PostgREST's
+ * default when no config is given) stems words ("Bartender" → "bartend"),
+ * which never matches the unstemmed 'simple' lexemes ("bartender") and made
+ * valid searches return zero rows. The `config: "simple"` option aligns the
+ * two. An ILIKE substring fallback additionally runs when FTS errors OR
+ * returns nothing (e.g. partial words like "Bartend", or a missing column).
  */
 export async function searchPublishedJobs(q: string): Promise<Job[]> {
   const supabase = await publicClient();
@@ -96,23 +104,27 @@ export async function searchPublishedJobs(q: string): Promise<Job[]> {
     .from("jobs")
     .select(jobSelect)
     .eq("status", "PUBLISHED")
-    .textSearch("search_vector", trimmed, { type: "websearch" })
+    .textSearch("search_vector", trimmed, { type: "websearch", config: "simple" })
     .order("publication_start", { ascending: false });
 
-  if (error) {
-    // Fallback: substring search when the generated column / index is missing.
-    const pattern = `%${trimmed.replace(/[%_]/g, "")}%`;
-    const { data: fb, error: fbError } = await supabase
-      .from("jobs")
-      .select(jobSelect)
-      .eq("status", "PUBLISHED")
-      .or(`title.ilike.${pattern},company_name.ilike.${pattern},description.ilike.${pattern}`)
-      .order("publication_start", { ascending: false });
-    if (fbError) throw new Error(`JOB_SEARCH_FAILED: ${fbError.message}`);
-    return (fb as unknown as PublicJobRow[]).map(toPublicJob);
+  if (!error && data && data.length > 0) {
+    return (data as unknown as PublicJobRow[]).map(toPublicJob);
   }
 
-  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+  // Fallback: substring search when FTS errored (generated column / index
+  // missing) OR matched nothing — keeps partial keywords working.
+  const pattern = `%${trimmed.replace(/[%_]/g, "")}%`;
+  const { data: fb, error: fbError } = await supabase
+    .from("jobs")
+    .select(jobSelect)
+    .eq("status", "PUBLISHED")
+    .or(`title.ilike.${pattern},company_name.ilike.${pattern},description.ilike.${pattern}`)
+    .order("publication_start", { ascending: false });
+  if (fbError) {
+    if (error) throw new Error(`JOB_SEARCH_FAILED: ${error.message}`);
+    throw new Error(`JOB_SEARCH_FALLBACK_FAILED: ${fbError.message}`);
+  }
+  return (fb as unknown as PublicJobRow[]).map(toPublicJob);
 }
 
 export async function getPublishedJobBySlug(
