@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TurnstileMount, useTurnstileToken } from "@/components/ui/turnstile-widget";
 import { formatIDR } from "@/data/seed";
+import CvIncompleteDialog, { missingCvSections } from "./cv-incomplete-dialog";
 import type { CvData } from "@/lib/cv/resume";
 
 /**
@@ -51,6 +52,7 @@ export default function CvCheckoutCard({
   const [error, setError] = useState("");
   const [email, setEmail] = useState("");
   const [waiting, setWaiting] = useState(false);
+  const [confirmIncomplete, setConfirmIncomplete] = useState(false);
   const triesRef = useRef(0);
 
   useEffect(() => {
@@ -69,7 +71,7 @@ export default function CvCheckoutCard({
     window.open(`/cv/${token}/print`, "_blank", "noopener,noreferrer");
   }, [token]);
 
-  const pay = useCallback(async () => {
+  const runPay = useCallback(async () => {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -115,6 +117,20 @@ export default function CvCheckoutCard({
       setBusy(false);
     }
   }, [busy, confirmPaid, data, email, t, token, turnstile]);
+
+  const missingSections = missingCvSections(data);
+
+  /**
+   * Advisory guard before paying/downloading: warn once when obvious sections
+   * are still empty, then let the user continue if they really want to.
+   */
+  const pay = () => {
+    if (missingSections.length) {
+      setConfirmIncomplete(true);
+      return;
+    }
+    void runPay();
+  };
 
   // Just returned from the gateway? Poll until the webhook settles the order.
   useEffect(() => {
@@ -200,6 +216,17 @@ export default function CvCheckoutCard({
           <TurnstileMount containerRef={turnstile.containerRef} />
         </div>
       )}
+
+      {confirmIncomplete ? (
+        <CvIncompleteDialog
+          missing={missingSections}
+          onCancel={() => setConfirmIncomplete(false)}
+          onConfirm={() => {
+            setConfirmIncomplete(false);
+            void runPay();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -193,6 +193,22 @@ html {
   page-break-inside: avoid;
 }
 
+/* flow-root stops child margins collapsing out of the box, so a measured height
+   is exactly the height the page splitter must account for. */
+.cv-flow-item {
+  display: flow-root;
+}
+
+/* Paginated sheets: each .cv-page is exactly one A4 page, on screen and on paper. */
+.cv-page {
+  height: 297mm;
+  min-height: 297mm;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+.cv-page + .cv-page {
+  margin-top: 8mm;
+}
+
 /* Preview scaling. `zoom` (not transform) is used so the surrounding layout
    reserves the correct height and long CVs scroll naturally. */
 .cv-preview-zoom {
@@ -217,13 +233,14 @@ html {
 }
 
 @media print {
-  /* Real page margins instead of padding on the sheet: this is what gives every
-     printed page identical margins. The text column width still matches the
-     preview exactly (210mm − 2×12mm = 186mm = the preview's padded content box),
-     so line breaks and pagination look the same on paper as on screen. */
+  /* Page margins live INSIDE each sheet as padding, with @page margin 0. That is
+     deliberate: the printed result then has identical margins around every page
+     no matter which margin setting the browser's print dialog uses (Chrome's
+     "Margins: None" would drop an @page margin and print flush to the paper
+     edge), and it matches the on-screen preview exactly. */
   @page {
     size: A4;
-    margin: 14mm 12mm;
+    margin: 0;
   }
   html,
   body {
@@ -231,11 +248,9 @@ html {
   }
 
   /* Collapse the site chrome so it occupies NO space on paper. Using
-     display:none — instead of hiding the whole document with
-     `visibility: hidden` and absolutely positioning the sheet — is what lets a
-     long CV flow onto page 2, 3, … . Absolutely positioned content is not
-     reliably split across printed pages by browsers, which is exactly why a long
-     CV previously stayed on a single page. */
+     display:none — instead of hiding the document with `visibility: hidden` and
+     absolutely positioning the sheet — is what lets a long CV flow onto page 2,
+     3, … (browsers do not reliably paginate absolutely positioned content). */
   header,
   footer,
   nav,
@@ -245,8 +260,8 @@ html {
     display: none !important;
   }
 
-  /* Neutralise page wrappers: their padding and max-width would push the sheet
-     past the printable width and make the browser scale the CV down. */
+  /* Neutralise page wrappers: their padding and max-width would push the 210mm
+     sheet past the printable width and make the browser scale the CV down. */
   main {
     padding-bottom: 0 !important;
   }
@@ -265,25 +280,24 @@ html {
     zoom: 1 !important;
   }
 
+  /* One sheet = exactly one printed page. Height is pinned so a page can never
+     spill a stray line onto an extra sheet, and padding provides the margins. */
   .cv-sheet {
-    /* Geometry comes from @page now, so the sheet is a plain flowing block. */
-    width: auto !important;
-    padding: 0 !important;
-    /* min-height:0 is essential — the screen value (297mm) on content that is
-       even 1px taller produces a spurious blank final page. */
-    min-height: 0 !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    padding: 14mm 12mm !important;
     margin: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
   }
-
-  /* Keep a section heading with the content that follows it, and never split a
-     single entry (job, education, header) across pages. */
-  .cv-section-title {
-    break-after: avoid;
-    page-break-after: avoid;
+  .cv-page:not(:last-child),
+  .cv-sheet:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
   }
+
   .cv-block {
     break-inside: avoid;
     page-break-inside: avoid;

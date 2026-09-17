@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, ExternalLink, Loader2, Printer } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
-import { CvSheet, CV_TEMPLATES } from "@/lib/cv/templates";
+import { CV_TEMPLATES } from "@/lib/cv/templates";
+import CvPaginatedSheet from "./cv-paginated-sheet";
+import CvIncompleteDialog, { missingCvSections } from "./cv-incomplete-dialog";
 import { CV_ACCENT_PRESETS, type CvData, type CvSectionKey } from "@/lib/cv/resume";
 import { CvForm, moveItem } from "./cv-form";
 import CvCheckoutCard from "./cv-checkout-card";
@@ -173,7 +175,7 @@ function PreviewPane({
       </div>
       <div className="max-h-[70vh] overflow-auto rounded-2xl border border-border bg-secondary/40 p-3 lg:max-h-[calc(100vh-14rem)]">
         <div className="cv-preview-zoom mx-auto" style={{ width: "210mm" }}>
-          <CvSheet data={data} className="shadow-md" />
+          <CvPaginatedSheet data={data} />
         </div>
       </div>
       <p className="mt-2 text-center text-xs text-muted-foreground">{t("cv_print_hint")}</p>
@@ -209,6 +211,7 @@ export default function CvEditorView({
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [copied, setCopied] = useState(false);
   const [mobileTab, setMobileTab] = useState<"form" | "preview">("form");
+  const [confirmDownload, setConfirmDownload] = useState(false);
 
   const firstRender = useRef(true);
   const latest = useRef<CvData>(initialData);
@@ -273,7 +276,17 @@ export default function CvEditorView({
     if (ok) setTimeout(() => setCopied(false), 2500);
   }, [publicPath]);
 
-  // Unpaid users are routed to the purchase panel instead of a dead button.
+  const missingSections = useMemo(() => missingCvSections(data), [data]);
+
+  const doPrint = useCallback(() => {
+    window.open(`${publicPath}/print`, "_blank", "noopener,noreferrer");
+  }, [publicPath]);
+
+  /**
+   * Unpaid users are routed to the purchase panel. A paid download first warns
+   * when obvious sections are still empty — advisory only, the user can
+   * continue (an incomplete CV is sometimes exactly what is wanted).
+   */
   const openPrint = useCallback(() => {
     if (!purchased) {
       setMobileTab("preview");
@@ -282,8 +295,12 @@ export default function CvEditorView({
       }, 60);
       return;
     }
-    window.open(`${publicPath}/print`, "_blank", "noopener,noreferrer");
-  }, [publicPath, purchased]);
+    if (missingSections.length) {
+      setConfirmDownload(true);
+      return;
+    }
+    doPrint();
+  }, [doPrint, missingSections.length, purchased]);
 
   return (
     <div className="bg-secondary/30">
@@ -311,7 +328,7 @@ export default function CvEditorView({
               {tab === "design" ? (
                 <DesignSection data={data} onChange={setData} token={token} />
               ) : (
-                <CvForm data={data} onChange={setData} section={tab} />
+                <CvForm data={data} onChange={setData} section={tab} token={token} />
               )}
             </div>
           </div>
@@ -328,6 +345,17 @@ export default function CvEditorView({
           </div>
         </div>
       </div>
+
+      {confirmDownload ? (
+        <CvIncompleteDialog
+          missing={missingSections}
+          onCancel={() => setConfirmDownload(false)}
+          onConfirm={() => {
+            setConfirmDownload(false);
+            doPrint();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

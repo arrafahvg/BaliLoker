@@ -25,6 +25,22 @@ export type CvLanguageLevel = "basic" | "intermediate" | "fluent" | "native";
 /** 0 = not specified, 1..5 = level dots shown only by templates that support it. */
 export type CvSkillLevel = 0 | 1 | 2 | 3 | 4 | 5;
 
+export type CvPhotoSize = "3x4" | "4x6" | "custom";
+export const CV_PHOTO_SIZES: CvPhotoSize[] = ["3x4", "4x6", "custom"];
+
+/**
+ * Optional profile photo. Print dimensions are resolved to millimetres so the
+ * layout is identical on screen and on paper; `custom` uses the width/height in
+ * mm with the same clamps as the server.
+ */
+export interface CvPhoto {
+  /** Public storage URL, or "" when no photo is set. */
+  url: string;
+  size: CvPhotoSize;
+  widthMm: number;
+  heightMm: number;
+}
+
 export interface CvBasics {
   fullName: string;
   headline: string;
@@ -33,6 +49,8 @@ export interface CvBasics {
   city: string;
   website: string;
   summary: string;
+  /** Optional profile photo — printed in the top-right of the header. */
+  photo: CvPhoto;
 }
 
 export interface CvExperience {
@@ -130,6 +148,11 @@ export const CV_LIMITS = {
   city: 60,
   website: 160,
   summary: 1200,
+  /** Photo URL (Supabase Storage public object URL). */
+  photoUrl: 320,
+  photoMinMm: 15,
+  photoMaxWidthMm: 60,
+  photoMaxHeightMm: 80,
   experience: 12,
   role: 80,
   company: 80,
@@ -212,9 +235,59 @@ function clampSkillLevel(value: unknown): CvSkillLevel {
   return (n > 5 ? 5 : n) as CvSkillLevel;
 }
 
+/**
+ * Only our own public CV-photo objects are accepted, so a document can never
+ * reference an arbitrary external image (privacy, hotlinking, slow PDFs).
+ */
+export function isCvPhotoUrl(value: string): boolean {
+  return /^https:\/\/[a-z0-9.-]+\.supabase\.(co|in)\/storage\/v1\/object\/public\/cv_photos\//i.test(
+    value,
+  );
+}
+
+function clampMm(value: unknown, min: number, max: number, fallback: number): number {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(n, min), max);
+}
+
+/** Resolved print size in millimetres (presets, else the clamped custom size). */
+export function cvPhotoDimensions(photo: CvPhoto): { widthMm: number; heightMm: number } {
+  if (photo.size === "3x4") return { widthMm: 30, heightMm: 40 };
+  if (photo.size === "4x6") return { widthMm: 40, heightMm: 60 };
+  return {
+    widthMm: clampMm(photo.widthMm, CV_LIMITS.photoMinMm, CV_LIMITS.photoMaxWidthMm, 30),
+    heightMm: clampMm(photo.heightMm, CV_LIMITS.photoMinMm, CV_LIMITS.photoMaxHeightMm, 40),
+  };
+}
+
+function parseCvPhoto(value: unknown): CvPhoto {
+  const raw = (value && typeof value === "object" && !Array.isArray(value) ? value : {}) as Record<
+    string,
+    unknown
+  >;
+  const url = clean(raw.url, CV_LIMITS.photoUrl);
+  const size = String(raw.size ?? "3x4") as CvPhotoSize;
+  return {
+    url: isCvPhotoUrl(url) ? url : "",
+    size: CV_PHOTO_SIZES.includes(size) ? size : "3x4",
+    widthMm: clampMm(raw.widthMm, CV_LIMITS.photoMinMm, CV_LIMITS.photoMaxWidthMm, 30),
+    heightMm: clampMm(raw.heightMm, CV_LIMITS.photoMinMm, CV_LIMITS.photoMaxHeightMm, 40),
+  };
+}
+
 export function emptyCvData(lang: CvLang = "id"): CvData {
   return {
-    basics: { fullName: "", headline: "", email: "", phone: "", city: "", website: "", summary: "" },
+    basics: {
+      fullName: "",
+      headline: "",
+      email: "",
+      phone: "",
+      city: "",
+      website: "",
+      summary: "",
+      photo: { url: "", size: "3x4", widthMm: 30, heightMm: 40 },
+    },
     experience: [],
     education: [],
     skills: [],
@@ -262,6 +335,7 @@ export function parseCvData(
       city: str(basicsRaw, "city", CV_LIMITS.city),
       website: str(basicsRaw, "website", CV_LIMITS.website),
       summary: str(basicsRaw, "summary", CV_LIMITS.summary),
+      photo: parseCvPhoto(basicsRaw.photo),
     },
     experience: cleanList(raw.experience, CV_LIMITS.experience).map((item) => {
       const e = obj(item);

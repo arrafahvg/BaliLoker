@@ -32,13 +32,16 @@ What changed:
 - **Free / 100% discount checkout:** when the DB-resolved total is 0 the order is settled inside the
   app and Midtrans is never called. Applies to job posts **and** CVs.
 - **Admin:** `/admin/packages` gains a CV Maker product card (price, promo, 100%/0 = free).
-- **Print fix:** `@page` margins + normal flow (multi-page CVs now paginate).
+- **Print fix:** margins moved inside each sheet (`@page margin: 0`) so they are identical on every page regardless of the print-dialog margin setting, plus a client-side A4 page splitter (`CvPaginatedSheet`) — the preview now shows page 1, 2, 3… and exactly those pages are printed.
+- **Photo (optional):** top-right of the header, 3×4 / 4×6 / custom mm, max 5 MB JPEG/PNG/WebP → new public storage bucket.
+- **Incomplete-CV warning:** advisory dialog listing empty sections before paying or downloading.
 - **SEO:** `/cv` in the sitemap (priority 0.8), keyword-targeted metadata, FAQPage + WebApplication JSON-LD.
 
 ⚠️ **Required before this works on staging:** run
-`web/supabase/migrations/018_cv_maker.sql` **then** `019_free_checkout.sql` against the **staging**
-Supabase project (`zkmlflyxgrvplvfqwvpp`). Without them `/cv` renders but creating a CV fails and the
-CV price stays hidden.
+`web/supabase/migrations/018_cv_maker.sql`, then `019_free_checkout.sql`, then
+`020_cv_photos_bucket.sql` against the **staging** Supabase project (`zkmlflyxgrvplvfqwvpp`).
+Without them `/cv` renders but creating a CV fails, the CV price stays hidden, and photo uploads
+return PHOTO_UPLOAD_FAILED.
 
 ⚠️ **Do NOT promote to production until origin/main receives this** — production is Cloudflare
 (`bali-kerja.com`) and must get the same migrations applied to the production Supabase project

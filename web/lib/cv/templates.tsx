@@ -14,7 +14,9 @@
  * what applicant-tracking systems parse reliably.
  */
 
-import type { CvData, CvSectionKey, CvTemplateCode } from "./resume";
+import type { ReactNode } from "react";
+import type { CvData, CvEducation, CvExperience, CvSectionKey, CvTemplateCode } from "./resume";
+import { cvPhotoDimensions } from "./resume";
 import { cvLabels, cvPeriod } from "./labels";
 
 export interface CvTemplateMeta {
@@ -68,80 +70,68 @@ export { contactParts, hasText };
 // Section renderers
 // ---------------------------------------------------------------------------
 
-function ExperienceEntries({ data }: { data: CvData }) {
-  const rows = data.experience.filter((e) => e.role || e.company);
-  if (!rows.length) return null;
+/** One experience entry — an indivisible block when a CV is paginated. */
+function ExperienceEntry({ data, entry }: { data: CvData; entry: CvExperience }) {
+  const period = cvPeriod(entry.start, entry.end, entry.current, data.lang);
   return (
-    <>
-      {rows.map((e) => {
-        const period = cvPeriod(e.start, e.end, e.current, data.lang);
-        return (
-          <div
-            key={e.id}
-            className="cv-block"
-            style={{ marginBottom: "12px", breakInside: "avoid", pageBreakInside: "avoid" }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "baseline" }}>
-              <div style={{ fontSize: "11.5pt", fontWeight: 700, color: "#111827" }}>{e.role}</div>
-              {period ? (
-                <div style={{ fontSize: "9.5pt", color: "#4b5563", whiteSpace: "nowrap" }}>{period}</div>
-              ) : null}
-            </div>
-            <div style={{ fontSize: "10pt", color: "#374151" }}>
-              {[e.company, e.location].filter(Boolean).join(", ")}
-            </div>
-            {hasText(e.bullets) ? (
-              <ul style={{ margin: "4px 0 0", paddingLeft: "16px", listStyle: "disc" }}>
-                {e.bullets
-                  .filter((b) => b.trim())
-                  .map((b, i) => (
-                    <li
-                      key={i}
-                      style={{ fontSize: "10pt", lineHeight: 1.45, color: "#1f2937", marginBottom: "2px" }}
-                    >
-                      {b}
-                    </li>
-                  ))}
-              </ul>
-            ) : null}
-          </div>
-        );
-      })}
-    </>
+    <div
+      className="cv-block"
+      style={{ marginBottom: "12px", breakInside: "avoid", pageBreakInside: "avoid" }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "baseline" }}>
+        <div style={{ fontSize: "11.5pt", fontWeight: 700, color: "#111827" }}>{entry.role}</div>
+        {period ? (
+          <div style={{ fontSize: "9.5pt", color: "#4b5563", whiteSpace: "nowrap" }}>{period}</div>
+        ) : null}
+      </div>
+      <div style={{ fontSize: "10pt", color: "#374151" }}>
+        {[entry.company, entry.location].filter(Boolean).join(", ")}
+      </div>
+      {hasText(entry.bullets) ? (
+        <ul style={{ margin: "4px 0 0", paddingLeft: "16px", listStyle: "disc" }}>
+          {entry.bullets
+            .filter((b) => b.trim())
+            .map((b, i) => (
+              <li
+                key={i}
+                style={{ fontSize: "10pt", lineHeight: 1.45, color: "#1f2937", marginBottom: "2px" }}
+              >
+                {b}
+              </li>
+            ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 
-function EducationEntries({ data }: { data: CvData }) {
-  const rows = data.education.filter((e) => e.degree || e.school);
-  if (!rows.length) return null;
+
+
+/** One education entry — an indivisible block when a CV is paginated. */
+function EducationEntry({ data, entry }: { data: CvData; entry: CvEducation }) {
+  const period = cvPeriod(entry.start, entry.end, false, data.lang);
   return (
-    <>
-      {rows.map((e) => {
-        const period = cvPeriod(e.start, e.end, false, data.lang);
-        return (
-          <div
-            key={e.id}
-            className="cv-block"
-            style={{ marginBottom: "10px", breakInside: "avoid", pageBreakInside: "avoid" }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "baseline" }}>
-              <div style={{ fontSize: "11pt", fontWeight: 700, color: "#111827" }}>{e.degree}</div>
-              {period ? (
-                <div style={{ fontSize: "9.5pt", color: "#4b5563", whiteSpace: "nowrap" }}>{period}</div>
-              ) : null}
-            </div>
-            <div style={{ fontSize: "10pt", color: "#374151" }}>
-              {[e.school, e.location].filter(Boolean).join(", ")}
-            </div>
-            {e.notes ? (
-              <div style={{ fontSize: "9.5pt", color: "#4b5563", marginTop: "2px" }}>{e.notes}</div>
-            ) : null}
-          </div>
-        );
-      })}
-    </>
+    <div
+      className="cv-block"
+      style={{ marginBottom: "10px", breakInside: "avoid", pageBreakInside: "avoid" }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "baseline" }}>
+        <div style={{ fontSize: "11pt", fontWeight: 700, color: "#111827" }}>{entry.degree}</div>
+        {period ? (
+          <div style={{ fontSize: "9.5pt", color: "#4b5563", whiteSpace: "nowrap" }}>{period}</div>
+        ) : null}
+      </div>
+      <div style={{ fontSize: "10pt", color: "#374151" }}>
+        {[entry.school, entry.location].filter(Boolean).join(", ")}
+      </div>
+      {entry.notes ? (
+        <div style={{ fontSize: "9.5pt", color: "#4b5563", marginTop: "2px" }}>{entry.notes}</div>
+      ) : null}
+    </div>
   );
 }
+
+
 
 function SkillLines({ data }: { data: CvData }) {
   const rows = data.skills.filter((s) => s.name);
@@ -191,35 +181,14 @@ function CertificationLines({ data }: { data: CvData }) {
   );
 }
 
-function SectionContent({ data, section }: { data: CvData; section: CvSectionKey }) {
-  switch (section) {
-    case "summary":
-      return (
-        <div style={{ fontSize: "10pt", lineHeight: 1.5, color: "#1f2937", whiteSpace: "pre-wrap" }}>
-          {data.basics.summary}
-        </div>
-      );
-    case "experience":
-      return <ExperienceEntries data={data} />;
-    case "education":
-      return <EducationEntries data={data} />;
-    case "skills":
-      return <SkillLines data={data} />;
-    case "languages":
-      return <LanguageLines data={data} />;
-    case "certifications":
-      return <CertificationLines data={data} />;
-    default:
-      return null;
-  }
-}
+
 
 // ---------------------------------------------------------------------------
 // Per-template visual variants (header + section heading styling only — the
 // content blocks above are shared, so all three templates stay in sync).
 // ---------------------------------------------------------------------------
 
-function SectionHeading({
+export function CvSectionHeading({
   label,
   accent,
   variant,
@@ -287,14 +256,17 @@ function CvHeader({ data, variant }: { data: CvData; variant: CvTemplateCode }) 
   const b = data.basics;
   const parts = contactParts(data);
   const name = b.fullName.trim();
-  const centered = variant === "classic";
+  const photo = b.photo?.url ? cvPhotoDimensions(b.photo) : null;
+  const photoUrl = b.photo?.url ?? "";
+  // With a photo in the top-right corner the text block is left-aligned so the
+  // two never collide, regardless of the template's default alignment.
+  const centered = variant === "classic" && !photo;
   const nameSize = variant === "classic" ? "24pt" : variant === "modern" ? "26pt" : "21pt";
 
   return (
     <div
       className="cv-block"
       style={{
-        textAlign: centered ? "center" : "left",
         borderBottom: variant === "modern" ? `3px solid ${data.accent}` : "none",
         paddingBottom: variant === "modern" ? "10px" : "0",
         marginBottom: "14px",
@@ -304,83 +276,199 @@ function CvHeader({ data, variant }: { data: CvData; variant: CvTemplateCode }) 
     >
       <div
         style={{
-          fontSize: nameSize,
-          fontWeight: 800,
-          color: variant === "minimal" ? "#0f172a" : "#111827",
-          letterSpacing: variant === "minimal" ? "0.01em" : "-0.01em",
-          lineHeight: 1.15,
-          wordBreak: "break-word",
+          display: "flex",
+          gap: "8mm",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
         }}
       >
-        {name || " "}
+        <div style={{ flex: "1 1 auto", minWidth: 0, textAlign: centered ? "center" : "left" }}>
+          <div
+            style={{
+              fontSize: nameSize,
+              fontWeight: 800,
+              color: variant === "minimal" ? "#0f172a" : "#111827",
+              letterSpacing: variant === "minimal" ? "0.01em" : "-0.01em",
+              lineHeight: 1.15,
+              wordBreak: "break-word",
+            }}
+          >
+            {name || " "}
+          </div>
+          {b.headline ? (
+            <div
+              style={{
+                fontSize: "11.5pt",
+                fontWeight: variant === "classic" ? 600 : 500,
+                color: variant === "classic" ? data.accent : "#475569",
+                marginTop: "3px",
+              }}
+            >
+              {b.headline}
+            </div>
+          ) : null}
+          {parts.length ? (
+            <div
+              style={{
+                fontSize: "9.5pt",
+                color: "#4b5563",
+                marginTop: "7px",
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "4px 10px",
+                justifyContent: centered ? "center" : "flex-start",
+                wordBreak: "break-word",
+              }}
+            >
+              {parts.map((p, i) => (
+                <span key={i}>
+                  {p}
+                  {i < parts.length - 1 ? <span style={{ color: "#cbd5e1" }}>{"  |  "}</span> : null}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        {photo ? (
+          // A plain <img> is required here: the URL is a runtime value stored in
+          // the CV, and next/image cannot optimise an arbitrary user object.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photoUrl}
+            alt=""
+            style={{
+              width: `${photo.widthMm}mm`,
+              height: `${photo.heightMm}mm`,
+              objectFit: "cover",
+              border: "1px solid #e5e7eb",
+              borderRadius: "2px",
+              flex: "0 0 auto",
+            }}
+          />
+        ) : null}
       </div>
-      {b.headline ? (
-        <div
-          style={{
-            fontSize: "11.5pt",
-            fontWeight: variant === "classic" ? 600 : 500,
-            color: variant === "classic" ? data.accent : "#475569",
-            marginTop: "3px",
-          }}
-        >
-          {b.headline}
-        </div>
-      ) : null}
-      {parts.length ? (
-        <div
-          style={{
-            fontSize: "9.5pt",
-            color: "#4b5563",
-            marginTop: "7px",
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "4px 10px",
-            justifyContent: centered ? "center" : "flex-start",
-            wordBreak: "break-word",
-          }}
-        >
-          {parts.map((p, i) => (
-            <span key={i}>
-              {p}
-              {i < parts.length - 1 ? <span style={{ color: "#cbd5e1" }}>{"  |  "}</span> : null}
-            </span>
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }
 
-/** Renders every enabled+non-empty section in the user's chosen order. */
-function Sections({ data }: { data: CvData }) {
+/* ---------------------------------------------------------------------------
+ * Pagination model
+ *
+ * The document is flattened into an ordered list of indivisible items (header,
+ * section headings, and one item per job/education entry). The SAME list feeds
+ * the screen preview, the page splitter and the printed PDF, so a CV cannot look
+ * different in one of them.
+ * ------------------------------------------------------------------------- */
+
+export interface CvFlowItem {
+  key: string;
+  kind: "header" | "heading" | "unit";
+  node: ReactNode;
+}
+
+function sectionUnits(data: CvData, section: CvSectionKey): CvFlowItem[] {
+  switch (section) {
+    case "summary":
+      return [
+        {
+          key: "u-summary",
+          kind: "unit",
+          node: (
+            <div
+              style={{
+                fontSize: "10pt",
+                lineHeight: 1.5,
+                color: "#1f2937",
+                whiteSpace: "pre-wrap",
+                marginBottom: "10px",
+              }}
+            >
+              {data.basics.summary}
+            </div>
+          ),
+        },
+      ];
+    case "experience":
+      return data.experience
+        .filter((e) => e.role || e.company)
+        .map((e) => ({
+          key: `u-exp-${e.id}`,
+          kind: "unit" as const,
+          node: <ExperienceEntry data={data} entry={e} />,
+        }));
+    case "education":
+      return data.education
+        .filter((e) => e.degree || e.school)
+        .map((e) => ({
+          key: `u-edu-${e.id}`,
+          kind: "unit" as const,
+          node: <EducationEntry data={data} entry={e} />,
+        }));
+    case "skills":
+      return [{ key: "u-skills", kind: "unit", node: <SkillLines data={data} /> }];
+    case "languages":
+      return [{ key: "u-langs", kind: "unit", node: <LanguageLines data={data} /> }];
+    case "certifications":
+      return [{ key: "u-certs", kind: "unit", node: <CertificationLines data={data} /> }];
+    default:
+      return [];
+  }
+}
+
+export function cvFlowItems(data: CvData): CvFlowItem[] {
   const labels = cvLabels(data.lang);
-  const visible = data.sectionOrder.filter((key) => sectionHasContent(data, key));
+  const items: CvFlowItem[] = [
+    { key: "header", kind: "header", node: <CvHeader data={data} variant={data.template} /> },
+  ];
+  for (const section of data.sectionOrder) {
+    if (!sectionHasContent(data, section)) continue;
+    items.push({
+      key: `h-${section}`,
+      kind: "heading",
+      node: <CvSectionHeading label={labels.sections[section]} accent={data.accent} variant={data.template} />,
+    });
+    items.push(...sectionUnits(data, section));
+  }
+  return items;
+}
+
+/**
+ * Renders flow items. The gap between sections is `paddingTop` on headings —
+ * padding rather than margin, so an item's measured height is exactly what the
+ * page splitter accounts for.
+ */
+export function CvFlow({ items }: { items: CvFlowItem[] }) {
   return (
     <>
-      {visible.map((key) => (
+      {items.map((item) => (
         <div
-          key={key}
-          style={{ marginBottom: key === "experience" ? "16px" : "14px", breakInside: "avoid", pageBreakInside: "avoid" }}
+          key={item.key}
+          className="cv-flow-item"
+          style={item.kind === "heading" ? { paddingTop: "12px" } : undefined}
         >
-          <SectionHeading label={labels.sections[key]} accent={data.accent} variant={data.template} />
-          <SectionContent data={data} section={key} />
+          {item.node}
         </div>
       ))}
-      {!visible.length ? (
-        <div style={{ fontSize: "10pt", color: "#9ca3af", textAlign: "center", marginTop: "24px" }}>
-          {"\u2014"}
-        </div>
-      ) : null}
     </>
   );
 }
 
-/** The A4 page. Geometry lives in `globals.css` (`.cv-sheet`). */
+/**
+ * Single-sheet renderer (used for the landing-page thumbnails). The editor
+ * preview and the PDF use `CvPaginatedSheet`, which splits the same flow items
+ * across real A4 pages.
+ */
 export function CvSheet({ data, className }: { data: CvData; className?: string }) {
+  const items = cvFlowItems(data);
   return (
     <div className={className ? `cv-sheet ${className}` : "cv-sheet"} data-template={data.template}>
-      <CvHeader data={data} variant={data.template} />
-      <Sections data={data} />
+      {items.length <= 1 ? (
+        <div style={{ fontSize: "10pt", color: "#9ca3af", textAlign: "center", marginTop: "24px" }}>
+          {"\u2014"}
+        </div>
+      ) : (
+        <CvFlow items={items} />
+      )}
     </div>
   );
 }

@@ -26,6 +26,7 @@ export function cvSampleData(lang: CvLang): CvData {
         website: "",
         summary:
           "Front office supervisor with 5 years of experience in 4-star resorts across Bali. Leads a team of 8, handles guest escalations and daily revenue reporting in English and Indonesian.",
+        photo: base.basics.photo,
       },
       experience: [
         {
@@ -92,6 +93,7 @@ export function cvSampleData(lang: CvLang): CvData {
       website: "",
       summary:
         "Waitress dengan pengalaman 3 tahun di restoran dan beach club di Bali. Terbiasa melayani tamu asing dalam Bahasa Inggris, menangani pesanan hingga 40 tamu per shift, dan menjaga standar kebersihan area layanan.",
+      photo: base.basics.photo,
     },
     experience: [
       {

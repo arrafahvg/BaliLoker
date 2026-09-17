@@ -19,6 +19,7 @@ import {
   type CvSkill,
   type CvSkillLevel,
 } from "@/lib/cv/resume";
+import CvPhotoField from "./cv-photo-field";
 
 /**
  * CV editor form.
@@ -35,6 +36,8 @@ export interface CvFormProps {
   data: CvData;
   onChange: (next: CvData) => void;
   section: CvSectionKey;
+  /** Needed by the optional photo upload; the token is the CV's credential. */
+  token: string;
 }
 
 /** Moves a row within a list, clamped so the ends are no-ops. */
@@ -130,7 +133,7 @@ function EmptyHint({ text }: { text: string }) {
   );
 }
 
-function BasicsForm({ data, onChange }: { data: CvData; onChange: (n: CvData) => void }) {
+function BasicsForm({ data, onChange, token }: { data: CvData; onChange: (n: CvData) => void; token: string }) {
   const { t } = useLang();
   const b = data.basics;
   const patch = (partial: Partial<CvData["basics"]>) => onChange({ ...data, basics: { ...b, ...partial } });
@@ -200,6 +203,9 @@ function BasicsForm({ data, onChange }: { data: CvData; onChange: (n: CvData) =>
           onChange={(e) => patch({ summary: e.target.value })}
         />
       </Field>
+
+      {/* Optional: appears in the top-right corner of the CV. */}
+      <CvPhotoField token={token} photo={b.photo} onChange={(photo) => patch({ photo })} />
     </div>
   );
 }
@@ -612,10 +618,10 @@ function CertificationsForm({ data, onChange }: { data: CvData; onChange: (n: Cv
 }
 
 /** Section router — one form component per CV section. */
-export function CvForm({ data, onChange, section }: CvFormProps) {
+export function CvForm({ data, onChange, section, token }: CvFormProps) {
   switch (section) {
     case "summary":
-      return <BasicsForm data={data} onChange={onChange} />;
+      return <BasicsForm data={data} onChange={onChange} token={token} />;
     case "experience":
       return <ExperienceForm data={data} onChange={onChange} />;
     case "education":

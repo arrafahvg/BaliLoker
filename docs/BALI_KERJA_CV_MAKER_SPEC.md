@@ -133,6 +133,10 @@ This applies to **both** products: job posts (`purpose = 'job_post'`) and CV exp
 | `web/lib/cv/templates.tsx` | Template registry + `CvSheet` + shared section renderers (inline styles, single column, ATS-safe). |
 | `web/lib/cv/sample.ts` | Landing-page gallery samples (id + en). |
 | `web/lib/cv/repository.ts` | `server-only` data access: create / get by token / save / delete / pricing / `recordCvExport()`. |
+| `web/lib/cv/photo.ts` | CV photo upload: 5 MB cap, JPEG/PNG/WebP with magic-byte verification, storage cleanup on replace. |
+| `web/components/cv/cv-paginated-sheet.tsx` | Client-side A4 page splitter — the source of truth for what the preview shows and what prints. |
+| `web/components/cv/cv-photo-field.tsx` | Photo upload UI + 3×4 / 4×6 / custom (mm) size picker. |
+| `web/components/cv/cv-incomplete-dialog.tsx` | Advisory "…has not been filled in. Continue?" dialog (+ `missingCvSections()`). |
 | `web/lib/payment/settle.ts` | **The** single settlement routine (`markPaymentPaid`) — used by both the Midtrans webhook and the internal free checkout. |
 | `web/components/cv/cv-checkout-card.tsx` | Purchase panel: price, optional email, Turnstile, free path, gateway redirect, post-payment polling, download button. |
 | `web/components/cv/cv-landing-view.tsx` | `/cv` landing: hero, live gallery, price, FAQ, SEO block. |
@@ -166,10 +170,12 @@ This applies to **both** products: job posts (`purpose = 'job_post'`) and CV exp
 | 8 | Turnstile on the money path | DONE | Enforced on `POST /api/cv/[token]/order` (draft creation stays open on purpose). The token is reset right after it is read, so a retry never reuses a consumed token. |
 | 9 | Bilingual purchase email | DONE | `cv_export_ready` template (id + en, auto-editable in `/admin/cms/email-templates`) + `sendCvExportReadyEmail()` — deduped per CV and fired from the shared settlement routine, so a **free** order delivers the private link too. |
 | 10 | Cron purge of expired CV drafts | DONE | `purgeExpiredCvDrafts()` runs in `runMaintenance()`; only `DRAFT`/`SAVED` rows are deleted — a purchased CV is never removed. |
-| 11 | **Multi-page print bug** (owner-reported) | FIXED | The print CSS hid the document with `visibility:hidden` and absolutely positioned the sheet — browsers do not paginate absolutely positioned content, so a long CV stayed on one page. Replaced with real `@page { margin: 14mm 12mm }` geometry on normally-flowing content (the text column still matches the preview exactly), plus `break-inside: avoid` per entry and `break-after: avoid` on section headings. |
+| 11 | Print/preview parity + multi-page (owner-reported) | FIXED | Margins now live **inside** each sheet (`@page { margin: 0 }` + sheet padding), so the printed result has identical margins around every page no matter which margin setting the browser's print dialog uses. A client-side page splitter (`CvPaginatedSheet`) measures every indivisible item off-screen and packs it into real A4 pages, so the preview shows page 1, 2, 3… and printing produces exactly those pages — the preview and the PDF now come from the same flow items. |
 | 12 | SEO for "Bikin CV Gratis" / "Buat CV Gratis" | DONE | Language-aware `generateMetadata` (title + description + keywords), H1 is now "Bikin CV Gratis", and FAQPage + WebApplication JSON-LD is generated from the **same i18n dictionary the page renders** (so indexed text can never drift). `/cv` sits in the sitemap at priority 0.8. |
-| 13 | CV revenue visibility in `/admin/payments` | PENDING | Add `purpose` / `is_free` filters so free and CV orders are separable from job-post revenue. |
-| 14 | Employer-bundled CV credits; `/cv/contoh-*` SEO pages; "apply with this CV" into `apply_web` | PENDING (Phase 3) | The largest strategic upside; deliberately not started yet. |
+| 13 | Optional profile photo | DONE | Top-right of the header; sizes 3×4, 4×6 or custom (mm, clamped 15–60 / 15–80). Max 5 MB JPEG/PNG/WebP via `POST /api/cv/[token]/photo` into the new public `cv_photos` bucket (migration 020), magic-byte verified and throttled per token; the replaced file is deleted and `parseCvData` rejects any URL that is not our own storage object. |
+| 14 | Incomplete-CV warning before download | DONE | Advisory dialog listing the empty sections (ringkasan/pengalaman/pendidikan/keahlian) before paying or printing. It never blocks — an incomplete CV is sometimes exactly what the seeker wants — and it is portalled to `<body>` so the preview's `zoom` cannot shrink it. |
+| 15 | CV revenue visibility in `/admin/payments` | PENDING | Add a `purpose` / `is_free` filter so free and CV orders are separable from job-post revenue. |
+| 16 | Employer-bundled CV credits; `/cv/contoh-*` SEO pages; "apply with this CV" into `apply_web` | PENDING (Phase 3) | The largest strategic upside; deliberately not started yet. |
 
 ## 10. Validation log (Phase 1)
 
@@ -184,7 +190,7 @@ This applies to **both** products: job posts (`purpose = 'job_post'`) and CV exp
 
 ## 11. Open items before this reaches production
 
-1. Run `018_cv_maker.sql` **then** `019_free_checkout.sql` on **staging**, then walk the end-to-end list above.
+1. Run `018_cv_maker.sql`, `019_free_checkout.sql` **and** `020_cv_photos_bucket.sql` on **staging** (in that order — 020 creates the `cv_photos` storage bucket the photo upload needs), then walk the end-to-end list above.
 2. Verify the free path deliberately: set the CV price to 0 (or a 100% promo) in `/admin/packages`, buy the CV, and confirm the payment row is `provider='internal'`, `amount_idr=0`, `is_free=true`, `status='PAID'` with **no** Snap session and no `provider_ref`.
 3. Re-test a normal job-post payment to prove the webhook refactor did not regress: paid → job becomes PENDING_REVIEW and the management-link email still arrives once.
 4. Confirm the Midtrans sandbox/production keys and the fee-split setting on the live merchant account.
