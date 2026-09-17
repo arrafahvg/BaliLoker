@@ -3,6 +3,7 @@ import AdminDashboardLayout from "../admin-shell";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin-auth";
 import PackagesList from "./PackagesList";
+import CvProductCard, { type CvProductRow } from "./CvProductCard";
 
 export const metadata: Metadata = {
   title: "Job Packages — BaliKerja Admin",
@@ -35,9 +36,28 @@ export default async function PackagesPage() {
     promoPercent: p.promo_percent ?? null,
   }));
 
+  // CV Maker pricing (migration 018). A missing table (pre-migration) is
+  // tolerated: the card then shows a "run the migration" note instead of
+  // crashing the whole admin page.
+  const { data: cvProducts } = await supabaseAdmin
+    .from("cv_products")
+    .select("id, code, price_idr, tagline, features, is_active, promo_price_idr, promo_percent")
+    .order("sort_order", { ascending: true });
+  const cvRows: CvProductRow[] = (cvProducts ?? []).map((p) => ({
+    id: p.id,
+    code: p.code,
+    priceIdr: p.price_idr,
+    tagline: p.tagline ?? "",
+    features: (p.features as string[]) ?? [],
+    isActive: p.is_active,
+    promoPriceIdr: p.promo_price_idr ?? null,
+    promoPercent: p.promo_percent ?? null,
+  }));
+
   return (
     <AdminDashboardLayout>
       <PackagesList packages={rows} />
+      <CvProductCard products={cvRows} />
     </AdminDashboardLayout>
   );
 }

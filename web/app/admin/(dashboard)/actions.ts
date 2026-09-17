@@ -1858,7 +1858,7 @@ export async function upsertPackageAction(_: PackageResult, formData: FormData):
   if (!PACKAGE_TIERS.includes(tier)) return { error: "Invalid tier." };
   if (promoPriceIdr !== null && (isNaN(promoPriceIdr) || promoPriceIdr < 0)) return { error: "Promo price must be a non-negative number." };
   if (promoPriceIdr !== null && promoPriceIdr >= priceIdr) return { error: "Promo price must be lower than the regular price." };
-  if (promoPercent !== null && (isNaN(promoPercent) || promoPercent < 1 || promoPercent > 99)) return { error: "Promo discount must be between 1 and 99." };
+  if (promoPercent !== null && (isNaN(promoPercent) || promoPercent < 1 || promoPercent > 100)) return { error: "Promo discount must be between 1 and 100 (100 = free)." };
 
   const values = {
     code,
@@ -1903,6 +1903,70 @@ export async function upsertPackageAction(_: PackageResult, formData: FormData):
   });
   revalidatePath("/"); revalidatePath("/post-job"); revalidatePath("/admin/packages");
   return { success: `Package "${code}" created.` };
+}
+
+/**
+ * CV Maker pricing (spec §54, §6).
+ *
+ * Setting the price to 0 — or a 100% promo — makes the CV free. The checkout
+ * total then computes to 0 and the order is settled INSIDE the application, so
+ * Midtrans is never called (see settleZeroTotalPayment).
+ */
+export async function upsertCvProductAction(formData: FormData): Promise<{ success?: string; error?: string }> {
+  const admin = await requireAdmin("jobs");
+  const id = String(formData.get("id") ?? "").trim();
+  const code = String(formData.get("code") ?? "").trim().toUpperCase() || "CV_EXPORT";
+  const priceIdr = parseInt(String(formData.get("priceIdr") ?? ""), 10);
+  const tagline = String(formData.get("tagline") ?? "").trim();
+  const features = parseLines(String(formData.get("features") ?? ""));
+  const isActive = String(formData.get("isActive") ?? "") === "on";
+  const promoPriceRaw = String(formData.get("promoPriceIdr") ?? "").trim();
+  const promoPercentRaw = String(formData.get("promoPercent") ?? "").trim();
+  const promoPriceIdr = promoPriceRaw ? parseInt(promoPriceRaw, 10) : null;
+  const promoPercent = promoPercentRaw ? parseInt(promoPercentRaw, 10) : null;
+
+  if (!id) return { error: "Missing CV product id." };
+  if (isNaN(priceIdr) || priceIdr < 0) return { error: "Price must be zero or more." };
+  if (promoPriceIdr !== null && (isNaN(promoPriceIdr) || promoPriceIdr < 0)) {
+    return { error: "Promo price must be zero or more." };
+  }
+  if (promoPriceIdr !== null && promoPriceIdr >= priceIdr) {
+    return { error: "Promo price must be lower than the regular price." };
+  }
+  if (promoPercent !== null && (isNaN(promoPercent) || promoPercent < 1 || promoPercent > 100)) {
+    return { error: "Promo discount must be between 1 and 100 (100 = free)." };
+  }
+
+  const isFree = priceIdr === 0 || promoPriceIdr === 0 || promoPercent === 100;
+  const values = {
+    code,
+    price_idr: priceIdr,
+    tagline,
+    features,
+    is_active: isActive,
+    promo_price_idr: promoPriceIdr,
+    promo_percent: promoPercent,
+  };
+
+  const { data: prev } = await supabaseAdmin.from("cv_products").select("*").eq("id", id).maybeSingle();
+  const { error } = await supabaseAdmin
+    .from("cv_products")
+    .update({ ...values, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) return { error: `Failed to update CV product: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CHANGE_PRICING",
+    entity: "cv_product",
+    entity_id: id,
+    previous_value: prev ?? null,
+    new_value: values,
+  });
+
+  revalidatePath("/cv");
+  revalidatePath("/admin/packages");
+  return { success: `CV product "${code}" updated${isFree ? " — now free (gateway bypassed)" : ""}.` };
 }
 
 export async function deletePackageAction(_: PackageResult, formData: FormData): Promise<PackageResult> {

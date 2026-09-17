@@ -99,7 +99,21 @@ At Rp5.000 the fee structure decides whether the product is viable. Verified aga
 2. restrict CV orders to **QRIS + e-wallets** (`other_qris`, `gopay`, `shopeepay`, `dana`, `ovo` — confirm the exact enum strings against the Snap "JSON Objects" reference while implementing);
 3. **the same restriction should be applied to the existing Rp5.000 BASIC job-post payments**, which suffer identical erosion today;
 4. confirm with Midtrans the actual rate for the "digital product" merchant category before freezing the price (their pricing page states different fees apply to gaming/digital-product businesses);
-5. not build fee-splitting: Midtrans exposes **no** fee-bearer parameter (checked Snap params, dashboard General Settings, Snap Preference and payment-method activation). The only documented mechanism is adding a fee line to `item_details`, i.e. raising the price — while QRIS surcharging is generally prohibited in Indonesia.
+5. Channel restriction is no longer a *margin* requirement: the owner has confirmed that Midtrans' **customer-borne processing fee** can be enabled on the account, so the flat-fee channels (VA Rp4.000, Alfamart Rp5.000) no longer eat the merchant's margin. My earlier finding stands only in the narrow sense that Midtrans exposes **no API/dashboard *parameter*** for it in the docs I could read (Snap params, General Settings, Snap Preference, payment-method activation) — it is a merchant-level capability, not a request field. The `enabled_payments` work is therefore optional and kept as a lever for conversion/UX (a Rp5.000 CV must not make the buyer pay Rp10.000 through a flat-fee channel), not a necessity.
+
+### Zero-total checkout — free product / 100% discount (owner requirement)
+
+The application, not the gateway, decides when nothing has to be paid:
+
+- Admin can make a product free in **two** equivalent ways: set `price_idr = 0`, or set a **100% promo** (`promo_percent = 100`, or `promo_price_idr = 0`). Migration `019_free_checkout.sql` relaxes the old `promo_percent < 100` check and discovers the auto-generated constraint name from `pg_constraint` rather than guessing it.
+- `resolvePackagePricing()` now accepts `promo_percent = 100`, so every existing consumer (pricing page, post-job wizard, CV editor, admin summaries) shows the free price consistently.
+- When the resolved total is **0**, `createProviderPayment()` / `createCvExportPayment()` call `settleZeroTotalPayment()` and **never touch Midtrans**: no Snap session, no redirect, no API call.
+- The order is written to `payments` as `PENDING` and immediately settled through `markPaymentPaid()` — the *same* routine the Midtrans webhook uses — so job/CV state transitions, the management-link email, the audit trail and the revenue view behave identically to a real payment.
+- Free orders are explicitly identifiable for reconciliation and refunds (§77–78): `provider = 'internal'`, `amount_idr = 0`, `is_free = true`, no `provider_ref`/`transaction_id`. `requestRefund()` refuses them before reaching the gateway.
+- Idempotent: an existing `PENDING`/`PAID` payment for the same target is reused, so retrying a free checkout cannot create duplicate payments.
+- Amounts are **always** resolved from the product row server-side, so a client can never force a zero total.
+
+This applies to **both** products: job posts (`purpose = 'job_post'`) and CV exports (`purpose = 'cv_export'`).
 
 ## 7. Security, privacy, SEO
 
@@ -118,7 +132,9 @@ At Rp5.000 the fee structure decides whether the product is viable. Verified aga
 | `web/lib/cv/labels.ts` | Bilingual labels **for the generated document** (kept out of the UI i18n system on purpose). |
 | `web/lib/cv/templates.tsx` | Template registry + `CvSheet` + shared section renderers (inline styles, single column, ATS-safe). |
 | `web/lib/cv/sample.ts` | Landing-page gallery samples (id + en). |
-| `web/lib/cv/repository.ts` | `server-only` data access: create / get by token / save / delete / pricing. |
+| `web/lib/cv/repository.ts` | `server-only` data access: create / get by token / save / delete / pricing / `recordCvExport()`. |
+| `web/lib/payment/settle.ts` | **The** single settlement routine (`markPaymentPaid`) — used by both the Midtrans webhook and the internal free checkout. |
+| `web/components/cv/cv-checkout-card.tsx` | Purchase panel: price, optional email, Turnstile, free path, gateway redirect, post-payment polling, download button. |
 | `web/components/cv/cv-landing-view.tsx` | `/cv` landing: hero, live gallery, price, FAQ, SEO block. |
 | `web/components/cv/cv-editor-view.tsx` | Editor shell: autosave, tabs, preview, design tab, private link. |
 | `web/components/cv/cv-form.tsx` | Per-section forms + list row editors (move/remove) + bullet editor. |
@@ -143,9 +159,14 @@ At Rp5.000 the fee structure decides whether the product is viable. Verified aga
 | 1 | Vercel production deployment disabled | DONE | `web/vercel.json` → `git.deploymentEnabled: { main: false }`. Production is Cloudflare/`bali-kerja.com`; Vercel now only builds staging + feature-branch previews. Owner still to confirm the stale Vercel production domain is removed in the dashboard and to prune the old production deployment. |
 | 2 | Spec + migration + Phase 1 code | DONE | Branch `CV-Maker` (from `staging`). |
 | 3 | Editor + live A4 preview + 3 templates + autosave + private link + bilingual document | DONE | Free tier exactly as agreed: full editor and preview, **no downloadable file** until purchase. |
-| 4 | Paid download (Midtrans, Rp5.000, QRIS-only) | **PENDING (Phase 2)** | Requires: `enabledPayments` in the provider abstraction, `createCvExportPayment()`, `purpose='cv_export'` dispatch in the existing webhook, entitlement check on `/cv/[token]/print`, bilingual emails, admin CV section, cron purge of expired drafts. |
-| 5 | Admin section for CV documents/orders | PENDING (Phase 2) | Table + RLS are already in place for the admin list. |
-| 6 | Employer-bundled CV credits; `/cv/contoh-*` SEO pages; "apply with this CV" into `apply_web` | PENDING (Phase 3) | The largest strategic upside; deliberately not started yet. |
+| 4 | Paid download (Midtrans) | DONE | `createCvExportPayment()` + `POST /api/cv/[token]/order` + entitlement gate on `/cv/[token]/print`. Unpaid visitors receive no file; the server redirects them back to the editor. After the gateway return the buyer's page polls `/api/cv/[token]/status` so a late webhook shows "waiting", never a false failure. |
+| 5 | Free / 100%-discount checkout with gateway bypass | DONE | Applies to CV exports **and** job posts — see §6. `provider='internal'`, `amount_idr=0`, `is_free=true`; refunds refuse these before hitting the provider. |
+| 6 | Admin CV pricing (including free) | DONE | `/admin/packages` → "CV Maker product" card, `upsertCvProductAction`, audit-logged as `CHANGE_PRICING`. Job packages can now also carry a 100% promo and are documented in the dialog. |
+| 7 | Prominent CV-language switch + requested copy | DONE | The ID/EN switch sits next to the preview and changes the **generated document** (not the UI); CTA/nav copy is now "Bikin CV" (id) / "Make CV" (en). |
+| 8 | Turnstile on the money path | DONE | Enforced on `POST /api/cv/[token]/order` (draft creation stays open on purpose). The token is reset right after it is read, so a retry never reuses a consumed token. |
+| 9 | Bilingual transactional emails (private link, receipt) | PENDING | The buyer's optional email is already stored on `cv_documents.contact_email`, so a `cv_export_ready` template can be added with no schema work. |
+| 10 | Cron purge of expired drafts + CV revenue visibility in admin | PENDING | `expires_at` defaults to +90 days; add the sweep to `runMaintenance()` and a `purpose`/`is_free` filter to `/admin/payments`. |
+| 11 | Employer-bundled CV credits; `/cv/contoh-*` SEO pages; "apply with this CV" into `apply_web` | PENDING (Phase 3) | The largest strategic upside; deliberately not started yet. |
 
 ## 10. Validation log (Phase 1)
 
@@ -153,15 +174,16 @@ At Rp5.000 the fee structure decides whether the product is viable. Verified aga
 |---|---|
 | `npx tsc --noEmit` (in `web/`) | **PASS** — 0 errors |
 | `npm run lint` (in `web/`) | **PASS** — 0 errors; the 14 remaining warnings are all pre-existing files, none in `cv/*` |
-| `npm run build` (in `web/`) | **PASS** — route table includes `/cv` (5.43 kB), `/cv/[token]` (9.95 kB), `/cv/[token]/print`, `/api/cv`, `/api/cv/[token]` |
-| Migration executed | **NOT YET** — must be run by hand against **staging** (`docs/SUPABASE_ENVIRONMENTS.md`), then end-to-end tested before production. |
-| End-to-end manual test (create → edit → autosave → preview → print) | **PENDING** — requires the migration applied to staging and the branch deployed to a Vercel preview. |
+| `npm run build` (in `web/`) | **PASS** — route table includes `/cv`, `/cv/[token]` (11.5 kB), `/cv/[token]/print`, `/api/cv`, `/api/cv/[token]`, `/api/cv/[token]/order`, `/api/cv/[token]/status`, `/admin/packages` (8.16 kB) |
+| Payment-flow regression | **PRESERVED** — the webhook now delegates to the shared `markPaymentPaid()`, so the job PAID → PENDING_REVIEW transition and the management-link email keep exactly one trigger; a non-PAID event still only updates the payment row. |
+| Migrations executed | **NOT YET** — `018_cv_maker.sql` and `019_free_checkout.sql` must be run against **staging** (`docs/SUPABASE_ENVIRONMENTS.md`) by hand, in that order. |
+| End-to-end manual test | **PENDING** — needs both migrations on staging and the branch deployed to a Vercel preview: create a CV → edit every section → confirm autosave → reorder/accent/language → buy (sandbox Midtrans) → return and confirm the poll flips to paid → print to PDF. Also test a free product by setting the CV price to 0 in `/admin/packages` and confirming **no Midtrans request is made**. |
 
 ## 11. Open items before this reaches production
 
-1. Run `018_cv_maker.sql` on **staging**, then manually verify: create a CV, type in every section, confirm autosave ("Tersimpan"), reload the private link, switch template/accent/document language, reorder sections, and print to PDF (check page breaks on a 2-page CV and that no site header/footer appears).
-2. Complete Phase 2 (paid unlock) — **Phase 1 must not be promoted to production alone**, because the export route is intentionally ungated while payments do not exist.
-3. Apply the channel restriction to the existing BASIC job-post payments too (same margin problem).
-4. Confirm the Midtrans digital-product fee rate and the exact Snap `enabled_payments` enum strings.
-5. Decide whether iOS print-to-PDF is acceptable; if not, add a free OSS client-side exporter (`@react-pdf/renderer`) as v1.1.
-6. Optional: add a `cv_document_id` filter to `/admin/payments` so CV revenue is visible per product once Phase 2 lands.
+1. Run `018_cv_maker.sql` **then** `019_free_checkout.sql` on **staging**, then walk the end-to-end list above.
+2. Verify the free path deliberately: set the CV price to 0 (or a 100% promo) in `/admin/packages`, buy the CV, and confirm the payment row is `provider='internal'`, `amount_idr=0`, `is_free=true`, `status='PAID'` with **no** Snap session and no `provider_ref`.
+3. Re-test a normal job-post payment to prove the webhook refactor did not regress: paid → job becomes PENDING_REVIEW and the management-link email still arrives once.
+4. Confirm the Midtrans sandbox/production keys and the fee-split setting on the live merchant account.
+5. Optional lever: restrict `enabled_payments` to QRIS + e-wallets so a flat-fee channel can never make the buyer pay more than the CV costs.
+6. Add the bilingual emails (private link + receipt) and the expired-draft sweep; optionally show `purpose`/`is_free` breakdown on `/admin/payments`.

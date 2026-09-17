@@ -92,6 +92,28 @@ export async function deleteCvDocument(token: string): Promise<boolean> {
   return !error;
 }
 
+/**
+ * Records that a paid export happened (admin reporting / §35 analytics).
+ * Best-effort: a failure here must never block the buyer's download.
+ */
+export async function recordCvExport(token: string): Promise<void> {
+  if (!isValidCvToken(token)) return;
+  try {
+    const { data } = await supabaseAdmin
+      .from("cv_documents")
+      .select("id, export_count")
+      .eq("private_token", token)
+      .maybeSingle();
+    if (!data) return;
+    await supabaseAdmin
+      .from("cv_documents")
+      .update({ export_count: Number(data.export_count ?? 0) + 1, last_export_at: new Date().toISOString() })
+      .eq("id", data.id);
+  } catch {
+    // ignore — analytics only
+  }
+}
+
 export interface CvProductPricing {
   code: string;
   basePrice: number;

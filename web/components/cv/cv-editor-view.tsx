@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CvSheet, CV_TEMPLATES } from "@/lib/cv/templates";
 import { CV_ACCENT_PRESETS, type CvData, type CvSectionKey } from "@/lib/cv/resume";
 import { CvForm, moveItem } from "./cv-form";
+import CvCheckoutCard from "./cv-checkout-card";
 import { copyText } from "@/lib/short-link";
 import { cn } from "@/lib/utils";
 
@@ -115,8 +116,29 @@ function DesignSection({
   );
 }
 
-/** Live A4 preview — renders the exact same sheet the print route prints. */
-function PreviewPane({ data, purchased }: { data: CvData; purchased: boolean }) {
+/**
+ * Live A4 preview, the CV (document) language switch, and the purchase panel.
+ *
+ * The language switch is deliberately prominent here — it changes the GENERATED
+ * document (Indonesian for local employers, English for hotels and international
+ * companies) independently of the site language, and it is the feature that
+ * makes a Bali CV genuinely portable.
+ */
+function PreviewPane({
+  data,
+  purchased,
+  token,
+  priceIdr,
+  returnedFromPayment,
+  onChange,
+}: {
+  data: CvData;
+  purchased: boolean;
+  token: string;
+  priceIdr: number | null;
+  returnedFromPayment: boolean;
+  onChange: (next: CvData) => void;
+}) {
   const { t } = useLang();
   return (
     <div className="lg:sticky lg:top-32">
@@ -127,7 +149,27 @@ function PreviewPane({ data, purchased }: { data: CvData; purchased: boolean }) 
             <Check className="h-3 w-3" />
             PDF
           </span>
-        ) : null}
+        ) : (
+          <span className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">{t("cv_doc_lang")}</span>
+            {(["id", "en"] as const).map((lng) => (
+              <button
+                key={lng}
+                type="button"
+                aria-label={lng === "id" ? "Bahasa Indonesia" : "English"}
+                onClick={() => onChange({ ...data, lang: lng })}
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 text-[11px] font-bold transition-colors",
+                  data.lang === lng
+                    ? "bg-primary text-primary-foreground"
+                    : "border border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {lng.toUpperCase()}
+              </button>
+            ))}
+          </span>
+        )}
       </div>
       <div className="max-h-[70vh] overflow-auto rounded-2xl border border-border bg-secondary/40 p-3 lg:max-h-[calc(100vh-14rem)]">
         <div className="cv-preview-zoom mx-auto" style={{ width: "210mm" }}>
@@ -135,11 +177,13 @@ function PreviewPane({ data, purchased }: { data: CvData; purchased: boolean }) 
         </div>
       </div>
       <p className="mt-2 text-center text-xs text-muted-foreground">{t("cv_print_hint")}</p>
-      {!purchased ? (
-        <p className="mt-1 rounded-xl bg-accent px-3 py-2 text-center text-xs text-accent-foreground">
-          {t("cv_export_soon")}
-        </p>
-      ) : null}
+      <CvCheckoutCard
+        token={token}
+        data={data}
+        priceIdr={priceIdr}
+        purchased={purchased}
+        returnedFromPayment={returnedFromPayment}
+      />
     </div>
   );
 }
@@ -148,10 +192,16 @@ export default function CvEditorView({
   token,
   initialData,
   purchased,
+  priceIdr,
+  returnedFromPayment,
 }: {
   token: string;
   initialData: CvData;
   purchased: boolean;
+  /** Current DB price of the CV product (0 = free). Null when unavailable. */
+  priceIdr: number | null;
+  /** True when the URL carries a gateway order id — poll for confirmation. */
+  returnedFromPayment: boolean;
 }) {
   const { t } = useLang();
   const [data, setData] = useState<CvData>(initialData);
@@ -223,9 +273,17 @@ export default function CvEditorView({
     if (ok) setTimeout(() => setCopied(false), 2500);
   }, [publicPath]);
 
+  // Unpaid users are routed to the purchase panel instead of a dead button.
   const openPrint = useCallback(() => {
+    if (!purchased) {
+      setMobileTab("preview");
+      setTimeout(() => {
+        document.getElementById("cv-checkout")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 60);
+      return;
+    }
     window.open(`${publicPath}/print`, "_blank", "noopener,noreferrer");
-  }, [publicPath]);
+  }, [publicPath, purchased]);
 
   return (
     <div className="bg-secondary/30">
@@ -259,7 +317,14 @@ export default function CvEditorView({
           </div>
 
           <div className={cn(mobileTab === "form" && "hidden lg:block")}>
-            <PreviewPane data={data} purchased={purchased} />
+            <PreviewPane
+              data={data}
+              purchased={purchased}
+              token={token}
+              priceIdr={priceIdr}
+              returnedFromPayment={returnedFromPayment}
+              onChange={setData}
+            />
           </div>
         </div>
       </div>

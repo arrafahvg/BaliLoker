@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import CvPrintView from "@/components/cv/cv-print-view";
-import { getCvDocumentByToken } from "@/lib/cv/repository";
+import { getCvDocumentByToken, recordCvExport } from "@/lib/cv/repository";
 import { emptyCvData, parseCvData } from "@/lib/cv/resume";
 
 /**
@@ -26,6 +26,14 @@ export default async function CvPrintPage({ params }: { params: Promise<{ token:
   const { token } = await params;
   const row = await getCvDocumentByToken(token);
   if (!row) notFound();
+
+  // Entitlement (spec §6): the PDF IS the product, so an unpaid CV is sent back
+  // to the editor instead of being exportable. This is the actual paywall — the
+  // UI only reflects it.
+  if (row.status !== "PURCHASED") redirect(`/cv/${token}?unpaid=1`);
+
+  // Best-effort analytics: how many times this paid CV was exported (§35).
+  await recordCvExport(token);
 
   const parsed = parseCvData(row.data);
   const data = parsed.data ?? emptyCvData(row.lang === "en" ? "en" : "id");
