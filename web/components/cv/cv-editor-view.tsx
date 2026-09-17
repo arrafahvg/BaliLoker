@@ -523,7 +523,8 @@ function MobileTabButton({ active, onClick, label }: { active: boolean; onClick:
   );
 }
 
-/** Horizontal section switcher, including the design tab. */
+/** Section switcher — wraps instead of scrolling horizontally, so on mobile a
+ *  chip is never half-cut at the right edge (which reads as page overflow). */
 function SectionTabs({ tab, onSelect }: { tab: EditorTab; onSelect: (tab: EditorTab) => void }) {
   const { t } = useLang();
   const items: { key: EditorTab; label: string }[] = [
@@ -536,14 +537,14 @@ function SectionTabs({ tab, onSelect }: { tab: EditorTab; onSelect: (tab: Editor
     { key: "design", label: t("cv_step_design") },
   ];
   return (
-    <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+    <div className="flex flex-wrap gap-2">
       {items.map((item) => (
         <button
           key={item.key}
           type="button"
           onClick={() => onSelect(item.key)}
           className={cn(
-            "whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors",
+            "rounded-full px-4 py-2 text-sm font-semibold transition-colors",
             tab === item.key
               ? "bg-primary text-primary-foreground"
               : "border border-border bg-background text-muted-foreground hover:text-foreground",

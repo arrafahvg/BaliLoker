@@ -63,8 +63,11 @@ body {
 
 /* Prevent accidental page-level horizontal scroll on small screens (mobile
    job cards) - overflow: clip does not create a scroll container, so the
-   sticky public/admin headers keep working. */
-html {
+   sticky public/admin headers keep working. Set on BOTH html and body: html
+   propagates its overflow to the viewport, but some mobile browsers still
+   report a horizontal scrollbar from body-level content otherwise. */
+html,
+body {
   overflow-x: clip;
 }
 
