@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import CvPrintView from "@/components/cv/cv-print-view";
-import { getCvDocumentByToken, recordCvExport } from "@/lib/cv/repository";
+import { getCvDocumentByToken, hasPaidCvPayment, recordCvExport, repairCvPurchaseStatus } from "@/lib/cv/repository";
 import { emptyCvData, parseCvData } from "@/lib/cv/resume";
 
 /**
@@ -29,8 +29,15 @@ export default async function CvPrintPage({ params }: { params: Promise<{ token:
 
   // Entitlement (spec §6): the PDF IS the product, so an unpaid CV is sent back
   // to the editor instead of being exportable. This is the actual paywall — the
-  // UI only reflects it.
-  if (row.status !== "PURCHASED") redirect(`/cv/${token}?unpaid=1`);
+  // UI only reflects it. Fallback: if the status was ever wrongly downgraded
+  // but a settled payment exists, repair it and let the buyer through — a
+  // paying customer must never be bounced off their own CV.
+  let purchased = row.status === "PURCHASED";
+  if (!purchased && row.id) {
+    purchased = await hasPaidCvPayment(String(row.id));
+    if (purchased) await repairCvPurchaseStatus(String(row.id));
+  }
+  if (!purchased) redirect(`/cv/${token}?unpaid=1`);
 
   // Best-effort analytics: how many times this paid CV was exported (§35).
   await recordCvExport(token);

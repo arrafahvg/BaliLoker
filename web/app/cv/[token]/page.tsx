@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CvEditorView from "@/components/cv/cv-editor-view";
-import { getCvDocumentByToken, getCvExportPricing } from "@/lib/cv/repository";
+import { getCvDocumentByToken, getCvExportPricing, hasPaidCvPayment, repairCvPurchaseStatus } from "@/lib/cv/repository";
 import { emptyCvData, parseCvData } from "@/lib/cv/resume";
 
 /**
@@ -28,6 +28,15 @@ export default async function CvEditorPage({
   const row = await getCvDocumentByToken(token);
   if (!row) notFound();
 
+  // Same self-healing entitlement as the print route: a CV with a settled
+  // payment is treated as purchased even if an older autosave bug downgraded
+  // its status, and the status is repaired so the editor shows the paid state.
+  let purchased = row.status === "PURCHASED";
+  if (!purchased && row.id) {
+    purchased = await hasPaidCvPayment(String(row.id));
+    if (purchased) await repairCvPurchaseStatus(String(row.id));
+  }
+
   // Repair anything stored by an older/partial payload instead of crashing.
   const parsed = parseCvData(row.data);
   const data = parsed.data ?? emptyCvData(row.lang === "en" ? "en" : "id");
@@ -37,14 +46,14 @@ export default async function CvEditorPage({
   // came back from a payment attempt, the editor polls for confirmation instead
   // of assuming the order failed.
   const returnedFromPayment =
-    row.status !== "PURCHASED" &&
+    !purchased &&
     (typeof query.order_id === "string" || typeof query.transaction_status === "string");
 
   return (
     <CvEditorView
       token={token}
       initialData={data}
-      purchased={row.status === "PURCHASED"}
+      purchased={purchased}
       priceIdr={pricing ? pricing.finalPrice : null}
       returnedFromPayment={returnedFromPayment}
     />

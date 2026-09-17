@@ -66,6 +66,20 @@ export async function saveCvDocument(
 ): Promise<{ updatedAt: string; status: CvDocument["status"] } | null> {
   if (!isValidCvToken(token)) return null;
   const now = new Date().toISOString();
+
+  // A purchased CV must NEVER lose its entitlement: an autosave (or an email
+  // PATCH before a re-download) must not downgrade PURCHASED back to DRAFT/
+  // SAVED, or the print gate would bounce a paying user off their own CV.
+  let effectiveStatus = opts.status;
+  if (effectiveStatus && effectiveStatus !== "PURCHASED") {
+    const { data: current } = await supabaseAdmin
+      .from("cv_documents")
+      .select("status")
+      .eq("private_token", token)
+      .maybeSingle();
+    if (current?.status === "PURCHASED") effectiveStatus = undefined;
+  }
+
   const patch: Record<string, unknown> = {
     data,
     template_code: data.template,
@@ -73,7 +87,7 @@ export async function saveCvDocument(
     accent_color: data.accent,
     updated_at: now,
   };
-  if (opts.status) patch.status = opts.status;
+  if (effectiveStatus) patch.status = effectiveStatus;
   if (opts.contactEmail !== undefined) patch.contact_email = opts.contactEmail;
 
   const { data: row, error } = await supabaseAdmin
@@ -90,6 +104,34 @@ export async function deleteCvDocument(token: string): Promise<boolean> {
   if (!isValidCvToken(token)) return false;
   const { error } = await supabaseAdmin.from("cv_documents").delete().eq("private_token", token);
   return !error;
+}
+
+/**
+ * True when a settled (PAID) payment exists for this CV — including free
+ * (internal, zero-total) orders. Used as a self-healing entitlement check: any
+ * CV whose status was wrongly downgraded from PURCHASED by an older autosave
+ * bug is repaired on the next editor/print visit instead of bouncing a paying
+ * customer.
+ */
+export async function hasPaidCvPayment(cvId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("payments")
+    .select("id")
+    .eq("cv_document_id", cvId)
+    .eq("status", "PAID")
+    .limit(1)
+    .maybeSingle();
+  return Boolean(data);
+}
+
+/** Repairs a wrongly-downgraded status back to PURCHASED. Idempotent. */
+export async function repairCvPurchaseStatus(cvId: string): Promise<void> {
+  const now = new Date().toISOString();
+  await supabaseAdmin
+    .from("cv_documents")
+    .update({ status: "PURCHASED", purchased_at: now, updated_at: now })
+    .eq("id", cvId)
+    .neq("status", "PURCHASED");
 }
 
 /**

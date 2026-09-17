@@ -69,6 +69,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   // A document becomes SAVED as soon as it has a usable name; drafts stay DRAFT
   // so admins can tell "started but abandoned" apart from "actually filled in".
+  // saveCvDocument() guards this: a PURCHASED document is never downgraded, so
+  // a paying user can keep editing and re-downloading forever.
   const status = parsed.data.basics.fullName.trim().length >= 2 ? "SAVED" : "DRAFT";
   const saved = await saveCvDocument(token, parsed.data, {
     status,
