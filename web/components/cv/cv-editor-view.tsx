@@ -213,7 +213,6 @@ export default function CvEditorView({
   /** True when the URL carries a gateway order id — poll for confirmation. */
   returnedFromPayment: boolean;
 }) {
-  const { t } = useLang();
   const [data, setData] = useState<CvData>(initialData);
   const [tab, setTab] = useState<EditorTab>("summary");
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -311,28 +310,17 @@ export default function CvEditorView({
   }, [doPrint, missingSections.length, purchased]);
 
   return (
-    // overflow-x-hidden: a hard guard at the editor boundary so no child (a wide
-    // grid row, the A4 preview, a long unbroken token) can push the page past the
-    // viewport on mobile. Without it a single over-wide child makes the whole
-    // page horizontally scrollable / clipped to the right.
-    <div className="overflow-x-hidden bg-secondary/30">
-      <EditorActionBar copied={copied} onCopy={copyLink} onPrint={openPrint} saveState={saveState} />
+    <div className="bg-secondary/30">
+      <EditorActionBar
+        copied={copied}
+        onCopy={copyLink}
+        onPrint={openPrint}
+        saveState={saveState}
+        mobileTab={mobileTab}
+        onMobileTab={setMobileTab}
+      />
 
       <div className="container-page py-4 sm:py-6">
-        {/* Mobile: switch between the form and the live preview. */}
-        <div className="mb-4 flex gap-2 lg:hidden">
-          <MobileTabButton
-            active={mobileTab === "form"}
-            onClick={() => setMobileTab("form")}
-            label={t("cv_tab_form")}
-          />
-          <MobileTabButton
-            active={mobileTab === "preview"}
-            onClick={() => setMobileTab("preview")}
-            label={t("cv_tab_preview")}
-          />
-        </div>
-
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)]">
           <div className={cn("min-w-0 space-y-4", mobileTab === "preview" && "hidden lg:block")}>
             <SectionTabs tab={tab} onSelect={setTab} />
@@ -372,17 +360,22 @@ export default function CvEditorView({
   );
 }
 
-/** Sticky bar: save status, copy-private-link, print/PDF action. */
+/** Sticky bar: save status, copy-private-link, print/PDF action, and (on mobile)
+ *  the Form <-> Preview toggle — so the preview button is always reachable. */
 function EditorActionBar({
   copied,
   onCopy,
   onPrint,
   saveState,
+  mobileTab,
+  onMobileTab,
 }: {
   copied: boolean;
   onCopy: () => void;
   onPrint: () => void;
   saveState: SaveState;
+  mobileTab: "form" | "preview";
+  onMobileTab: (next: "form" | "preview") => void;
 }) {
   const { t } = useLang();
   const statusText =
@@ -396,36 +389,53 @@ function EditorActionBar({
 
   return (
     <div className="no-print sticky top-16 z-30 border-b border-border bg-background/90 backdrop-blur-md">
-      <div className="container-page flex flex-wrap items-center justify-between gap-2 py-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <Link
-            href="/cv"
-            className="whitespace-nowrap text-sm font-semibold text-muted-foreground hover:text-foreground"
-          >
-            ← {t("cv_editor_title")}
-          </Link>
-          {statusText ? (
-            <span
-              aria-live="polite"
-              className={cn(
-                "flex min-w-0 items-center gap-1 truncate text-xs",
-                saveState === "error" ? "font-medium text-destructive" : "text-muted-foreground",
-              )}
+      <div className="container-page py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Link
+              href="/cv"
+              className="whitespace-nowrap text-sm font-semibold text-muted-foreground hover:text-foreground"
             >
-              {saveState === "saving" ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-              {statusText}
-            </span>
-          ) : null}
+              ← {t("cv_editor_title")}
+            </Link>
+            {statusText ? (
+              <span
+                aria-live="polite"
+                className={cn(
+                  "flex min-w-0 items-center gap-1 truncate text-xs",
+                  saveState === "error" ? "font-medium text-destructive" : "text-muted-foreground",
+                )}
+              >
+                {saveState === "saving" ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+                {statusText}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onCopy} className="rounded-full">
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              <span className="hidden sm:inline">{copied ? t("cv_copied") : t("cv_copy_link")}</span>
+            </Button>
+            <Button type="button" size="sm" onClick={onPrint} className="rounded-full">
+              <Printer className="h-4 w-4" />
+              {t("cv_print")}
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={onCopy} className="rounded-full">
-            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-            <span className="hidden sm:inline">{copied ? t("cv_copied") : t("cv_copy_link")}</span>
-          </Button>
-          <Button type="button" size="sm" onClick={onPrint} className="rounded-full">
-            <Printer className="h-4 w-4" />
-            {t("cv_print")}
-          </Button>
+
+        {/* Mobile only: Form <-> Preview toggle, kept inside the sticky bar so the
+            preview button can never be hidden or overlapped. */}
+        <div className="mt-2 flex gap-2 rounded-full lg:hidden">
+          <MobileTabButton
+            active={mobileTab === "form"}
+            onClick={() => onMobileTab("form")}
+            label={t("cv_tab_form")}
+          />
+          <MobileTabButton
+            active={mobileTab === "preview"}
+            onClick={() => onMobileTab("preview")}
+            label={t("cv_tab_preview")}
+          />
         </div>
       </div>
     </div>
