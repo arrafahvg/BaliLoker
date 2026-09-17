@@ -213,9 +213,14 @@ html {
 }
 
 /* Preview scaling. `zoom` (not transform) is used so the surrounding layout
-   reserves the correct height and long CVs scroll naturally. */
+   reserves the correct height and long CVs scroll naturally. Mobile values are
+   sized so the 210mm page + all page padding fits a 360px-wide viewport with no
+   horizontal scrolling. */
 .cv-preview-zoom {
-  zoom: 0.42;
+  zoom: 0.34;
+}
+@media (min-width: 400px) {
+  .cv-preview-zoom { zoom: 0.38; }
 }
 @media (min-width: 640px) {
   .cv-preview-zoom { zoom: 0.58; }

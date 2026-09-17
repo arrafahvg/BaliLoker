@@ -16,6 +16,12 @@ export default function GuideView() {
     { icon: Clock, title: lang === "id" ? "Pantau status" : "Follow up", desc: lang === "id" ? "Tunggu kabar dari pemberi kerja. Pastikan kontak Anda aktif dan mudah dihubungi." : "Wait for a response from the employer. Make sure your contact is active and reachable." },
   ];
 
+  const cvSteps = [
+    { icon: FileText, title: lang === "id" ? "Pilih template & isi data" : "Pick a template & fill in your details", desc: lang === "id" ? "Buka Bikin CV, pilih template ATS-friendly, lalu isi data diri, pengalaman kerja, dan pendidikan Anda." : "Open CV Maker, pick an ATS-friendly template, then fill in your personal details, work experience, and education." },
+    { icon: Eye, title: lang === "id" ? "Lihat pratinjau A4 langsung" : "See the live A4 preview", desc: lang === "id" ? "Atur warna, bahasa (Indonesia/Inggris), dan urutan bagian sambil melihat hasilnya seperti di kertas." : "Adjust the colour, language (Indonesian/English), and section order while seeing the result exactly as it prints." },
+    { icon: Wallet, title: lang === "id" ? "Bayar & unduh PDF" : "Pay & download the PDF", desc: lang === "id" ? "Membuat dan melihat pratinjau gratis. Unduh PDF tanpa watermark hanya Rp5.000 — simpan tautan rahasianya untuk mengedit lagi kapan saja." : "Building and previewing are free. Download the watermark-free PDF for just Rp5,000 — keep the private link to edit it again any time." },
+  ];
+
   const employerSteps = [
     { icon: ClipboardList, title: lang === "id" ? "Siapkan informasi lowongan" : "Prepare the job details", desc: lang === "id" ? "Siapkan judul, deskripsi, persyaratan, gaji, dan lokasi kerja." : "Prepare the title, description, requirements, salary, and work location." },
     { icon: Send, title: lang === "id" ? "Isi formulir pasang lowongan" : "Fill in the posting form", desc: lang === "id" ? "Buka halaman Pasang Lowongan dan lengkapi langkah demi langkah." : "Open the Post a Job page and complete it step by step." },
@@ -54,6 +60,35 @@ export default function GuideView() {
             </ol>
             <Button asChild className="mt-5 rounded-full">
               <Link href="/jobs">{t("guide_seekers_cta")}</Link>
+            </Button>
+          </section>
+
+          {/* For CV Maker */}
+          <section>
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <FileText className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="font-heading text-xl font-bold text-foreground">{lang === "id" ? "Cara Bikin CV" : "How to Make a CV"}</h2>
+                <p className="text-sm text-muted-foreground">{lang === "id" ? "Gratis untuk membuat & melihat pratinjau." : "Free to build and preview."}</p>
+              </div>
+            </div>
+            <ol className="mt-5 space-y-3">
+              {cvSteps.map((step, i) => (
+                <li key={i} className="flex gap-4 rounded-2xl border border-border bg-card p-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                    {i + 1}
+                  </span>
+                  <div>
+                    <p className="font-semibold text-foreground">{step.title}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{step.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <Button asChild className="mt-5 rounded-full">
+              <Link href="/cv">{t("nav_cv")}</Link>
             </Button>
           </section>
 

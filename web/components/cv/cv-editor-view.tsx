@@ -174,7 +174,7 @@ function PreviewPane({
           </span>
         )}
       </div>
-      <div className="max-h-[70vh] overflow-auto rounded-2xl border border-border bg-secondary/40 p-3 lg:max-h-[calc(100vh-14rem)]">
+      <div className="max-h-[70vh] overflow-auto rounded-2xl border border-border bg-secondary/40 p-2 sm:p-3 lg:max-h-[calc(100vh-14rem)]">
         <div className="cv-preview-zoom mx-auto" style={{ width: "210mm" }}>
           <CvPaginatedSheet data={data} onPageCount={setPageCount} />
         </div>
@@ -314,7 +314,7 @@ export default function CvEditorView({
     <div className="bg-secondary/30">
       <EditorActionBar copied={copied} onCopy={copyLink} onPrint={openPrint} saveState={saveState} />
 
-      <div className="container-page py-6">
+      <div className="container-page py-4 sm:py-6">
         {/* Mobile: switch between the form and the live preview. */}
         <div className="mb-4 flex gap-2 lg:hidden">
           <MobileTabButton
