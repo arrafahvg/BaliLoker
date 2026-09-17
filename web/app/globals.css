@@ -165,3 +165,159 @@ html {
 .richtext-area blockquote { margin: 0 0 0.6em; padding-left: 0.9em; border-left: 3px solid var(--border); font-style: italic; }
 .richtext-area a { color: var(--primary); text-decoration: underline; }
 .richtext-area p { margin: 0 0 0.6em; }
+
+/* ---------------------------------------------------------------------------
+   CV Maker — A4 sheet (docs/BALI_KERJA_CV_MAKER_SPEC.md §3)
+   The sheet is a real 210mm × 297mm page so the on-screen preview and the
+   printed PDF share ONE rendering path. Template internals use inline styles
+   (see lib/cv/templates.tsx); only the page geometry lives here.
+   --------------------------------------------------------------------------- */
+.cv-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 14mm 12mm;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #111827;
+  font-family: var(--font-sans);
+  overflow-wrap: break-word;
+}
+.cv-sheet h1,
+.cv-sheet h2,
+.cv-sheet h3 {
+  font-family: var(--font-heading);
+}
+/* Never split a single entry (job, education, header) across printed pages. */
+.cv-block {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* flow-root stops child margins collapsing out of the box, so a measured height
+   is exactly the height the page splitter must account for. */
+.cv-flow-item {
+  display: flow-root;
+}
+
+/* Paginated sheets: each .cv-page is exactly one A4 page, on screen and on paper. */
+.cv-page {
+  height: 297mm;
+  min-height: 297mm;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+.cv-page + .cv-page {
+  margin-top: 8mm;
+}
+
+/* Preview scaling. `zoom` (not transform) is used so the surrounding layout
+   reserves the correct height and long CVs scroll naturally. */
+.cv-preview-zoom {
+  zoom: 0.42;
+}
+@media (min-width: 640px) {
+  .cv-preview-zoom { zoom: 0.58; }
+}
+@media (min-width: 1024px) {
+  .cv-preview-zoom { zoom: 0.52; }
+}
+@media (min-width: 1280px) {
+  .cv-preview-zoom { zoom: 0.64; }
+}
+
+/* Scale for the landing-page template gallery thumbnails. */
+.cv-gallery-zoom {
+  zoom: 0.34;
+}
+@media (min-width: 640px) {
+  .cv-gallery-zoom { zoom: 0.42; }
+}
+
+@media print {
+  /* Page margins live INSIDE each sheet as padding, with @page margin 0. That is
+     deliberate: the printed result then has identical margins around every page
+     no matter which margin setting the browser's print dialog uses (Chrome's
+     "Margins: None" would drop an @page margin and print flush to the paper
+     edge), and it matches the on-screen preview exactly. */
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  /* Collapse the site chrome so it occupies NO space on paper. Using
+     display:none — instead of hiding the document with `visibility: hidden` and
+     absolutely positioning the sheet — is what lets a long CV flow onto page 2,
+     3, … (browsers do not reliably paginate absolutely positioned content). */
+  header,
+  footer,
+  nav,
+  .marquee-reduced,
+  .cv-print-toolbar,
+  .cv-measure,
+  .no-print {
+    display: none !important;
+  }
+
+  /* Neutralise EVERY page wrapper. The print route's own spacing (a `pt-6` on the
+     container, a `pb-16` on the document wrapper) and the app shell's
+     `min-h-screen` ancestor each add height beyond the 297mm page — and a single
+     pixel of overflow makes the browser emit a blank extra sheet. */
+  body > div {
+    min-height: 0 !important;
+  }
+  main {
+    padding-bottom: 0 !important;
+    min-height: 0 !important;
+  }
+  .cv-print-doc,
+  .cv-print-doc .container-page,
+  .cv-print-shell {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+  .cv-print-shell {
+    width: auto !important;
+  }
+  .container-page {
+    padding-inline: 0 !important;
+    max-width: none !important;
+  }
+
+  .cv-preview-zoom,
+  .cv-gallery-zoom {
+    zoom: 1 !important;
+  }
+
+  /* One sheet = exactly one printed page. The height is pinned so a page can
+     never spill a stray line onto an extra sheet, and the padding provides the
+     page margins.
+     296mm rather than 297mm: browsers round the A4 page box (1122.52px) and a
+     child of exactly 297mm can round up past the page boundary, which is what
+     made a one-page CV print a second, blank sheet. The 1mm difference is
+     invisible, and the page splitter already leaves 8mm of slack. */
+  .cv-sheet {
+    width: 210mm !important;
+    height: 296mm !important;
+    min-height: 296mm !important;
+    padding: 14mm 12mm !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .cv-page:not(:last-child),
+  .cv-sheet:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .cv-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

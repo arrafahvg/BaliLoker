@@ -28,6 +28,20 @@ export interface RenderedEmail {
  * employer's only credential; emailed so it is not lost when the tab closes).
  * ------------------------------------------------------------------------- */
 export const BUILTIN_TEMPLATES: Record<string, EmailTemplate> = {
+  cv_export_ready: {
+    subjectId: "CV Anda siap diunduh — simpan tautan ini",
+    subjectEn: "Your CV is ready to download — keep this link",
+    bodyId: `<p>Halo,</p>
+<p>Terima kasih! Pembayaran Anda sudah kami terima dan CV Anda di <strong>{{site_name}}</strong> siap diunduh sebagai PDF.</p>
+<p><a href="{{cv_url}}">{{cv_url}}</a></p>
+<p>Simpan email ini: tautan di atas adalah <strong>satu-satunya</strong> cara membuka dan mengedit CV Anda (tidak ada akun). Buka tautannya kapan saja, lalu klik <strong>Unduh PDF</strong> dan pilih “Simpan sebagai PDF”.</p>
+<p>Terima kasih,<br />Tim {{site_name}}</p>`,
+    bodyEn: `<p>Hello,</p>
+<p>Thank you! We have received your payment and your CV on <strong>{{site_name}}</strong> is ready to download as a PDF.</p>
+<p><a href="{{cv_url}}">{{cv_url}}</a></p>
+<p>Keep this email: the link above is the <strong>only</strong> way to open and edit your CV (there is no account). Open it any time, then click <strong>Download PDF</strong> and choose “Save as PDF”.</p>
+<p>Thank you,<br />The {{site_name}} Team</p>`,
+  },
   job_manage_link: {
     subjectId: "Lowongan \"{{job_title}}\" berhasil dibuat — tautan kelola Anda",
     subjectEn: "Your job \"{{job_title}}\" was created — your management link",
@@ -76,6 +90,11 @@ export const BUILTIN_TEMPLATES: Record<string, EmailTemplate> = {
 
 /** Display metadata per template key (labels + editable placeholders). */
 export const TEMPLATE_META: Record<string, { label: string; description: string; placeholders: string[] }> = {
+  cv_export_ready: {
+    label: "CV download ready",
+    description: "Sent to the CV owner once their payment settles, with the private link to download and edit the CV.",
+    placeholders: ["{{cv_url}}", "{{site_name}}"],
+  },
   job_manage_link: {
     label: "Job management link",
     description: "Emailed to the employer when their job is submitted (and again on payment settlement).",

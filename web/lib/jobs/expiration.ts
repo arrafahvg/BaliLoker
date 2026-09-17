@@ -26,6 +26,8 @@ export interface ExpirationResult {
   notificationsProcessed: number;
   notificationsSent: number;
   notificationsFailed: number;
+  /** Expired unpaid CV drafts removed this run. */
+  cvDraftsPurged: number;
   ranAt: string;
 }
 
@@ -98,15 +100,34 @@ export async function expireStalePayments(): Promise<number> {
   return data?.length ?? 0;
 }
 
+/**
+ * Removes CV drafts that reached their expiry date (90 days by default, set on
+ * `cv_documents.expires_at`). Only unpaid rows are touched: a PURCHASED CV is the
+ * buyer's document and must never be deleted (docs/BALI_KERJA_CV_MAKER_SPEC.md §7).
+ */
+export async function purgeExpiredCvDrafts(): Promise<number> {
+  const { data, error } = await supabaseAdmin
+    .from("cv_documents")
+    .delete()
+    .in("status", ["DRAFT", "SAVED"])
+    .lt("expires_at", new Date().toISOString())
+    .select("id");
+
+  if (error) throw new Error(`PURGE_CV_DRAFTS_FAILED: ${error.message}`);
+  return data?.length ?? 0;
+}
+
 /** Runs all maintenance tasks once (idempotent — safe to run on any schedule). */
 export async function runMaintenance(): Promise<ExpirationResult> {
-  const [jobsExpired, jobsArchived, paymentsExpired, notifications] = await Promise.all([
+  const [jobsExpired, jobsArchived, paymentsExpired, notifications, cvDraftsPurged] = await Promise.all([
     expireDueJobs(),
     archiveOldClosedJobs(),
     expireStalePayments(),
     // Email worker (§37): sends QUEUED notifications (inline sends that failed
     // earlier + admin-retried rows from /admin/notifications).
     processQueuedNotifications(),
+    // CV drafts past their expiry date (never touches a purchased CV).
+    purgeExpiredCvDrafts(),
   ]);
   return {
     jobsExpired,
@@ -115,6 +136,7 @@ export async function runMaintenance(): Promise<ExpirationResult> {
     notificationsProcessed: notifications.processed,
     notificationsSent: notifications.sent,
     notificationsFailed: notifications.failed,
+    cvDraftsPurged,
     ranAt: new Date().toISOString(),
   };
 }
