@@ -179,6 +179,9 @@ This applies to **both** products: job posts (`purpose = 'job_post'`) and CV exp
 | 17 | Employer-bundled CV credits; `/cv/contoh-*` SEO pages; "apply with this CV" into `apply_web` | PENDING (Phase 3) | The largest strategic upside; deliberately not started yet. |
 | 18 | Long content overflow in preview (owner-reported) | FIXED | The preview pinned every page to a fixed `height: 297mm`, so content that did not fit spilled past the page rectangle. Pages now use `min-height` (the box grows to contain the text instead of text spilling out); long experience entries are split at bullet boundaries so the page splitter can distribute them across pages; and the preview now shows the page count plus a bilingual note that long CVs are split across several A4 pages (`cv_pages` / `cv_multi_page_hint`). |
 
+| 19 | Paid CV bounced back on re-download (owner-reported) | FIXED | Root cause: every autosave PATCH rewrote `status` unconditionally to DRAFT/SAVED, so the first autosave after a successful payment downgraded `PURCHASED → SAVED` and the print gate rejected the paying user. Fixes: (a) `saveCvDocument()` never downgrades a `PURCHASED` document; (b) both `/cv/[token]` and `/cv/[token]/print` self-heal — if the status was ever downgraded but a settled (`PAID`, including free/internal) payment exists for the CV, the status is repaired back to `PURCHASED` on visit, so already-affected CVs recover without any manual DB fix. A paying customer can now edit and re-download with the same token indefinitely. |
+
+## 10. Validation log (Phase 1)
 ## 10. Validation log (Phase 1)
 
 | Check | Result |
