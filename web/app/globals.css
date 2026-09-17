@@ -256,23 +256,36 @@ html {
   nav,
   .marquee-reduced,
   .cv-print-toolbar,
+  .cv-measure,
   .no-print {
     display: none !important;
   }
 
-  /* Neutralise page wrappers: their padding and max-width would push the 210mm
-     sheet past the printable width and make the browser scale the CV down. */
+  /* Neutralise EVERY page wrapper. The print route's own spacing (a `pt-6` on the
+     container, a `pb-16` on the document wrapper) and the app shell's
+     `min-h-screen` ancestor each add height beyond the 297mm page — and a single
+     pixel of overflow makes the browser emit a blank extra sheet. */
+  body > div {
+    min-height: 0 !important;
+  }
   main {
     padding-bottom: 0 !important;
+    min-height: 0 !important;
+  }
+  .cv-print-doc,
+  .cv-print-doc .container-page,
+  .cv-print-shell {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+  .cv-print-shell {
+    width: auto !important;
   }
   .container-page {
     padding-inline: 0 !important;
     max-width: none !important;
-  }
-  .cv-print-shell {
-    margin: 0 !important;
-    width: auto !important;
-    box-shadow: none !important;
   }
 
   .cv-preview-zoom,
@@ -280,12 +293,17 @@ html {
     zoom: 1 !important;
   }
 
-  /* One sheet = exactly one printed page. Height is pinned so a page can never
-     spill a stray line onto an extra sheet, and padding provides the margins. */
+  /* One sheet = exactly one printed page. The height is pinned so a page can
+     never spill a stray line onto an extra sheet, and the padding provides the
+     page margins.
+     296mm rather than 297mm: browsers round the A4 page box (1122.52px) and a
+     child of exactly 297mm can round up past the page boundary, which is what
+     made a one-page CV print a second, blank sheet. The 1mm difference is
+     invisible, and the page splitter already leaves 8mm of slack. */
   .cv-sheet {
     width: 210mm !important;
-    height: 297mm !important;
-    min-height: 297mm !important;
+    height: 296mm !important;
+    min-height: 296mm !important;
     padding: 14mm 12mm !important;
     margin: 0 !important;
     border: 0 !important;

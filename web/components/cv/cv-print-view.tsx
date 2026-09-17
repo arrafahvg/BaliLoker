@@ -42,7 +42,7 @@ export default function CvPrintView({ token, data }: { token: string; data: CvDa
   }, [printed]);
 
   return (
-    <div className="bg-secondary/40 pb-16">
+    <div className="cv-print-doc bg-secondary/40 pb-16">
       <div className="cv-print-toolbar no-print sticky top-16 z-30 border-b border-border bg-background/90 backdrop-blur-md">
         <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
           <Link
@@ -68,7 +68,7 @@ export default function CvPrintView({ token, data }: { token: string; data: CvDa
         <div ref={sheetRef} className="cv-print-shell mx-auto w-fit">
           <CvPaginatedSheet data={data} />
         </div>
-        <p className="mt-5 text-center text-xs text-muted-foreground sm:hidden">{t("cv_print_hint")}</p>
+        <p className="no-print mt-5 text-center text-xs text-muted-foreground sm:hidden">{t("cv_print_hint")}</p>
       </div>
     </div>
   );

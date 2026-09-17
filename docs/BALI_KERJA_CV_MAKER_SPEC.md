@@ -174,8 +174,9 @@ This applies to **both** products: job posts (`purpose = 'job_post'`) and CV exp
 | 12 | SEO for "Bikin CV Gratis" / "Buat CV Gratis" | DONE | Language-aware `generateMetadata` (title + description + keywords), H1 is now "Bikin CV Gratis", and FAQPage + WebApplication JSON-LD is generated from the **same i18n dictionary the page renders** (so indexed text can never drift). `/cv` sits in the sitemap at priority 0.8. |
 | 13 | Optional profile photo | DONE | Top-right of the header; sizes 3×4, 4×6 or custom (mm, clamped 15–60 / 15–80). Max 5 MB JPEG/PNG/WebP via `POST /api/cv/[token]/photo` into the new public `cv_photos` bucket (migration 020), magic-byte verified and throttled per token; the replaced file is deleted and `parseCvData` rejects any URL that is not our own storage object. |
 | 14 | Incomplete-CV warning before download | DONE | Advisory dialog listing the empty sections (ringkasan/pengalaman/pendidikan/keahlian) before paying or printing. It never blocks — an incomplete CV is sometimes exactly what the seeker wants — and it is portalled to `<body>` so the preview's `zoom` cannot shrink it. |
-| 15 | CV revenue visibility in `/admin/payments` | PENDING | Add a `purpose` / `is_free` filter so free and CV orders are separable from job-post revenue. |
-| 16 | Employer-bundled CV credits; `/cv/contoh-*` SEO pages; "apply with this CV" into `apply_web` | PENDING (Phase 3) | The largest strategic upside; deliberately not started yet. |
+| 15 | Blank second page on a one-page CV (owner-reported) | FIXED | Two causes, both fixed: (a) the print route's own wrapper spacing (`pt-6` on the container, `pb-16` on the document wrapper) and the app shell's `min-h-screen` each added height beyond the A4 page, and (b) a sheet of exactly `297mm` can round past the browser's A4 page box (1122.52px). Every print-route wrapper is now zeroed, `min-h-screen` is neutralised in print, the sheet is `296mm`, and the off-screen measuring copy is force-hidden (`.cv-measure`). A one-page CV prints one page; a multi-page CV still prints exactly N. |
+| 16 | CV revenue visibility in `/admin/payments` | PENDING | Add a `purpose` / `is_free` filter so free and CV orders are separable from job-post revenue. |
+| 17 | Employer-bundled CV credits; `/cv/contoh-*` SEO pages; "apply with this CV" into `apply_web` | PENDING (Phase 3) | The largest strategic upside; deliberately not started yet. |
 
 ## 10. Validation log (Phase 1)
 
@@ -187,6 +188,7 @@ This applies to **both** products: job posts (`purpose = 'job_post'`) and CV exp
 | Payment-flow regression | **PRESERVED** — the webhook now delegates to the shared `markPaymentPaid()`, so the job PAID → PENDING_REVIEW transition and the management-link email keep exactly one trigger; a non-PAID event still only updates the payment row. |
 | Migrations executed | **NOT YET** — `018_cv_maker.sql` and `019_free_checkout.sql` must be run against **staging** (`docs/SUPABASE_ENVIRONMENTS.md`) by hand, in that order. |
 | End-to-end manual test | **PENDING** — needs both migrations on staging and the branch deployed to a Vercel preview: create a CV → edit every section → confirm autosave → reorder/accent/language → buy (sandbox Midtrans) → return and confirm the poll flips to paid → print to PDF. Also test a free product by setting the CV price to 0 in `/admin/packages` and confirming **no Midtrans request is made**. |
+| Print pagination (1 page and 2+ pages) | **PENDING owner re-test** — the fix is structural (wrapper spacing zeroed, sheet pinned to 296mm, measuring copy hidden, one sheet per page with `break-after: page`); the browser print preview is the real test. |
 
 ## 11. Open items before this reaches production
 

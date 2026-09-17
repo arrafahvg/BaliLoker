@@ -117,6 +117,7 @@ export default function CvPaginatedSheet({ data }: { data: CvData }) {
             <div
               ref={measureRef}
               aria-hidden="true"
+              className="cv-measure"
               style={{
                 position: "absolute",
                 left: "-10000px",
