@@ -165,3 +165,98 @@ html {
 .richtext-area blockquote { margin: 0 0 0.6em; padding-left: 0.9em; border-left: 3px solid var(--border); font-style: italic; }
 .richtext-area a { color: var(--primary); text-decoration: underline; }
 .richtext-area p { margin: 0 0 0.6em; }
+
+/* ---------------------------------------------------------------------------
+   CV Maker — A4 sheet (docs/BALI_KERJA_CV_MAKER_SPEC.md §3)
+   The sheet is a real 210mm × 297mm page so the on-screen preview and the
+   printed PDF share ONE rendering path. Template internals use inline styles
+   (see lib/cv/templates.tsx); only the page geometry lives here.
+   --------------------------------------------------------------------------- */
+.cv-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 14mm 12mm;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #111827;
+  font-family: var(--font-sans);
+  overflow-wrap: break-word;
+}
+.cv-sheet h1,
+.cv-sheet h2,
+.cv-sheet h3 {
+  font-family: var(--font-heading);
+}
+/* Never split a single entry (job, education, header) across printed pages. */
+.cv-block {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Preview scaling. `zoom` (not transform) is used so the surrounding layout
+   reserves the correct height and long CVs scroll naturally. */
+.cv-preview-zoom {
+  zoom: 0.42;
+}
+@media (min-width: 640px) {
+  .cv-preview-zoom { zoom: 0.58; }
+}
+@media (min-width: 1024px) {
+  .cv-preview-zoom { zoom: 0.52; }
+}
+@media (min-width: 1280px) {
+  .cv-preview-zoom { zoom: 0.64; }
+}
+
+/* Scale for the landing-page template gallery thumbnails. */
+.cv-gallery-zoom {
+  zoom: 0.34;
+}
+@media (min-width: 640px) {
+  .cv-gallery-zoom { zoom: 0.42; }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  /* Collapse the site chrome mounted globally by components/providers.tsx
+     (header, bottom nav, footer) plus any page-level toolbar. */
+  header,
+  footer,
+  nav,
+  .cv-print-toolbar,
+  .no-print {
+    display: none !important;
+  }
+  /* Hide everything that is not the sheet, then place the sheet at the very
+     top-left so no invisible chrome leaves a blank first page. Multi-page CVs
+     still paginate because only the sheet's own content is visible. */
+  body * {
+    visibility: hidden !important;
+  }
+  .cv-sheet,
+  .cv-sheet * {
+    visibility: visible !important;
+  }
+  .cv-preview-zoom,
+  .cv-gallery-zoom {
+    zoom: 1 !important;
+  }
+  .cv-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 210mm !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}
