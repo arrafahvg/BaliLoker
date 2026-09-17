@@ -311,7 +311,11 @@ export default function CvEditorView({
   }, [doPrint, missingSections.length, purchased]);
 
   return (
-    <div className="bg-secondary/30">
+    // overflow-x-hidden: a hard guard at the editor boundary so no child (a wide
+    // grid row, the A4 preview, a long unbroken token) can push the page past the
+    // viewport on mobile. Without it a single over-wide child makes the whole
+    // page horizontally scrollable / clipped to the right.
+    <div className="overflow-x-hidden bg-secondary/30">
       <EditorActionBar copied={copied} onCopy={copyLink} onPrint={openPrint} saveState={saveState} />
 
       <div className="container-page py-4 sm:py-6">
@@ -330,7 +334,7 @@ export default function CvEditorView({
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)]">
-          <div className={cn("space-y-4", mobileTab === "preview" && "hidden lg:block")}>
+          <div className={cn("min-w-0 space-y-4", mobileTab === "preview" && "hidden lg:block")}>
             <SectionTabs tab={tab} onSelect={setTab} />
             <div className="rounded-2xl border border-border bg-background p-4 sm:p-5">
               {tab === "design" ? (
@@ -341,7 +345,7 @@ export default function CvEditorView({
             </div>
           </div>
 
-          <div className={cn(mobileTab === "form" && "hidden lg:block")}>
+          <div className={cn("min-w-0", mobileTab === "form" && "hidden lg:block")}>
             <PreviewPane
               data={data}
               purchased={purchased}

@@ -276,7 +276,7 @@ function ExperienceForm({ data, onChange }: { data: CvData; onChange: (n: CvData
                 placeholder="Canggu"
               />
             </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
               <Field label={t("cv_exp_start")}>
                 <Input
                   value={row.start}
