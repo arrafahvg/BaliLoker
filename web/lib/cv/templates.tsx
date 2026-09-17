@@ -70,13 +70,13 @@ export { contactParts, hasText };
 // Section renderers
 // ---------------------------------------------------------------------------
 
-/** One experience entry — an indivisible block when a CV is paginated. */
-function ExperienceEntry({ data, entry }: { data: CvData; entry: CvExperience }) {
+/** The role/company/period line of one experience entry (no bullets). */
+function ExperienceHeader({ data, entry }: { data: CvData; entry: CvExperience }) {
   const period = cvPeriod(entry.start, entry.end, entry.current, data.lang);
   return (
     <div
       className="cv-block"
-      style={{ marginBottom: "12px", breakInside: "avoid", pageBreakInside: "avoid" }}
+      style={{ marginBottom: "2px", breakInside: "avoid", pageBreakInside: "avoid" }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "baseline" }}>
         <div style={{ fontSize: "11.5pt", fontWeight: 700, color: "#111827" }}>{entry.role}</div>
@@ -87,20 +87,26 @@ function ExperienceEntry({ data, entry }: { data: CvData; entry: CvExperience })
       <div style={{ fontSize: "10pt", color: "#374151" }}>
         {[entry.company, entry.location].filter(Boolean).join(", ")}
       </div>
-      {hasText(entry.bullets) ? (
-        <ul style={{ margin: "4px 0 0", paddingLeft: "16px", listStyle: "disc" }}>
-          {entry.bullets
-            .filter((b) => b.trim())
-            .map((b, i) => (
-              <li
-                key={i}
-                style={{ fontSize: "10pt", lineHeight: 1.45, color: "#1f2937", marginBottom: "2px" }}
-              >
-                {b}
-              </li>
-            ))}
-        </ul>
-      ) : null}
+    </div>
+  );
+}
+
+/** One bullet of a job entry — its own unit so a very long entry can paginate. */
+function ExperienceBullet({ text }: { text: string }) {
+  return (
+    <div
+      className="cv-block"
+      style={{
+        display: "flex",
+        gap: "7px",
+        paddingLeft: "16px",
+        marginBottom: "1px",
+        breakInside: "avoid",
+        pageBreakInside: "avoid",
+      }}
+    >
+      <span style={{ color: "#111827" }}>{"\u2022"}</span>
+      <span style={{ fontSize: "10pt", lineHeight: 1.45, color: "#1f2937", flex: "1 1 auto" }}>{text}</span>
     </div>
   );
 }
@@ -388,14 +394,29 @@ function sectionUnits(data: CvData, section: CvSectionKey): CvFlowItem[] {
           ),
         },
       ];
-    case "experience":
-      return data.experience
-        .filter((e) => e.role || e.company)
-        .map((e) => ({
-          key: `u-exp-${e.id}`,
-          kind: "unit" as const,
-          node: <ExperienceEntry data={data} entry={e} />,
-        }));
+    case "experience": {
+      const nodes: CvFlowItem[] = [];
+      const seen = new Set<string>();
+      for (const e of data.experience) {
+        if (!e.role && !e.company) continue;
+        if (seen.has(e.id)) continue;
+        seen.add(e.id);
+        nodes.push({
+          key: `x-h-${e.id}`,
+          kind: "unit",
+          node: <ExperienceHeader data={data} entry={e} />,
+        });
+        for (const [index, bullet] of e.bullets.entries()) {
+          if (!bullet.trim()) continue;
+          nodes.push({
+            key: `x-b-${e.id}-${index}`,
+            kind: "unit",
+            node: <ExperienceBullet text={bullet} />,
+          });
+        }
+      }
+      return nodes;
+    }
     case "education":
       return data.education
         .filter((e) => e.degree || e.school)

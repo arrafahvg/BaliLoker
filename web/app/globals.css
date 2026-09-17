@@ -199,9 +199,12 @@ html {
   display: flow-root;
 }
 
-/* Paginated sheets: each .cv-page is exactly one A4 page, on screen and on paper. */
+/* Paginated sheets: each .cv-page is a page on screen and on paper. */
 .cv-page {
-  height: 297mm;
+  /* min-height, not height: if a single item is ever taller than a page the box
+     grows to contain it, so in the preview text can never spill past the page
+     edge. (The print block above pins it to 296mm, and the splitter keeps page
+     content comfortably under that, so print still produces exact pages.) */
   min-height: 297mm;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 }

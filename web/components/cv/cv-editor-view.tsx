@@ -142,6 +142,7 @@ function PreviewPane({
   onChange: (next: CvData) => void;
 }) {
   const { t } = useLang();
+  const [pageCount, setPageCount] = useState(1);
   return (
     <div className="lg:sticky lg:top-32">
       <div className="mb-2 flex items-center justify-between">
@@ -175,10 +176,17 @@ function PreviewPane({
       </div>
       <div className="max-h-[70vh] overflow-auto rounded-2xl border border-border bg-secondary/40 p-3 lg:max-h-[calc(100vh-14rem)]">
         <div className="cv-preview-zoom mx-auto" style={{ width: "210mm" }}>
-          <CvPaginatedSheet data={data} />
+          <CvPaginatedSheet data={data} onPageCount={setPageCount} />
         </div>
       </div>
-      <p className="mt-2 text-center text-xs text-muted-foreground">{t("cv_print_hint")}</p>
+      {pageCount > 1 ? (
+        <p className="mt-1 text-center text-xs font-semibold text-foreground">
+          {t("cv_pages").replace("{n}", String(pageCount))}
+        </p>
+      ) : null}
+      <p className="mt-1 rounded-xl bg-secondary/40 px-3 py-2 text-center text-[11px] leading-relaxed text-muted-foreground">
+        {t("cv_multi_page_hint")}
+      </p>
       <CvCheckoutCard
         token={token}
         data={data}

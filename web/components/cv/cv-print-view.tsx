@@ -53,6 +53,7 @@ export default function CvPrintView({ token, data }: { token: string; data: CvDa
             {t("cv_back")}
           </Link>
           <p className="hidden text-xs text-muted-foreground sm:block">{t("cv_print_hint")}</p>
+          <p className="hidden text-xs text-muted-foreground sm:block">{t("cv_multi_page_hint")}</p>
           <button
             type="button"
             onClick={() => window.print()}

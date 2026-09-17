@@ -70,7 +70,14 @@ function packIntoPages(measured: MeasuredItem[]): CvFlowItem[][] {
   return pages;
 }
 
-export default function CvPaginatedSheet({ data }: { data: CvData }) {
+export default function CvPaginatedSheet({
+  data,
+  onPageCount,
+}: {
+  data: CvData;
+  /** Reports the number of pages the split produced (for the preview caption). */
+  onPageCount?: (count: number) => void;
+}) {
   const items = useMemo(() => cvFlowItems(data), [data]);
   const measureRef = useRef<HTMLDivElement | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -107,6 +114,11 @@ export default function CvPaginatedSheet({ data }: { data: CvData }) {
       cancelled = true;
     };
   }, [measureAndPack, host]);
+
+  // Let the caller know how many pages the split produced (page-count caption).
+  useEffect(() => {
+    onPageCount?.(pages?.length ?? 1);
+  }, [pages, onPageCount]);
 
   const rendered = pages ?? [items];
 
