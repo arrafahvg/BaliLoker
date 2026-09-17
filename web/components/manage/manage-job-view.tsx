@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getActivePackages } from "@/lib/repositories/posting";
 import { getPendingPayment } from "@/lib/payment/service";
+import { pickPrimaryPayment } from "@/lib/payment/reconcile";
 import type { JobCategory, JobLocation, JobType, JobPackage } from "@/types/database";
 import type { Lang } from "@/types";
 import { translations } from "@/lib/i18n/translations";
@@ -9,10 +10,11 @@ import PageHeader from "@/components/layout/page-header";
 import CopyLinkButton from "./copy-link-button";
 import EditJobForm from "./edit-job-form";
 import PaymentPanel from "./payment-panel";
+import PaymentStatusCheck from "./payment-status-check";
 
 interface Submission {
   id: string; contact_name?: string; contact_email?: string; contact_phone?: string;
-  payments?: { status: string; external_id: string; amount_idr: number }[];
+  payments?: { status: string; external_id: string; amount_idr: number; created_at?: string | null }[];
 }
 interface JobRow {
   id: string; slug: string; title: string; status: string; rejection_reason: string | null;
@@ -54,7 +56,7 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
       apply_whatsapp, apply_email, apply_url, apply_web,
       company_name,
       category_id, type_id, location_id,
-      job_submissions!job_submissions_job_id_fkey(id, contact_name, contact_email, contact_phone, payments(status, external_id, amount_idr))
+      job_submissions!job_submissions_job_id_fkey(id, contact_name, contact_email, contact_phone, payments(status, external_id, amount_idr, created_at))
     `)
     .eq("management_token", token)
     .maybeSingle();
@@ -72,7 +74,10 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
   const subs = Array.isArray(j.job_submissions) ? j.job_submissions : (j.job_submissions ? [j.job_submissions] : []);
   const submission = subs[0] ?? null;
   const payments = submission?.payments ?? [];
-  const payment = Array.isArray(payments) ? payments[0] ?? null : null;
+  // After "change payment method" several payment rows exist; showing `payments[0]`
+  // read the OLD cancelled row while a newer PAID one was ignored (stale status).
+  // Prefer the settled row, else the newest by created_at.
+  const payment = pickPrimaryPayment(payments);
 
   // An unfinished order (the employer closed Midtrans Snap before paying) must
   // always be resumable from this page — before this, the page only printed
@@ -159,6 +164,12 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
             <div className="rounded-2xl border border-border bg-card p-5 space-y-2 text-sm">
               <p><strong>{t("manage_status_label")}:</strong> {j.status}</p>
               {payment && <p><strong>{t("manage_payment")}:</strong> {payment.status} - Rp{payment.amount_idr?.toLocaleString(lang === "id" ? "id-ID" : "en-US")}</p>}
+              {payment && (
+                <div className="pt-1">
+                  {/* Manual re-check when a webhook callback was delayed/lost. */}
+                  <PaymentStatusCheck token={token} />
+                </div>
+              )}
               {j.publication_start && <p><strong>{t("manage_published_since")}:</strong> {new Date(j.publication_start).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
               {j.publication_end && <p><strong>{t("manage_ends")}:</strong> {new Date(j.publication_end).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
               {j.rejection_reason && j.status === "REJECTED" && <p><strong>{t("manage_rejection_reason")}:</strong> {j.rejection_reason}</p>}

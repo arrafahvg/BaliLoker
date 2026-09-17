@@ -254,6 +254,19 @@ body {
   }
 }
 
+/* The editor preview zooms the A4 sheet down (0.34–0.64), which also shrank the
+   page-count divider to a few barely-visible pixels. Enlarge it just there so a
+   multi-page CV clearly shows where each page starts (the label uses `mm`, so the
+   zoom multiplies it back down). Screen-only — the divider is `no-print`. */
+.cv-preview-zoom .cv-page-divider {
+  font-size: 9mm;
+  gap: 3mm;
+  margin: 5mm 0;
+}
+.cv-preview-zoom .cv-page-divider-line {
+  border-top-width: 0.5mm;
+}
+
 /* Preview scaling. `zoom` (not transform) is used so the surrounding layout
    reserves the correct height and long CVs scroll naturally. Mobile values are
    sized so the 210mm page + all page padding fits a 360px-wide viewport with no
@@ -364,6 +377,15 @@ body {
   .cv-sheet:not(:last-child) {
     break-after: page;
     page-break-after: always;
+  }
+  /* Every sheet starts on its own fresh paper — never a page-break continuation.
+     A continuation does NOT re-apply the sheet's padding, which is what made page
+     2 of a printed CV lose its top margin when the print dialog imposed margins
+     (the sheet overflowed and its padding was dropped on the next sheet). */
+  .cv-page:not(:first-child),
+  .cv-sheet:not(:first-child) {
+    break-before: page;
+    page-break-before: always;
   }
 
   .cv-block {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, ExternalLink, Loader2 } from "lucide-react";
+import { Download, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,8 +25,8 @@ import type { CvData } from "@/lib/cv/resume";
  * payment failed.
  */
 
-const POLL_INTERVAL_MS = 3000;
-const POLL_MAX_TRIES = 10;
+const POLL_INTERVAL_MS = 2500;
+const POLL_MAX_TRIES = 6;
 
 export default function CvCheckoutCard({
   token,
@@ -64,6 +64,8 @@ export default function CvCheckoutCard({
   const [error, setError] = useState("");
   const [email, setEmail] = useState("");
   const [waiting, setWaiting] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [notice, setNotice] = useState("");
   const [confirmIncomplete, setConfirmIncomplete] = useState(false);
   /** Which money action the incomplete-CV dialog is guarding. */
   const [pendingMode, setPendingMode] = useState<"pay" | "restart">("pay");
@@ -78,8 +80,35 @@ export default function CvCheckoutCard({
   const confirmPaid = useCallback(() => {
     setPaid(true);
     setWaiting(false);
+    setNotice("");
     router.refresh();
   }, [router]);
+
+  // Manual re-check: ask the gateway (POST) instead of only polling, so a webhook
+  // that was lost or delayed never leaves the buyer waiting on the auto-poll.
+  const checkStatus = useCallback(async () => {
+    if (checking) return;
+    setChecking(true);
+    setNotice("");
+    try {
+      const res = await fetch(`/api/cv/${token}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => ({}))) as { paid?: boolean };
+      if (json?.paid) {
+        confirmPaid();
+      } else {
+        setNotice(t("cv_waiting_payment"));
+      }
+    } catch {
+      setNotice(t("cv_buy_error"));
+    } finally {
+      setChecking(false);
+    }
+  }, [checking, confirmPaid, t, token]);
 
   const openPrint = useCallback(() => {
     window.open(`/cv/${token}/print`, "_blank", "noopener,noreferrer");
@@ -187,13 +216,15 @@ export default function CvCheckoutCard({
             {t("cv_print")}
           </Button>
         </div>
-      ) : waiting ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />
-          {t("cv_waiting_payment")}
-        </p>
       ) : (
         <div className="space-y-3">
+          {waiting ? (
+            <p className="flex items-center gap-2 text-xs font-medium text-primary">
+              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />
+              {t("cv_checking_payment")}
+            </p>
+          ) : null}
+
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               {hasPending ? t("cv_pay_pending_notice") : t("cv_unpaid_notice")}
@@ -260,6 +291,19 @@ export default function CvCheckoutCard({
           )}
 
           {error ? <p className="text-sm font-medium text-destructive">{error}</p> : null}
+
+          {!isFree ? (
+            <button
+              type="button"
+              onClick={checkStatus}
+              disabled={checking}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-60"
+            >
+              {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              {checking ? t("cv_checking_payment") : t("cv_check_payment")}
+            </button>
+          ) : null}
+          {notice ? <p className="text-xs font-medium text-muted-foreground">{notice}</p> : null}
           <TurnstileMount containerRef={turnstile.containerRef} />
         </div>
       )}

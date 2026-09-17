@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, Printer } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
@@ -11,17 +11,18 @@ import type { CvData } from "@/lib/cv/resume";
  * Print/PDF view. Renders the same `CvSheet` the editor previews, so what the
  * user saw is exactly what prints.
  *
- * Two small but important touches:
- *  - The document title is set to "<name> - CV" so the browser's "Save as PDF"
- *    suggests a sensible filename instead of the app title.
- *  - The print dialog is opened automatically once, after a short delay so
- *    fonts/layout are settled (Chrome otherwise prints before the sheet has
- *    finished laying out on slow connections).
+ * The document title is set to "<name> - CV" so the browser's "Save as PDF"
+ * suggests a sensible filename instead of the app title.
+ *
+ * Important (owner-reported): the print dialog must stay UNDER THE USER'S CONTROL.
+ * It used to open automatically, which blocked the page and was easy to dismiss by
+ * accident. The buttons in the toolbar now open it explicitly, and an on-screen
+ * panel explains the two settings that matter for a clean A4 PDF (margins "None"
+ * and A4 size) — the CV's page margins live inside the sheet, so a browser-enforced
+ * margin would shift them (that is what caused the missing top margin on page 2).
  */
 export default function CvPrintView({ token, data }: { token: string; data: CvData }) {
   const { t } = useLang();
-  const [printed, setPrinted] = useState(false);
-  const sheetRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const previous = document.title;
@@ -31,15 +32,6 @@ export default function CvPrintView({ token, data }: { token: string; data: CvDa
       document.title = previous;
     };
   }, [data.basics.fullName]);
-
-  useEffect(() => {
-    if (printed) return;
-    const timer = setTimeout(() => {
-      setPrinted(true);
-      window.print();
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [printed]);
 
   return (
     <div className="cv-print-doc bg-secondary/40 pb-16">
@@ -52,8 +44,7 @@ export default function CvPrintView({ token, data }: { token: string; data: CvDa
             <ArrowLeft className="h-4 w-4" />
             {t("cv_back")}
           </Link>
-          <p className="hidden text-xs text-muted-foreground sm:block">{t("cv_print_hint")}</p>
-          <p className="hidden text-xs text-muted-foreground sm:block">{t("cv_multi_page_hint")}</p>
+          <p className="hidden text-xs text-muted-foreground sm:block">{t("cv_print_auto_hint")}</p>
           <button
             type="button"
             onClick={() => window.print()}
@@ -65,11 +56,22 @@ export default function CvPrintView({ token, data }: { token: string; data: CvDa
         </div>
       </div>
 
+      <div className="cv-print-instructions no-print container-page pt-6">
+        <section className="mx-auto max-w-2xl rounded-2xl border border-border bg-background p-5">
+          <h2 className="font-heading text-sm font-bold text-foreground">{t("cv_print_manual_title")}</h2>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+            <li>{t("cv_print_step1")}</li>
+            <li>{t("cv_print_step2")}</li>
+            <li>{t("cv_print_step3")}</li>
+          </ol>
+        </section>
+      </div>
+
       <div className="container-page pt-6">
-        <div ref={sheetRef} className="cv-print-shell mx-auto w-fit">
+        <div className="cv-print-shell mx-auto w-fit">
           <CvPaginatedSheet data={data} />
         </div>
-        <p className="no-print mt-5 text-center text-xs text-muted-foreground sm:hidden">{t("cv_print_hint")}</p>
+        <p className="no-print mt-5 text-center text-xs text-muted-foreground sm:hidden">{t("cv_print_auto_hint")}</p>
       </div>
     </div>
   );

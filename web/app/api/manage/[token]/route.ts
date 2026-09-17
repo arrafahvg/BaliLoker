@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getPendingPayment } from "@/lib/payment/service";
+import { pickPrimaryPayment } from "@/lib/payment/reconcile";
 import { parseJobBody, resolveTaxonomies } from "@/lib/job-validation";
 
 /**
@@ -24,7 +25,7 @@ export async function GET(
       work_mode, deadline, area,
       apply_whatsapp, apply_email, apply_url,
       category_id, type_id, location_id,
-      job_submissions!job_submissions_job_id_fkey(id, contact_name, contact_email, contact_phone, payments(status, external_id, amount_idr))
+      job_submissions!job_submissions_job_id_fkey(id, contact_name, contact_email, contact_phone, payments(status, external_id, amount_idr, created_at))
     `)
     .eq("management_token", token)
     .maybeSingle();
@@ -34,7 +35,12 @@ export async function GET(
   }
 
   const submission = job.job_submissions?.[0] ?? null;
-  const payment = submission?.payments?.[0] ?? null;
+  // Prefer the settled row, else the newest — so after changing payment method a
+  // PAID row is shown instead of the old CANCELLED one (stale status).
+  const payments = submission?.payments;
+  const payment = pickPrimaryPayment(
+    payments as { status: string; amount_idr?: number; external_id?: string; created_at?: string | null }[] | undefined,
+  );
 
   // An unfinished order always has a reopenable payment link: a closed Snap tab
   // must never leave the employer without a way to pay (§6, §13).

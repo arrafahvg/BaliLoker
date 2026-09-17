@@ -5,6 +5,7 @@ import { CreditCard, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
+import PaymentStatusCheck from "./payment-status-check";
 
 /**
  * Unfinished-payment panel for /manage/job/[token] (spec §6, §13).
@@ -84,6 +85,9 @@ export default function PaymentPanel({
       ) : null}
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        {/* A webhook can settle the order moments later — let the employer re-check
+            without having to open the gateway again. */}
+        <PaymentStatusCheck token={token} />
         {resumeUrl ? (
           <a
             href={resumeUrl}

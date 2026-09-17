@@ -9,6 +9,25 @@
 ---
 ---
 
+---
+
+## CV Maker post-payment UX + job-payment status fixes (2026-09-17)
+
+Owner-reported items after the CV download paywall + resumable/changeable payments shipped. All validation below: `npx tsc --noEmit` clean, `npx eslint .` 0 errors, `npm run build` success (new `/api/manage/[token]/payment/status` route compiled). Print geometry of item 3 was proven with a throwaway headless-Edge harness in `%TEMP%`.
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | CV print/PDF: print dialog auto-opened on landing (janky + dismissable by accident) | DONE (fix) | `components/cv/cv-print-view.tsx` no longer calls `window.print()` automatically. The print dialog now opens only from the "Unduh PDF / Download PDF" toolbar button, and a new on-screen `no-print` panel lists the settings that produce a clean A4 PDF (`cv_print_manual_title` + `cv_print_step1..3`, `cv_print_auto_hint`). The `<name> - CV` document-title effect (sensible Save-as-PDF filename) is kept. |
+| 2 | Editor preview: "Halaman N / Page N" page-break divider effectively invisible (zoomed to ~5px by `cv-preview-zoom`) | DONE (fix) | The divider already rendered whenever pagination produced >1 page (`CvPaginatedSheet`, `pageIndex > 0`), but the preview's `zoom` (0.34–0.64) shrank the 3.4mm label. New `.cv-preview-zoom .cv-page-divider` override bumps it to 9mm + thicker dashed line so it reads at every preview zoom. Screen-only (still `.no-print`). |
+| 3 | Print: page-2 top margin missing | DONE (fix) | Root cause proved empirically with a headless-Edge PDF harness: margins live in the sheet's own `padding`; when the print dialog imposes margins and the fixed 296mm sheet overflows, page 2 becomes a fragment continuation and its padding (the top margin) is dropped. Fix: `.cv-page:not(:first-child) / .cv-sheet:not(:first-child)` now get `break-before: page` so every sheet begins on its own fresh paper (continuations are impossible). Verified `@page margin 0` still yields identical 18.3mm top margins on pages 1..N. `@page margin` mode proven to give per-paper constant top offsets; on-screen steps (item 1) now steer users to "Margins: None", which is the design-contract mode. |
+| 4 | CV checkout: after returning from Midtrans the card hid all actions behind a long "Waiting for payment confirmation…" block | DONE (fix) | `components/cv/cv-checkout-card.tsx` no longer hides the action UI while the webhook settles. Controls (Continue / Change method / Pay) show immediately with a subtle "Confirming payment…" line; the background poll is shorter (2.5s × 6). Net effect: the buyer can act at once. |
+| 5 | CV checkout: no way to force-request a status re-check if the webhook never arrived | DONE | New "Cek status pembayaran / Check payment status" outline button in the checkout card. It `POST`s `/api/cv/[token]/status` (new `reconcileLatestPayment` in `lib/payment/reconcile.ts`, settles only through `markPaymentPaid` — the webhook's own path) then unlocks Download immediately when paid. |
+| 6 | Job post: stale status after changing payment method — page showed the old CANCELLED QRIS row while the new PAID card row existed | DONE (fix) | Root cause: `manage-job-view.tsx` and `GET /api/manage/[token]` both read `payments[0]`, and after a method change the row order no longer matches the "active" payment. Both now use shared `pickPrimaryPayment()` (new `lib/payment/reconcile.ts`): the PAID row if any, else the newest by `created_at` (adds `created_at` to the embedded `payments(...)` select). |
+| 7 | Job post: add a manual "Check Payment Status" | DONE | New `POST /api/manage/[token]/payment/status` (token-gated) runs `reconcileLatestPayment` against the submission and re-reads the job, then the client refreshes. New `components/manage/payment-status-check.tsx` button is rendered in both the manage status card (whenever a payment exists) and the `payment-panel.tsx` (PENDING_PAYMENT). i18n `manage_check_payment*` keys added (id+en). |
+
+File set changed (CV): `app/cv/[token]/print/page.tsx` (entitlement unchanged), `components/cv/cv-print-view.tsx`, `components/cv/cv-checkout-card.tsx`, `app/globals.css`, `app/api/cv/[token]/status/route.ts` (added POST), `lib/i18n/translations.ts`. Job flow: `lib/payment/reconcile.ts` (new), `app/api/manage/[token]/payment/status/route.ts` (new), `components/manage/manage-job-view.tsx`, `components/manage/payment-panel.tsx`, `components/manage/payment-status-check.tsx` (new), `app/api/manage/[token]/route.ts`. Verify on staging end-to-end (gateway-side) before promoting to production.
+
+---
 ## Fix: /jobs search — retyping a keyword then pressing Enter did nothing (2026-09-16)
 
 | # | Item | Status | Note |
