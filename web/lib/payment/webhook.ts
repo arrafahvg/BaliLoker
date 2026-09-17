@@ -1,8 +1,8 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getProvider } from "@/lib/payment/service";
+import { markPaymentPaid } from "@/lib/payment/settle";
 import type { NormalizedWebhook } from "@/lib/payment/provider";
-import { sendManageLinkEmail } from "@/lib/email/notifications";
 
 /**
  * Webhook application + refund requests (spec §6, §44, §77, §78).
@@ -45,45 +45,25 @@ export async function applyWebhook(
 
   const { data: payment } = await supabaseAdmin
     .from("payments")
-    .select("id, job_submissions(job_id)")
+    .select("id")
     .eq("external_id", event.externalId)
-    .single();
+    .maybeSingle();
   if (!payment) return "processed"; // unknown order — recorded for reconciliation
 
-  await supabaseAdmin
-    .from("payments")
-    .update({
-      status: newStatus,
-      raw_payload: event.raw,
-      ...(event.event === "PAYMENT_PAID"
-        ? { paid_at: new Date().toISOString(), transaction_id: String((event.raw as { transaction_id?: string }).transaction_id ?? "").trim() || null }
-        : {}),
-    })
-    .eq("id", payment.id);
-
-  const rawSub = payment.job_submissions as
-    | { job_id: string }
-    | { job_id: string }[]
-    | undefined;
-  // job_submissions is one-to-one, so Supabase returns an object not an array.
-  const jobId = Array.isArray(rawSub) ? rawSub[0]?.job_id : rawSub?.job_id;
-
-  // Job state machine (§6): PAID → moderation queue.
-  if (event.event === "PAYMENT_PAID" && jobId) {
+  if (event.event === "PAYMENT_PAID") {
+    // Single shared settlement path (§6): job → moderation queue + manage-link
+    // email, CV → PURCHASED. This is the SAME routine that settles a free
+    // (zero-total) order internally, so the two can never diverge.
+    await markPaymentPaid(payment.id, {
+      transactionId:
+        String((event.raw as { transaction_id?: string }).transaction_id ?? "").trim() || null,
+      rawPayload: event.raw,
+    });
+  } else {
     await supabaseAdmin
-      .from("jobs")
-      .update({ status: "PENDING_REVIEW" })
-      .eq("id", jobId)
-      .eq("status", "PENDING_PAYMENT");
-
-    // Manage-link email (§37), sent only now — payment has settled. This is the
-    // sole trigger (kept at submission time was removed) so an employer who
-    // never pays never receives it. Dedupe (per token) guards idempotency.
-    try {
-      await sendManageLinkEmail(jobId);
-    } catch (err) {
-      console.error("MANAGE_LINK_EMAIL_WEBHOOK_TRIGGER_FAILED:", err);
-    }
+      .from("payments")
+      .update({ status: newStatus, raw_payload: event.raw })
+      .eq("id", payment.id);
   }
 
   // Refund finalization (§78): status row completed; job REJECTED was already
@@ -119,6 +99,12 @@ export async function requestRefundForPayment(
     .single();
 
   if (!payment || payment.status !== "PAID") return { requested: false };
+
+  // Free / internally-settled orders (zero total) have no funds to return and no
+  // gateway transaction, so they must never reach the provider refund API (§78).
+  if (payment.amount_idr <= 0 || payment.provider === "internal") {
+    return { requested: false };
+  }
 
   // Duplicate-refund guard (§78): one refund per payment.
   const { data: existing } = await supabaseAdmin

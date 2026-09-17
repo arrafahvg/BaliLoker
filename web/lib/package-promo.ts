@@ -46,7 +46,7 @@ export function resolvePackagePricing(
   // Otherwise derive the price from the discount percentage.
   if (promoPercent != null && Number.isFinite(promoPercent)) {
     const pct = Math.round(promoPercent);
-    if (pct > 0 && pct < 100) {
+    if (pct > 0 && pct <= 100) {
       const final = Math.round((base * (100 - pct)) / 100);
       return {
         basePrice: base,

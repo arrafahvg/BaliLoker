@@ -1,8 +1,11 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { midtransProvider } from "@/lib/payment/midtrans";
+import { markPaymentPaid } from "@/lib/payment/settle";
 import type { PaymentProvider } from "@/lib/payment/provider";
 import { resolvePackagePricing } from "@/lib/package-promo";
+import { getCvExportPricing } from "@/lib/cv/repository";
+import type { PaymentPurpose } from "@/types/database";
 
 /**
  * Payment orchestration (spec §5–6, §77): owns the payments table and
@@ -25,6 +28,12 @@ export interface PaymentInitResult {
   externalId: string;
   redirectUrl: string | null;
   configured: boolean;
+  /**
+   * True when the order is already settled — either because it was paid
+   * earlier, or because the total was 0 (free product / 100% discount) and the
+   * gateway was bypassed entirely (spec §6).
+   */
+  paid: boolean;
 }
 
 /**
@@ -53,6 +62,18 @@ export async function createProviderPayment(
   const job = Array.isArray(jobsRaw) ? jobsRaw[0] : jobsRaw;
   const managementToken = job?.management_token;
 
+  // -------------------------------------------------------------------------
+  // Zero-total checkout: free product or 100% discount (spec §6).
+  // The amount is resolved from the DB row above, never from the client, so a
+  // free order can only happen when the product itself is free. Midtrans is
+  // bypassed completely and the order is settled internally.
+  // Runs before the gateway logic so a free price never creates a Snap session.
+  // -------------------------------------------------------------------------
+  if (pricing.finalPrice <= 0) {
+    const settled = await settleZeroTotalPayment({ purpose: "job_post", submissionId });
+    return { externalId: settled.externalId, redirectUrl: null, configured: true, paid: true };
+  }
+
   // Already has an active payment? Reuse it (idempotent re-entry).
   const { data: existing } = await supabaseAdmin
     .from("payments")
@@ -66,7 +87,7 @@ export async function createProviderPayment(
     if (existing.status === "PAID" || existing.provider_ref) {
       // Settled, or a live gateway session already exists for this payment —
       // never create a second transaction for the same submission.
-      return { externalId: existing.external_id, redirectUrl: null, configured: false };
+      return { externalId: existing.external_id, redirectUrl: null, configured: true, paid: existing.status === "PAID" };
     }
     // Orphaned PENDING row: a previous attempt inserted the record but the
     // gateway session was never created (transient Midtrans failure after the
@@ -89,7 +110,7 @@ export async function createProviderPayment(
 
   const configured = Boolean(process.env.MIDTRANS_SERVER_KEY);
   if (!configured) {
-    return { externalId, redirectUrl: null, configured: false };
+    return { externalId, redirectUrl: null, configured: false, paid: false };
   }
 
   // Prefer the live request origin (what the employer's browser is actually
@@ -121,5 +142,168 @@ export async function createProviderPayment(
     .update({ provider_ref: result.providerRef })
     .eq("external_id", externalId);
 
-  return { externalId, redirectUrl: result.redirectUrl, configured: true };
+  return { externalId, redirectUrl: result.redirectUrl, configured: true, paid: false };
+}
+
+/**
+ * Settles an order whose total is zero — a free product or a 100% discount —
+ * WITHOUT calling the payment gateway.
+ *
+ * The application is the source of truth here: the row is written to `payments`
+ * as PENDING and immediately settled through the same shared routine the
+ * Midtrans webhook uses, so the job/CV state machine, audit trail and emails are
+ * identical to a paid order. `provider = 'internal'`, `amount_idr = 0` and
+ * `is_free = true` mark it so reconciliation (§77) and refunds (§78) can skip it.
+ *
+ * Idempotent: an existing PENDING/PAID row for the same target is reused, so
+ * retrying a free checkout never creates a duplicate payment.
+ */
+export async function settleZeroTotalPayment(params: {
+  purpose: PaymentPurpose;
+  submissionId?: string | null;
+  cvDocumentId?: string | null;
+}): Promise<{ externalId: string; alreadyPaid: boolean }> {
+  const isCv = params.purpose === "cv_export";
+  const targetId = (isCv ? params.cvDocumentId : params.submissionId) ?? "";
+  if (!targetId) throw new Error("ZERO_TOTAL_TARGET_MISSING");
+
+  const { data: existing } = await supabaseAdmin
+    .from("payments")
+    .select("id, external_id, status")
+    .eq(isCv ? "cv_document_id" : "submission_id", targetId)
+    .in("status", ["PENDING", "PAID"])
+    .maybeSingle();
+
+  if (existing) {
+    if (existing.status !== "PAID") {
+      await markPaymentPaid(existing.id, { free: true, rawPayload: zeroTotalPayload(params.purpose) });
+    }
+    return { externalId: existing.external_id, alreadyPaid: existing.status === "PAID" };
+  }
+
+  const externalId = `${isCv ? "BKC" : "BKF"}-${targetId.slice(0, 8)}-${Date.now().toString(36)}`;
+  const { data: created, error } = await supabaseAdmin
+    .from("payments")
+    .insert({
+      purpose: params.purpose,
+      provider: "internal",
+      external_id: externalId,
+      amount_idr: 0,
+      status: "PENDING",
+      is_free: true,
+      ...(isCv ? { cv_document_id: params.cvDocumentId } : { submission_id: params.submissionId }),
+    })
+    .select("id")
+    .single();
+  if (error || !created) throw new Error(`PAYMENT_RECORD_FAILED: ${error?.message}`);
+
+  await markPaymentPaid(created.id, { free: true, rawPayload: zeroTotalPayload(params.purpose) });
+  return { externalId, alreadyPaid: false };
+}
+
+function zeroTotalPayload(purpose: PaymentPurpose): Record<string, unknown> {
+  return {
+    free_checkout: true,
+    reason: "zero_total",
+    purpose,
+    at: new Date().toISOString(),
+  };
+}
+
+/**
+ * Creates (or reuses) the payment for one CV export (spec §6).
+ *
+ * Free product / 100% discount → settled internally with the gateway bypassed.
+ * Otherwise a Midtrans Snap session is created with the CV's private token in
+ * the finish callback, so the buyer lands back on their own CV.
+ */
+export async function createCvExportPayment(
+  cvDocumentId: string,
+  baseUrlOverride?: string,
+): Promise<PaymentInitResult> {
+  const { data: doc } = await supabaseAdmin
+    .from("cv_documents")
+    .select("id, status, private_token, contact_email")
+    .eq("id", cvDocumentId)
+    .maybeSingle();
+  if (!doc) throw new Error("CV_NOT_FOUND");
+
+  // Already bought — never charge twice.
+  if (doc.status === "PURCHASED") {
+    const { data: paid } = await supabaseAdmin
+      .from("payments")
+      .select("external_id")
+      .eq("cv_document_id", cvDocumentId)
+      .eq("status", "PAID")
+      .maybeSingle();
+    return { externalId: paid?.external_id ?? "", redirectUrl: null, configured: true, paid: true };
+  }
+
+  // Price always comes from the DB row (§54), never from the client.
+  const pricing = await getCvExportPricing();
+  if (!pricing) throw new Error("CV_PRODUCT_NOT_FOUND");
+
+  if (pricing.finalPrice <= 0) {
+    const settled = await settleZeroTotalPayment({ purpose: "cv_export", cvDocumentId });
+    return { externalId: settled.externalId, redirectUrl: null, configured: true, paid: true };
+  }
+
+  const { data: existing } = await supabaseAdmin
+    .from("payments")
+    .select("external_id, provider_ref, status")
+    .eq("cv_document_id", cvDocumentId)
+    .in("status", ["PENDING", "PAID"])
+    .maybeSingle();
+
+  let externalId: string;
+  if (existing) {
+    if (existing.status === "PAID" || existing.provider_ref) {
+      return {
+        externalId: existing.external_id,
+        redirectUrl: null,
+        configured: true,
+        paid: existing.status === "PAID",
+      };
+    }
+    // Orphaned PENDING row (insert succeeded, session never created) — reuse the
+    // same order id so a retry cannot accumulate duplicate payments.
+    externalId = existing.external_id;
+  } else {
+    externalId = `BKC-${cvDocumentId.slice(0, 8)}-${Date.now().toString(36)}`;
+    const { error } = await supabaseAdmin.from("payments").insert({
+      purpose: "cv_export",
+      cv_document_id: cvDocumentId,
+      provider: getProvider().name,
+      external_id: externalId,
+      amount_idr: pricing.finalPrice,
+      status: "PENDING",
+    });
+    if (error) throw new Error(`PAYMENT_RECORD_FAILED: ${error.message}`);
+  }
+
+  if (!process.env.MIDTRANS_SERVER_KEY) {
+    return { externalId, redirectUrl: null, configured: false, paid: false };
+  }
+
+  // Prefer the live request origin so the finish redirect returns to the domain
+  // the buyer is actually on.
+  const base =
+    baseUrlOverride?.replace(/\/$/, "") ||
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+    "http://localhost:3000";
+  const finish = `${base}/cv/${doc.private_token}`;
+
+  const result = await getProvider().createPayment({
+    externalId,
+    amountIdr: pricing.finalPrice,
+    customer: {
+      email: doc.contact_email || "no-reply@bali-kerja.com",
+    },
+    itemDetails: [{ id: pricing.code, name: "CV BaliKerja (PDF)", price: pricing.finalPrice, quantity: 1 }],
+    callbacks: { success: finish, failure: finish },
+  });
+
+  await supabaseAdmin.from("payments").update({ provider_ref: result.providerRef }).eq("external_id", externalId);
+
+  return { externalId, redirectUrl: result.redirectUrl, configured: true, paid: false };
 }
