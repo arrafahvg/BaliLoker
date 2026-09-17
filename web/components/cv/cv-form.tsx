@@ -6,6 +6,7 @@ import { useLang } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import {
   CV_LANGUAGE_LEVELS,
   CV_LIMITS,
@@ -61,7 +62,10 @@ function Field({
   className?: string;
 }) {
   return (
-    <div className={className}>
+    // min-w-0: without it a grid/flex item refuses to shrink below the
+    // intrinsic width of an <input> (~177px), which is what pushed the two-column
+    // rows past a 360px phone screen and clipped the second field.
+    <div className={cn("min-w-0", className)}>
       <Label>{label}</Label>
       {children}
       {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
@@ -335,7 +339,7 @@ function NativeSelect({
       aria-label={label}
       value={value}
       onChange={(e) => onValueChange(e.target.value)}
-      className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/40"
+      className="min-w-0 flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/40"
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>

@@ -164,7 +164,7 @@ function CvPhotoSizePicker({
         </button>
       </div>
       {photo.size === "custom" ? (
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-2">
           <label className="text-xs text-muted-foreground" htmlFor="cv-photo-w">
             {t("cv_photo_width")}
           </label>
