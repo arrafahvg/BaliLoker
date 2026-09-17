@@ -353,8 +353,8 @@ report_error: "Gagal mengirim laporan. Silakan coba lagi.",
 
   // --- CV Maker (docs/BALI_KERJA_CV_MAKER_SPEC.md) ---------------------------
   nav_cv: "Bikin CV",
-  cv_title: "Bikin CV Profesional",
-  cv_sub: "Isi datanya, pilih template, dan lihat hasilnya langsung. Tanpa registrasi.",
+  cv_title: "Bikin CV Gratis",
+  cv_sub: "Buat CV profesional langsung di browser — pilih template, lihat pratinjau A4, tanpa registrasi. Membuat & melihat pratinjau gratis.",
   cv_hero_free: "Gratis membuat & melihat pratinjau",
   cv_hero_paid: "Unduh PDF hanya Rp5.000",
   cv_start: "Bikin CV",
@@ -465,8 +465,8 @@ report_error: "Gagal mengirim laporan. Silakan coba lagi.",
   cv_print_preview: "Pratinjau cetak",
   cv_sections_order: "Urutan bagian",
   cv_link_open: "Buka link",
-  cv_seo_title: "CV untuk melamar kerja di Bali",
-  cv_seo_body: "CV yang rapi membuat lamaran Anda lebih dipercaya. Semua template di sini memakai format satu kolom dengan judul bagian standar, sehingga mudah dibaca sistem pelacak lamaran (ATS) dan tetap enak dibaca manusia. Setelah CV siap, lanjutkan mencari lowongan di Bali dan lamar langsung dari BaliKerja — gratis untuk pencari kerja.",
+  cv_seo_title: "Bikin CV gratis untuk melamar kerja di Bali",
+  cv_seo_body: "Butuh buat CV gratis? Semua template di sini memakai format satu kolom dengan judul bagian standar, sehingga mudah dibaca sistem pelacak lamaran (ATS) dan tetap enak dibaca manusia. Isi datanya, lihat pratinjau A4 langsung, lalu lanjut mencari lowongan di Bali dan melamar langsung dari BaliKerja — gratis untuk pencari kerja.",
 };
 export const en: Dict = {
   tagline: "Jobs in Bali",
@@ -818,8 +818,8 @@ report_error: "Failed to send report. Please try again.",
 
   // --- CV Maker (docs/BALI_KERJA_CV_MAKER_SPEC.md) ---------------------------
   nav_cv: "Make CV",
-  cv_title: "Make a Professional CV",
-  cv_sub: "Fill in your details, pick a template, and see the result instantly. No registration.",
+  cv_title: "Make a Free CV",
+  cv_sub: "Build a professional CV right in your browser — pick a template, see a live A4 preview, no registration. Building and previewing are free.",
   cv_hero_free: "Free to build & preview",
   cv_hero_paid: "PDF download only Rp5,000",
   cv_start: "Make CV",
@@ -930,8 +930,8 @@ report_error: "Failed to send report. Please try again.",
   cv_print_preview: "Print preview",
   cv_sections_order: "Section order",
   cv_link_open: "Open link",
-  cv_seo_title: "A CV for applying to jobs in Bali",
-  cv_seo_body: "A tidy CV makes your application far more credible. Every template here is single-column with standard section headings, so applicant-tracking systems (ATS) parse it reliably while staying easy for a human to read. Once your CV is ready, browse job vacancies in Bali and apply straight from BaliKerja — always free for job seekers.",
+  cv_seo_title: "Make a free CV for jobs in Bali",
+  cv_seo_body: "Need to make a free CV? Every template here is single-column with standard section headings, so applicant-tracking systems (ATS) parse it reliably while staying easy for a human to read. Fill in your details, watch the live A4 preview, then browse job vacancies in Bali and apply straight from BaliKerja — always free for job seekers.",
 };
 
 export const translations: Record<Lang, Dict> = { id, en };

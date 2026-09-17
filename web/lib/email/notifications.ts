@@ -167,6 +167,115 @@ export async function sendManageLinkEmail(jobId: string): Promise<ManageLinkSend
   }
 }
 
+/* ── CV export ready (§6, §37) ────────────────────────────────────────────── */
+
+const CV_EXPORT_KEY = "cv_export_ready";
+
+interface CvExportPayload {
+  cv_token: string;
+  cv_url: string;
+}
+
+function renderCvExportReadyEmail(payload: CvExportPayload) {
+  return buildEmail(CV_EXPORT_KEY, "id", {
+    cv_url: payload.cv_url,
+    site_name: "BaliKerja",
+  });
+}
+
+/**
+ * Emails the CV owner their private link once the purchase settles — whether it
+ * was paid through Midtrans or settled internally as a free/100%-discount order
+ * (§6). The link IS the account, so this is how a buyer keeps access.
+ *
+ * Skipped silently when the buyer left no email address. Deduped per CV token;
+ * never throws.
+ */
+export async function sendCvExportReadyEmail(cvDocumentId: string): Promise<ManageLinkSendResult> {
+  try {
+    const { data: doc } = await supabaseAdmin
+      .from("cv_documents")
+      .select("id, private_token, contact_email")
+      .eq("id", cvDocumentId)
+      .maybeSingle();
+    if (!doc) return { status: "SKIPPED", error: "CV_NOT_FOUND" };
+    if (!doc.contact_email) return { status: "SKIPPED", error: "NO_CONTACT_EMAIL" };
+
+    const recipient = String(doc.contact_email);
+    const token = String(doc.private_token);
+
+    // Dedupe: one "CV ready" email per CV (a re-settle must not re-send it).
+    const { data: existing } = await supabaseAdmin
+      .from("notifications")
+      .select("id, status")
+      .eq("template_key", CV_EXPORT_KEY)
+      .eq("recipient", recipient)
+      .eq("payload->>cv_token", token)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (existing?.status === "SENT") {
+      return { status: "SKIPPED", notificationId: existing.id, error: "ALREADY_SENT" };
+    }
+
+    const origin = await getSiteOrigin();
+    if (!origin) return { status: "FAILED", error: "SITE_ORIGIN_UNRESOLVED" };
+
+    const payload: CvExportPayload = { cv_token: token, cv_url: `${origin}/cv/${token}` };
+
+    let rowId: string;
+    if (existing?.id) {
+      rowId = existing.id;
+      await supabaseAdmin
+        .from("notifications")
+        .update({ status: "QUEUED", error: null, sent_at: null, payload })
+        .eq("id", rowId);
+    } else {
+      const { data: inserted, error: insertError } = await supabaseAdmin
+        .from("notifications")
+        .insert({ channel: "email", recipient, template_key: CV_EXPORT_KEY, payload, status: "QUEUED" })
+        .select("id")
+        .single();
+      if (insertError || !inserted) {
+        return { status: "FAILED", error: `ENQUEUE_FAILED: ${insertError?.message ?? "unknown"}` };
+      }
+      rowId = inserted.id;
+    }
+
+    if (!isEmailConfigured()) {
+      await markFailed(rowId, "EMAIL_NOT_CONFIGURED");
+      return { status: "FAILED", notificationId: rowId, error: "EMAIL_NOT_CONFIGURED" };
+    }
+
+    const rendered = await renderCvExportReadyEmail(payload);
+    const result = await sendEmail({
+      to: recipient,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    });
+    if (result.sent) {
+      await supabaseAdmin
+        .from("notifications")
+        .update({
+          status: "SENT",
+          sent_at: new Date().toISOString(),
+          error: null,
+          payload: { ...payload, subject: rendered.subject },
+        })
+        .eq("id", rowId);
+      return { status: "SENT", notificationId: rowId };
+    }
+
+    await markFailed(rowId, result.error);
+    return { status: "FAILED", notificationId: rowId, error: result.error };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : "UNKNOWN_ERROR";
+    console.error("CV_EXPORT_EMAIL_FAILED:", error);
+    return { status: "FAILED", error };
+  }
+}
+
 /* ── Job-rejected notice (§6/§9/§78) ──────────────────────────────────────── */
 
 export type JobRejectedSendResult = { status: "SENT" | "FAILED" | "SKIPPED" | "QUEUED"; notificationId?: string; error?: string };
@@ -442,6 +551,8 @@ export async function processQueuedNotifications(limit = 20): Promise<QueuedNoti
         rendered = await renderJobRejectedEmail(payload as unknown as JobRejectedPayload);
       } else if (row.template_key === JOB_CHANGES_KEY) {
         rendered = await renderChangesRequestedEmail(payload as unknown as ChangesRequestedPayload);
+      } else if (row.template_key === CV_EXPORT_KEY) {
+        rendered = await renderCvExportReadyEmail(payload as unknown as CvExportPayload);
       } else {
         await markFailed(row.id, `UNKNOWN_TEMPLATE_KEY:${row.template_key}`);
         result.failed += 1;

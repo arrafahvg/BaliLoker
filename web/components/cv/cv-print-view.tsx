@@ -65,7 +65,7 @@ export default function CvPrintView({ token, data }: { token: string; data: CvDa
       </div>
 
       <div className="container-page pt-6">
-        <div ref={sheetRef} className="mx-auto w-fit shadow-lg">
+        <div ref={sheetRef} className="cv-print-shell mx-auto w-fit shadow-lg">
           <CvSheet data={data} />
         </div>
         <p className="mt-5 text-center text-xs text-muted-foreground sm:hidden">{t("cv_print_hint")}</p>

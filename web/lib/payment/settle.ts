@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { sendManageLinkEmail } from "@/lib/email/notifications";
+import { sendManageLinkEmail, sendCvExportReadyEmail } from "@/lib/email/notifications";
 
 /**
  * Shared "the payment is settled" routine (spec §6, §37, §77).
@@ -59,6 +59,14 @@ export async function markPaymentPaid(paymentId: string, opts: SettlePaymentOpti
         .from("cv_documents")
         .update({ status: "PURCHASED", purchased_at: now, updated_at: now })
         .eq("id", payment.cv_document_id);
+
+      // Deliver the private link (§37). For a free/zero-total order this email is
+      // the ONLY way the owner keeps access, since there is no gateway receipt.
+      try {
+        await sendCvExportReadyEmail(String(payment.cv_document_id));
+      } catch (err) {
+        console.error("CV_EXPORT_EMAIL_SETTLE_TRIGGER_FAILED:", err);
+      }
     }
     return true;
   }

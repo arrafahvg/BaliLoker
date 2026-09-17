@@ -217,46 +217,75 @@ html {
 }
 
 @media print {
+  /* Real page margins instead of padding on the sheet: this is what gives every
+     printed page identical margins. The text column width still matches the
+     preview exactly (210mm − 2×12mm = 186mm = the preview's padded content box),
+     so line breaks and pagination look the same on paper as on screen. */
   @page {
     size: A4;
-    margin: 0;
+    margin: 14mm 12mm;
   }
   html,
   body {
     background: #fff !important;
   }
-  /* Collapse the site chrome mounted globally by components/providers.tsx
-     (header, bottom nav, footer) plus any page-level toolbar. */
+
+  /* Collapse the site chrome so it occupies NO space on paper. Using
+     display:none — instead of hiding the whole document with
+     `visibility: hidden` and absolutely positioning the sheet — is what lets a
+     long CV flow onto page 2, 3, … . Absolutely positioned content is not
+     reliably split across printed pages by browsers, which is exactly why a long
+     CV previously stayed on a single page. */
   header,
   footer,
   nav,
+  .marquee-reduced,
   .cv-print-toolbar,
   .no-print {
     display: none !important;
   }
-  /* Hide everything that is not the sheet, then place the sheet at the very
-     top-left so no invisible chrome leaves a blank first page. Multi-page CVs
-     still paginate because only the sheet's own content is visible. */
-  body * {
-    visibility: hidden !important;
+
+  /* Neutralise page wrappers: their padding and max-width would push the sheet
+     past the printable width and make the browser scale the CV down. */
+  main {
+    padding-bottom: 0 !important;
   }
-  .cv-sheet,
-  .cv-sheet * {
-    visibility: visible !important;
+  .container-page {
+    padding-inline: 0 !important;
+    max-width: none !important;
   }
+  .cv-print-shell {
+    margin: 0 !important;
+    width: auto !important;
+    box-shadow: none !important;
+  }
+
   .cv-preview-zoom,
   .cv-gallery-zoom {
     zoom: 1 !important;
   }
+
   .cv-sheet {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 210mm !important;
+    /* Geometry comes from @page now, so the sheet is a plain flowing block. */
+    width: auto !important;
+    padding: 0 !important;
+    /* min-height:0 is essential — the screen value (297mm) on content that is
+       even 1px taller produces a spurious blank final page. */
     min-height: 0 !important;
     margin: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
+  }
+
+  /* Keep a section heading with the content that follows it, and never split a
+     single entry (job, education, header) across pages. */
+  .cv-section-title {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .cv-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

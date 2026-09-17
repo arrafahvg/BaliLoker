@@ -164,9 +164,12 @@ This applies to **both** products: job posts (`purpose = 'job_post'`) and CV exp
 | 6 | Admin CV pricing (including free) | DONE | `/admin/packages` → "CV Maker product" card, `upsertCvProductAction`, audit-logged as `CHANGE_PRICING`. Job packages can now also carry a 100% promo and are documented in the dialog. |
 | 7 | Prominent CV-language switch + requested copy | DONE | The ID/EN switch sits next to the preview and changes the **generated document** (not the UI); CTA/nav copy is now "Bikin CV" (id) / "Make CV" (en). |
 | 8 | Turnstile on the money path | DONE | Enforced on `POST /api/cv/[token]/order` (draft creation stays open on purpose). The token is reset right after it is read, so a retry never reuses a consumed token. |
-| 9 | Bilingual transactional emails (private link, receipt) | PENDING | The buyer's optional email is already stored on `cv_documents.contact_email`, so a `cv_export_ready` template can be added with no schema work. |
-| 10 | Cron purge of expired drafts + CV revenue visibility in admin | PENDING | `expires_at` defaults to +90 days; add the sweep to `runMaintenance()` and a `purpose`/`is_free` filter to `/admin/payments`. |
-| 11 | Employer-bundled CV credits; `/cv/contoh-*` SEO pages; "apply with this CV" into `apply_web` | PENDING (Phase 3) | The largest strategic upside; deliberately not started yet. |
+| 9 | Bilingual purchase email | DONE | `cv_export_ready` template (id + en, auto-editable in `/admin/cms/email-templates`) + `sendCvExportReadyEmail()` — deduped per CV and fired from the shared settlement routine, so a **free** order delivers the private link too. |
+| 10 | Cron purge of expired CV drafts | DONE | `purgeExpiredCvDrafts()` runs in `runMaintenance()`; only `DRAFT`/`SAVED` rows are deleted — a purchased CV is never removed. |
+| 11 | **Multi-page print bug** (owner-reported) | FIXED | The print CSS hid the document with `visibility:hidden` and absolutely positioned the sheet — browsers do not paginate absolutely positioned content, so a long CV stayed on one page. Replaced with real `@page { margin: 14mm 12mm }` geometry on normally-flowing content (the text column still matches the preview exactly), plus `break-inside: avoid` per entry and `break-after: avoid` on section headings. |
+| 12 | SEO for "Bikin CV Gratis" / "Buat CV Gratis" | DONE | Language-aware `generateMetadata` (title + description + keywords), H1 is now "Bikin CV Gratis", and FAQPage + WebApplication JSON-LD is generated from the **same i18n dictionary the page renders** (so indexed text can never drift). `/cv` sits in the sitemap at priority 0.8. |
+| 13 | CV revenue visibility in `/admin/payments` | PENDING | Add `purpose` / `is_free` filters so free and CV orders are separable from job-post revenue. |
+| 14 | Employer-bundled CV credits; `/cv/contoh-*` SEO pages; "apply with this CV" into `apply_web` | PENDING (Phase 3) | The largest strategic upside; deliberately not started yet. |
 
 ## 10. Validation log (Phase 1)
 
@@ -186,4 +189,5 @@ This applies to **both** products: job posts (`purpose = 'job_post'`) and CV exp
 3. Re-test a normal job-post payment to prove the webhook refactor did not regress: paid → job becomes PENDING_REVIEW and the management-link email still arrives once.
 4. Confirm the Midtrans sandbox/production keys and the fee-split setting on the live merchant account.
 5. Optional lever: restrict `enabled_payments` to QRIS + e-wallets so a flat-fee channel can never make the buyer pay more than the CV costs.
-6. Add the bilingual emails (private link + receipt) and the expired-draft sweep; optionally show `purpose`/`is_free` breakdown on `/admin/payments`.
+6. Add the `purpose`/`is_free` breakdown on `/admin/payments` so CV and free orders are separable from job-post revenue.
+7. Optional: after Google Search Console has crawled `/cv`, check the FAQ rich-result coverage for "bikin cv gratis" / "buat cv gratis" and iterate on the H1/copy if it does not surface.

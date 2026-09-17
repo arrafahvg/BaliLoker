@@ -231,6 +231,7 @@ function SectionHeading({
   if (variant === "modern") {
     return (
       <div
+        className="cv-section-title"
         style={{
           fontSize: "11pt",
           fontWeight: 700,
@@ -247,6 +248,7 @@ function SectionHeading({
   if (variant === "minimal") {
     return (
       <div
+        className="cv-section-title"
         style={{
           fontSize: "10pt",
           fontWeight: 700,
@@ -264,6 +266,7 @@ function SectionHeading({
   }
   return (
     <div
+      className="cv-section-title"
       style={{
         fontSize: "11pt",
         fontWeight: 700,
