@@ -211,8 +211,47 @@ body {
   min-height: 297mm;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 }
+/* Spacing between preview pages is owned by `.cv-page-divider` (the pages are no
+   longer adjacent siblings in the DOM once a divider sits between them). This
+   rule is kept for the case a divider is not rendered — e.g. the single-sheet
+   thumbnails. */
 .cv-page + .cv-page {
   margin-top: 8mm;
+}
+
+/* On-screen page marker ("Halaman 2") between preview pages. Hidden on paper by
+   the `@media print { .no-print }` rule, so the printed output is sheets only.
+   Sizes are in mm on purpose: everything inside `.cv-preview-zoom` is scaled by
+   `zoom`, so mm keeps the divider proportionate to the A4 page at every zoom. */
+.cv-page-divider {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  margin: 5mm 0;
+  font-family: var(--font-sans);
+  font-size: 3.4mm;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.cv-page-divider-line {
+  flex: 1 1 auto;
+  border-top: 0.35mm dashed #cbd5e1;
+}
+.cv-page-divider-label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+/* The phones' preview zooms to 0.34, which would shrink the label to ~4px.
+   Bump the base size so the marker still reads (the dashed line is the primary
+   affordance either way). */
+@media (max-width: 639px) {
+  .cv-page-divider {
+    font-size: 7mm;
+    gap: 2mm;
+    margin: 3mm 0;
+  }
 }
 
 /* Preview scaling. `zoom` (not transform) is used so the surrounding layout

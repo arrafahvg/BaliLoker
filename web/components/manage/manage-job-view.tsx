@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getActivePackages } from "@/lib/repositories/posting";
+import { getPendingPayment } from "@/lib/payment/service";
 import type { JobCategory, JobLocation, JobType, JobPackage } from "@/types/database";
 import type { Lang } from "@/types";
 import { translations } from "@/lib/i18n/translations";
@@ -7,6 +8,7 @@ import { ShieldAlert, Users, FileText, Eye, Download } from "lucide-react";
 import PageHeader from "@/components/layout/page-header";
 import CopyLinkButton from "./copy-link-button";
 import EditJobForm from "./edit-job-form";
+import PaymentPanel from "./payment-panel";
 
 interface Submission {
   id: string; contact_name?: string; contact_email?: string; contact_phone?: string;
@@ -71,6 +73,14 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
   const submission = subs[0] ?? null;
   const payments = submission?.payments ?? [];
   const payment = Array.isArray(payments) ? payments[0] ?? null : null;
+
+  // An unfinished order (the employer closed Midtrans Snap before paying) must
+  // always be resumable from this page — before this, the page only printed
+  // "PENDING_PAYMENT" and there was no payment link anywhere (owner-reported).
+  const pendingPayment =
+    submission && j.status === "PENDING_PAYMENT"
+      ? await getPendingPayment({ submissionId: String(submission.id) })
+      : null;
 
   // Applicants (only exist when the employer enabled apply-via-website).
   let applicants: (Applicant & { cvUrl: string | null })[] = [];
@@ -157,6 +167,15 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
               )}
             </div>
           )}
+
+          {j.status === "PENDING_PAYMENT" ? (
+            <PaymentPanel
+              token={token}
+              submissionId={String(submission?.id ?? "")}
+              resumeUrl={pendingPayment?.resumeUrl ?? null}
+              amountIdr={pendingPayment?.amountIdr ?? payment?.amount_idr ?? null}
+            />
+          ) : null}
 
           <p className="text-center text-xs text-muted-foreground">{t("manage_keep_link")}</p>
 

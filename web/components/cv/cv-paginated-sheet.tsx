@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CvFlow, cvFlowItems, type CvFlowItem } from "@/lib/cv/templates";
+import { useLang } from "@/lib/i18n/context";
 import type { CvData } from "@/lib/cv/resume";
 
 /**
@@ -79,6 +80,7 @@ export default function CvPaginatedSheet({
   onPageCount?: (count: number) => void;
 }) {
   const items = useMemo(() => cvFlowItems(data), [data]);
+  const { t } = useLang();
   const measureRef = useRef<HTMLDivElement | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [pages, setPages] = useState<CvFlowItem[][] | null>(null);
@@ -146,15 +148,28 @@ export default function CvPaginatedSheet({
         : null}
 
       {rendered.map((pageItems, pageIndex) => (
-        <div
-          key={pageIndex}
-          data-cv-page
-          className="cv-sheet cv-page"
-          data-template={data.template}
-          data-page={pageIndex + 1}
-        >
-          <CvFlow items={pageItems} />
-        </div>
+        <Fragment key={pageIndex}>
+          {/* On-screen only: marks where the next printed page begins, so a
+              multi-page CV never looks like one continuous sheet. Hidden on paper
+              (`.no-print`) — the actual page break is `break-after` in print CSS. */}
+          {pageIndex > 0 ? (
+            <div className="cv-page-divider no-print" aria-hidden="true">
+              <span className="cv-page-divider-line" />
+              <span className="cv-page-divider-label">
+                {t("cv_page_divider").replace("{n}", String(pageIndex + 1))}
+              </span>
+              <span className="cv-page-divider-line" />
+            </div>
+          ) : null}
+          <div
+            data-cv-page
+            className="cv-sheet cv-page"
+            data-template={data.template}
+            data-page={pageIndex + 1}
+          >
+            <CvFlow items={pageItems} />
+          </div>
+        </Fragment>
       ))}
     </>
   );

@@ -5,7 +5,7 @@ import { markPaymentPaid } from "@/lib/payment/settle";
 import type { PaymentProvider } from "@/lib/payment/provider";
 import { resolvePackagePricing } from "@/lib/package-promo";
 import { getCvExportPricing } from "@/lib/cv/repository";
-import type { PaymentPurpose } from "@/types/database";
+import type { PaymentPurpose, PaymentStatus } from "@/types/database";
 
 /**
  * Payment orchestration (spec §5–6, §77): owns the payments table and
@@ -26,6 +26,12 @@ export function getProvider(): PaymentProvider {
 
 export interface PaymentInitResult {
   externalId: string;
+  /**
+   * Where to send the customer to pay. For a brand-new order this is a fresh
+   * provider session; for an order that is still PENDING it is the SAME hosted
+   * page reopened, so a buyer who closed the payment tab can always come back
+   * and finish (or change their mind about the amount of progress they made).
+   */
   redirectUrl: string | null;
   configured: boolean;
   /**
@@ -36,6 +42,149 @@ export interface PaymentInitResult {
   paid: boolean;
 }
 
+/** Options shared by both checkout flows. */
+export interface PaymentOptions {
+  /**
+   * "Change payment method": abandon the unfinished provider session and start a
+   * brand-new order. Snap pins the chosen method once it exists (a Virtual
+   * Account number or QRIS code cannot be switched in place), so a new order id
+   * is the only honest way to switch.
+   */
+  restart?: boolean;
+}
+
+/** The payments row shape both flows need to decide resume vs. restart. */
+interface ActivePaymentRow {
+  id: string;
+  external_id: string;
+  provider: string | null;
+  provider_ref: string | null;
+  status: string;
+}
+
+/**
+ * The hosted payment page for an EXISTING session, so an unfinished order is
+ * never a dead end. Rebuilt from `payments.provider_ref` (the Snap token): Snap's
+ * redirect URL is deterministic, which is why this needs no extra column.
+ */
+function resumeUrlFor(payment: { provider: string | null; provider_ref: string | null }): string | null {
+  // Internally-settled (free) orders have no gateway page to reopen.
+  if (!payment.provider || payment.provider === "internal") return null;
+  if (!payment.provider_ref) return null;
+  return getProvider().resumeUrl?.(String(payment.provider_ref)) ?? null;
+}
+
+/**
+ * Abandons an unfinished provider session so the customer can start over with a
+ * different payment method.
+ *
+ * Safety first, money second: the gateway is asked what actually happened before
+ * anything is cancelled. If the payment settled already (webhook delayed or
+ * lost), it is settled locally through the SAME routine the webhook uses instead
+ * of being replaced — a resume/switch action must never charge twice.
+ *
+ * The cancellation itself is best-effort: a session on which no method was
+ * chosen yet cannot be cancelled, and one that already expired does not need to
+ * be (Midtrans also expires it by itself after the 1-day `expiry`).
+ */
+export async function abandonPendingPayment(payment: ActivePaymentRow): Promise<{ settled: boolean }> {
+  const provider = getProvider();
+
+  if (provider.getStatus) {
+    try {
+      const status = await provider.getStatus(payment.external_id);
+      const fraud = (status.fraudStatus ?? "accept").toLowerCase();
+      const moneyArrived =
+        (status.transactionStatus === "settlement" || status.transactionStatus === "capture") &&
+        fraud !== "deny" &&
+        fraud !== "challenge";
+      if (moneyArrived) {
+        await markPaymentPaid(payment.id, {
+          transactionId: status.transactionId ?? null,
+          rawPayload: status.raw ?? { settled_from_resume_check: status.transactionStatus },
+        });
+        return { settled: true };
+      }
+    } catch {
+      // Gateway unreachable — fall through to the best-effort cancel.
+    }
+  }
+
+  try {
+    await provider.cancelPayment?.(payment.external_id);
+  } catch {
+    // Best effort only: the order is abandoned locally either way, and the
+    // gateway also expires it on its own.
+  }
+
+  const { data: cancelled } = await supabaseAdmin
+    .from("payments")
+    .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
+    .eq("id", payment.id)
+    // Never downgrade a row that turned PAID (webhook) since the check above.
+    .eq("status", "PENDING")
+    .select("status")
+    .maybeSingle();
+
+  // The conditional update matched nothing: a webhook settled (or failed) this
+  // payment between our status check and now. If the money arrived, report it as
+  // settled so the caller never starts a second order — a double charge is the
+  // one outcome this whole path exists to prevent.
+  if (!cancelled) {
+    const { data: fresh } = await supabaseAdmin
+      .from("payments")
+      .select("status")
+      .eq("id", payment.id)
+      .maybeSingle();
+    if (fresh?.status === "PAID") return { settled: true };
+  }
+
+  return { settled: false };
+}
+
+export interface PendingPaymentInfo {
+  externalId: string;
+  status: PaymentStatus;
+  amountIdr: number;
+  paymentType: string | null;
+  createdAt: string;
+  /** Hosted page for the SAME order — null when there is nothing to reopen. */
+  resumeUrl: string | null;
+}
+
+/**
+ * The unfinished order for a target, if any — used to render the "finish or
+ * change your payment" panel. Returns null when the order is settled or when the
+ * previous attempt already expired/was cancelled (the customer then simply
+ * starts a fresh order, which is the correct "retry" behaviour).
+ */
+export async function getPendingPayment(
+  target: { submissionId: string } | { cvDocumentId: string },
+): Promise<PendingPaymentInfo | null> {
+  const isCv = "cvDocumentId" in target;
+  const { data } = await supabaseAdmin
+    .from("payments")
+    .select("external_id, status, amount_idr, payment_type, created_at, provider, provider_ref")
+    .eq(isCv ? "cv_document_id" : "submission_id", isCv ? target.cvDocumentId : target.submissionId)
+    .eq("status", "PENDING")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!data) return null;
+  return {
+    externalId: String(data.external_id),
+    status: data.status as PaymentStatus,
+    amountIdr: Number(data.amount_idr),
+    paymentType: (data.payment_type as string | null) ?? null,
+    createdAt: String(data.created_at),
+    resumeUrl: resumeUrlFor({
+      provider: (data.provider as string | null) ?? null,
+      provider_ref: (data.provider_ref as string | null) ?? null,
+    }),
+  };
+}
+
 /**
  * Creates a provider transaction for a submission awaiting payment.
  * When the provider is not configured (local dev), records a PENDING payment
@@ -43,7 +192,8 @@ export interface PaymentInitResult {
  */
 export async function createProviderPayment(
   submissionId: string,
-  baseUrlOverride?: string
+  baseUrlOverride?: string,
+  opts: PaymentOptions = {},
 ): Promise<PaymentInitResult> {
   const { data: submission } = await supabaseAdmin
     .from("job_submissions")
@@ -75,20 +225,45 @@ export async function createProviderPayment(
   }
 
   // Already has an active payment? Reuse it (idempotent re-entry).
-  const { data: existing } = await supabaseAdmin
+  const { data: active } = await supabaseAdmin
     .from("payments")
-    .select("external_id, provider_ref, status")
+    .select("id, external_id, provider, provider_ref, status")
     .eq("submission_id", submissionId)
     .in("status", ["PENDING", "PAID"])
     .maybeSingle();
 
+  let existing: ActivePaymentRow | null = (active as ActivePaymentRow | null) ?? null;
+
+  if (existing) {
+    // Settled — never create a second transaction for the same submission.
+    if (existing.status === "PAID") {
+      return { externalId: existing.external_id, redirectUrl: null, configured: true, paid: true };
+    }
+
+    if (existing.provider_ref) {
+      // A live gateway session exists. Reopen that same page so an employer who
+      // closed the Snap tab still has a payment link (this used to return
+      // `redirectUrl: null` and leave them with no way to pay at all).
+      if (!opts.restart) {
+        const resumeUrl = resumeUrlFor(existing);
+        if (resumeUrl) {
+          return { externalId: existing.external_id, redirectUrl: resumeUrl, configured: true, paid: false };
+        }
+      } else {
+        // "Change payment method": abandon the session whose method is pinned…
+        const abandoned = await abandonPendingPayment(existing);
+        if (abandoned.settled) {
+          return { externalId: existing.external_id, redirectUrl: null, configured: true, paid: true };
+        }
+        // …then fall through to a NEW row + NEW order id (a cancelled order id
+        // cannot be reused at the gateway).
+        existing = null;
+      }
+    }
+  }
+
   let externalId: string;
   if (existing) {
-    if (existing.status === "PAID" || existing.provider_ref) {
-      // Settled, or a live gateway session already exists for this payment —
-      // never create a second transaction for the same submission.
-      return { externalId: existing.external_id, redirectUrl: null, configured: true, paid: existing.status === "PAID" };
-    }
     // Orphaned PENDING row: a previous attempt inserted the record but the
     // gateway session was never created (transient Midtrans failure after the
     // insert). Reuse the SAME external_id and create the session now —
@@ -220,6 +395,7 @@ function zeroTotalPayload(purpose: PaymentPurpose): Record<string, unknown> {
 export async function createCvExportPayment(
   cvDocumentId: string,
   baseUrlOverride?: string,
+  opts: PaymentOptions = {},
 ): Promise<PaymentInitResult> {
   const { data: doc } = await supabaseAdmin
     .from("cv_documents")
@@ -248,23 +424,46 @@ export async function createCvExportPayment(
     return { externalId: settled.externalId, redirectUrl: null, configured: true, paid: true };
   }
 
-  const { data: existing } = await supabaseAdmin
+  const { data: active } = await supabaseAdmin
     .from("payments")
-    .select("external_id, provider_ref, status")
+    .select("id, external_id, provider, provider_ref, status")
     .eq("cv_document_id", cvDocumentId)
     .in("status", ["PENDING", "PAID"])
     .maybeSingle();
 
+  let existing: ActivePaymentRow | null = (active as ActivePaymentRow | null) ?? null;
+
+  if (existing) {
+    // Already bought — never charge twice.
+    if (existing.status === "PAID") {
+      return { externalId: existing.external_id, redirectUrl: null, configured: true, paid: true };
+    }
+
+    if (existing.provider_ref) {
+      // The buyer closed the Snap tab mid-payment: reopen the SAME order so they
+      // get a payment link back (this used to return `redirectUrl: null`, which
+      // the editor surfaced as "could not start payment" — a dead end).
+      if (!opts.restart) {
+        const resumeUrl = resumeUrlFor(existing);
+        if (resumeUrl) {
+          return { externalId: existing.external_id, redirectUrl: resumeUrl, configured: true, paid: false };
+        }
+      } else {
+        // "Change payment method" (e.g. they picked a Virtual Account and want
+        // QRIS instead): abandon the pinned session, then start a fresh order.
+        // A session that actually settled is settled locally instead, so this
+        // can never produce a second charge.
+        const abandoned = await abandonPendingPayment(existing);
+        if (abandoned.settled) {
+          return { externalId: existing.external_id, redirectUrl: null, configured: true, paid: true };
+        }
+        existing = null;
+      }
+    }
+  }
+
   let externalId: string;
   if (existing) {
-    if (existing.status === "PAID" || existing.provider_ref) {
-      return {
-        externalId: existing.external_id,
-        redirectUrl: null,
-        configured: true,
-        paid: existing.status === "PAID",
-      };
-    }
     // Orphaned PENDING row (insert succeeded, session never created) — reuse the
     // same order id so a retry cannot accumulate duplicate payments.
     externalId = existing.external_id;

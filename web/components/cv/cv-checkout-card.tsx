@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Loader2 } from "lucide-react";
+import { Download, ExternalLink, Loader2 } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,7 @@ export default function CvCheckoutCard({
   priceIdr,
   purchased,
   returnedFromPayment,
+  pendingPayment,
 }: {
   token: string;
   /** Current editor payload — sent with the optional email so a purchase can
@@ -43,6 +44,17 @@ export default function CvCheckoutCard({
   purchased: boolean;
   /** True when the URL carries a gateway order id (we just came back). */
   returnedFromPayment: boolean;
+  /**
+   * The buyer's unfinished order, when one exists (they closed the Snap tab
+   * mid-payment). Without this the card used to have nothing to offer and the
+   * order became impossible to finish — see the resume/change-method buttons.
+   */
+  pendingPayment?: {
+    externalId: string;
+    amountIdr: number;
+    /** Hosted page for the SAME order; null when it cannot be reopened. */
+    resumeUrl: string | null;
+  } | null;
 }) {
   const { t } = useLang();
   const router = useRouter();
@@ -53,6 +65,8 @@ export default function CvCheckoutCard({
   const [email, setEmail] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [confirmIncomplete, setConfirmIncomplete] = useState(false);
+  /** Which money action the incomplete-CV dialog is guarding. */
+  const [pendingMode, setPendingMode] = useState<"pay" | "restart">("pay");
   const triesRef = useRef(0);
 
   useEffect(() => {
@@ -71,7 +85,7 @@ export default function CvCheckoutCard({
     window.open(`/cv/${token}/print`, "_blank", "noopener,noreferrer");
   }, [token]);
 
-  const runPay = useCallback(async () => {
+  const runPay = useCallback(async (mode: "pay" | "restart" = "pay") => {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -94,7 +108,7 @@ export default function CvCheckoutCard({
       const res = await fetch(`/api/cv/${token}/order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ turnstileToken }),
+        body: JSON.stringify({ turnstileToken, mode }),
       });
       const json = (await res.json().catch(() => ({}))) as {
         paid?: boolean;
@@ -124,12 +138,13 @@ export default function CvCheckoutCard({
    * Advisory guard before paying/downloading: warn once when obvious sections
    * are still empty, then let the user continue if they really want to.
    */
-  const pay = () => {
+  const pay = (mode: "pay" | "restart" = "pay") => {
     if (missingSections.length) {
       setConfirmIncomplete(true);
+      setPendingMode(mode);
       return;
     }
-    void runPay();
+    void runPay(mode);
   };
 
   // Just returned from the gateway? Poll until the webhook settles the order.
@@ -158,6 +173,9 @@ export default function CvCheckoutCard({
   }, [confirmPaid, paid, returnedFromPayment, token]);
 
   const priceLabel = priceIdr === null ? "" : isFree ? t("cv_free") : formatIDR(priceIdr);
+  /** An unfinished order exists — offer "continue" / "change method" instead of
+   *  a plain buy button that used to dead-end on "could not start payment". */
+  const hasPending = Boolean(pendingPayment);
 
   return (
     <div id="cv-checkout" className="mt-3 rounded-xl border border-border bg-background p-4">
@@ -177,7 +195,9 @@ export default function CvCheckoutCard({
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm text-muted-foreground">{t("cv_unpaid_notice")}</p>
+            <p className="text-sm text-muted-foreground">
+              {hasPending ? t("cv_pay_pending_notice") : t("cv_unpaid_notice")}
+            </p>
             {priceLabel ? (
               <span className="font-heading text-lg font-extrabold text-foreground">{priceLabel}</span>
             ) : null}
@@ -202,15 +222,42 @@ export default function CvCheckoutCard({
             </div>
           ) : null}
 
-          <Button
-            type="button"
-            onClick={pay}
-            disabled={busy || priceIdr === null}
-            className="w-full rounded-full"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            {busy ? t("cv_buy_processing") : isFree ? t("cv_buy_free") : t("cv_buy")}
-          </Button>
+          {hasPending && pendingPayment?.resumeUrl ? (
+            /* Unfinished order: reopen the SAME Snap page (no extra charge), or
+               switch method — which needs a new order because Snap pins the
+               method once one is chosen. */
+            <>
+              <a
+                href={pendingPayment.resumeUrl}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+              >
+                <ExternalLink className="h-4 w-4" />
+                {t("cv_pay_resume")}
+              </a>
+              <p className="text-[11px] text-muted-foreground">{t("cv_pay_resume_hint")}</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => pay("restart")}
+                disabled={busy}
+                className="w-full rounded-full"
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {busy ? t("cv_buy_processing") : t("cv_pay_change")}
+              </Button>
+              <p className="text-[11px] text-muted-foreground">{t("cv_pay_change_hint")}</p>
+            </>
+          ) : (
+            <Button
+              type="button"
+              onClick={() => pay()}
+              disabled={busy || priceIdr === null}
+              className="w-full rounded-full"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {busy ? t("cv_buy_processing") : isFree ? t("cv_buy_free") : t("cv_buy")}
+            </Button>
+          )}
 
           {error ? <p className="text-sm font-medium text-destructive">{error}</p> : null}
           <TurnstileMount containerRef={turnstile.containerRef} />
@@ -223,7 +270,7 @@ export default function CvCheckoutCard({
           onCancel={() => setConfirmIncomplete(false)}
           onConfirm={() => {
             setConfirmIncomplete(false);
-            void runPay();
+            void runPay(pendingMode);
           }}
         />
       ) : null}

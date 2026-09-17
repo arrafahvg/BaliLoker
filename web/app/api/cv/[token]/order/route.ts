@@ -7,9 +7,15 @@ import { headers } from "next/headers";
 /**
  * POST /api/cv/[token]/order — buy the PDF for one CV (docs/BALI_KERJA_CV_MAKER_SPEC.md §6).
  *
+ * Body: { turnstileToken?, mode? } where `mode` is:
+ *   - "pay" (default) — resume the unfinished order, or create one;
+ *   - "restart"       — abandon the unfinished order and start a NEW one, which
+ *                       is how a buyer changes payment method (Snap pins the
+ *                       method once one is chosen).
+ *
  * Responses:
  *   { ok: true, paid: true }                     → order settled, no gateway needed
- *   { ok: true, paid: false, redirectUrl: "..." } → send the buyer to Midtrans Snap
+ *   { ok: true, paid: false, redirectUrl: "..." } → Midtrans Snap (resumed or new)
  *
  * Free / 100%-discount orders are settled server-side without ever calling the
  * payment gateway; the amount always comes from the DB product row, never from
@@ -26,9 +32,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const hdrs = await headers();
   const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
 
-  let body: { turnstileToken?: unknown } = {};
+  let body: { turnstileToken?: unknown; mode?: unknown } = {};
   try {
-    body = (await request.json()) as { turnstileToken?: unknown };
+    body = (await request.json()) as { turnstileToken?: unknown; mode?: unknown };
   } catch {
     // body is optional
   }
@@ -46,7 +52,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const baseUrl = forwardedHost ? `${forwardedProto}://${forwardedHost}` : undefined;
 
   try {
-    const result = await createCvExportPayment(String(doc.id), baseUrl);
+    const result = await createCvExportPayment(String(doc.id), baseUrl, {
+      restart: body.mode === "restart",
+    });
     return NextResponse.json({
       ok: true,
       paid: result.paid,

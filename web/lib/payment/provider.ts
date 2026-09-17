@@ -96,6 +96,16 @@ export interface PaymentProvider {
   /** Optional: provider-side status lookup for reconciliation (§77). */
   getStatus?(externalId: string): Promise<GatewayStatusResult>;
   /**
+   * URL of the hosted payment page for an EXISTING session ref, so a customer
+   * who closed the gateway tab can be sent back to their unfinished payment
+   * instead of being stuck with no link at all.
+   *
+   * Midtrans: the Snap token is permanent for the order, and its redirect URL is
+   * deterministic (`{host}/snap/v4/redirection/{token}`), so it can be rebuilt
+   * from `payments.provider_ref` without storing a second column.
+   */
+  resumeUrl?(providerRef: string): string;
+  /**
    * Provider-side refund for a settled payment (§6, §9, §78).
    * May perform an optional settlement check first.
    */

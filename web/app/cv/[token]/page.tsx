@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CvEditorView from "@/components/cv/cv-editor-view";
 import { getCvDocumentByToken, getCvExportPricing, hasPaidCvPayment, repairCvPurchaseStatus } from "@/lib/cv/repository";
+import { getPendingPayment } from "@/lib/payment/service";
 import { emptyCvData, parseCvData } from "@/lib/cv/resume";
 
 /**
@@ -49,6 +50,10 @@ export default async function CvEditorPage({
     !purchased &&
     (typeof query.order_id === "string" || typeof query.transaction_status === "string");
 
+  // An unfinished order (the buyer closed Snap before paying) must always be
+  // resumable — otherwise "pay" would look like it failed with no way back.
+  const pending = purchased || !row.id ? null : await getPendingPayment({ cvDocumentId: String(row.id) });
+
   return (
     <CvEditorView
       token={token}
@@ -56,6 +61,11 @@ export default async function CvEditorPage({
       purchased={purchased}
       priceIdr={pricing ? pricing.finalPrice : null}
       returnedFromPayment={returnedFromPayment}
+      pendingPayment={
+        pending
+          ? { externalId: pending.externalId, amountIdr: pending.amountIdr, resumeUrl: pending.resumeUrl }
+          : null
+      }
     />
   );
 }

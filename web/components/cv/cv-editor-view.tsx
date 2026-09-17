@@ -25,6 +25,17 @@ import { cn } from "@/lib/utils";
 type SaveState = "idle" | "saving" | "saved" | "error";
 type EditorTab = CvSectionKey | "design";
 
+/**
+ * The buyer's unfinished order, when one exists. Surfaced by the editor page so
+ * the checkout card can offer "continue payment" / "change payment method"
+ * instead of dead-ending an order that was closed mid-payment.
+ */
+export interface CvPendingPayment {
+  externalId: string;
+  amountIdr: number;
+  resumeUrl: string | null;
+}
+
 /** Design tab: template, accent colour, document language, section order, private link. */
 function DesignSection({
   data,
@@ -132,6 +143,7 @@ function PreviewPane({
   token,
   priceIdr,
   returnedFromPayment,
+  pendingPayment,
   onChange,
 }: {
   data: CvData;
@@ -139,6 +151,7 @@ function PreviewPane({
   token: string;
   priceIdr: number | null;
   returnedFromPayment: boolean;
+  pendingPayment?: CvPendingPayment | null;
   onChange: (next: CvData) => void;
 }) {
   const { t } = useLang();
@@ -193,6 +206,7 @@ function PreviewPane({
         priceIdr={priceIdr}
         purchased={purchased}
         returnedFromPayment={returnedFromPayment}
+        pendingPayment={pendingPayment}
       />
     </div>
   );
@@ -204,6 +218,7 @@ export default function CvEditorView({
   purchased,
   priceIdr,
   returnedFromPayment,
+  pendingPayment,
 }: {
   token: string;
   initialData: CvData;
@@ -212,6 +227,8 @@ export default function CvEditorView({
   priceIdr: number | null;
   /** True when the URL carries a gateway order id — poll for confirmation. */
   returnedFromPayment: boolean;
+  /** Unfinished order (Snap closed mid-payment) — resume or change method. */
+  pendingPayment?: CvPendingPayment | null;
 }) {
   const [data, setData] = useState<CvData>(initialData);
   const [tab, setTab] = useState<EditorTab>("summary");
@@ -340,6 +357,7 @@ export default function CvEditorView({
               token={token}
               priceIdr={priceIdr}
               returnedFromPayment={returnedFromPayment}
+              pendingPayment={pendingPayment}
               onChange={setData}
             />
           </div>

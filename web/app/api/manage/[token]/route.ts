@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getPendingPayment } from "@/lib/payment/service";
 import { parseJobBody, resolveTaxonomies } from "@/lib/job-validation";
 
 /**
@@ -35,6 +36,12 @@ export async function GET(
   const submission = job.job_submissions?.[0] ?? null;
   const payment = submission?.payments?.[0] ?? null;
 
+  // An unfinished order always has a reopenable payment link: a closed Snap tab
+  // must never leave the employer without a way to pay (§6, §13).
+  const pending = submission?.id
+    ? await getPendingPayment({ submissionId: String(submission.id) })
+    : null;
+
   return NextResponse.json({
     ok: true,
     job: {
@@ -58,7 +65,13 @@ export async function GET(
       contactPhone: submission?.contact_phone ?? "",
     },
     payment: payment
-      ? { status: payment.status, amountIdr: payment.amount_idr, externalId: payment.external_id }
+      ? {
+          status: payment.status,
+          amountIdr: payment.amount_idr,
+          externalId: payment.external_id,
+          /** Hosted page for the unfinished order (null once settled). */
+          resumeUrl: pending?.resumeUrl ?? null,
+        }
       : null,
     submissionId: submission?.id ?? null,
   });

@@ -3,11 +3,18 @@ import { createProviderPayment } from "@/lib/payment/service";
 
 /**
  * POST /api/payments/create — start payment for a submission (spec §5–6, §13).
- * Body: { submissionId, managementToken }
+ * Body: { submissionId, managementToken, mode? }
+ *
+ * `mode`:
+ *   - "pay" (default) — resume an unfinished order or create one;
+ *   - "restart"       — abandon the unfinished order and start a NEW one, which
+ *                       is how an employer changes payment method (Snap pins the
+ *                       method once chosen, e.g. a Virtual Account number).
+ *
  * Returns the provider redirect URL (Midtrans Snap) when configured.
  */
 export async function POST(request: NextRequest) {
-  let body: { submissionId?: string; managementToken?: string };
+  let body: { submissionId?: string; managementToken?: string; mode?: string };
   try {
     body = await request.json();
   } catch {
@@ -19,6 +26,7 @@ export async function POST(request: NextRequest) {
   if (!submissionId || !managementToken) {
     return NextResponse.json({ error: "MISSING_FIELDS" }, { status: 400 });
   }
+  const restart = body.mode === "restart";
 
   // Ownership check: the caller must hold the private management token (§14).
   const { supabaseAdmin } = await import("@/lib/supabase/admin");
@@ -41,7 +49,7 @@ export async function POST(request: NextRequest) {
     const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
     const baseUrl = forwardedHost ? `${forwardedProto}://${forwardedHost}` : undefined;
 
-    const result = await createProviderPayment(submissionId, baseUrl);
+    const result = await createProviderPayment(submissionId, baseUrl, { restart });
     return NextResponse.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : "UNKNOWN";

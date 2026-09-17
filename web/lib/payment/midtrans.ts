@@ -124,6 +124,15 @@ export const midtransProvider: PaymentProvider = {
     return { redirectUrl: data.redirect_url, providerRef: data.token };
   },
 
+  /**
+   * Rebuild the hosted Snap page for an existing token. Snap's redirect URL is
+   * deterministic, so a customer who closed the payment tab can be handed the
+   * same (still valid) page again — the alternative was "no link at all".
+   */
+  resumeUrl(providerRef: string): string {
+    return `${host()}/snap/v4/redirection/${providerRef}`;
+  },
+
   async parseWebhook(rawBody: string): Promise<NormalizedWebhook> {
     const payload = JSON.parse(rawBody) as Record<string, string>;
 
