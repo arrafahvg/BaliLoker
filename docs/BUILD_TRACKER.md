@@ -28,6 +28,18 @@ Owner-reported items after the CV download paywall + resumable/changeable paymen
 File set changed (CV): `app/cv/[token]/print/page.tsx` (entitlement unchanged), `components/cv/cv-print-view.tsx`, `components/cv/cv-checkout-card.tsx`, `app/globals.css`, `app/api/cv/[token]/status/route.ts` (added POST), `lib/i18n/translations.ts`. Job flow: `lib/payment/reconcile.ts` (new), `app/api/manage/[token]/payment/status/route.ts` (new), `components/manage/manage-job-view.tsx`, `components/manage/payment-panel.tsx`, `components/manage/payment-status-check.tsx` (new), `app/api/manage/[token]/route.ts`. Verify on staging end-to-end (gateway-side) before promoting to production.
 
 ---
+
+## CV Maker: page divider + print bottom margin — real root cause (2026-09-17 follow-up)
+
+Re-examined after the owner reported the divider still missing in the editor preview and pages 1–2 printing with **no bottom margin** even with Margins "None" (they were right that it wasn't the dialog). Root cause was a dead code path, not CSS: `CvPaginatedSheet.measureAndPack()` selects `[data-cv-item]` and bails (falling back to a single page `[items]`) when the count doesn't match `items.length` — but `CvFlow` never rendered `data-cv-item`, so the count was always `0` and **pagination never ran**. Consequence: the editor preview showed one continuous sheet (no divider), and printing that single `height:296mm` sheet overflowed → the browser fragmented it with no margins (no bottom margin on pages 1/2).
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | Editor preview: no "Halaman N / Page N" divider | DONE (fix) | `CvFlow` now emits `data-cv-item` on each item wrapper (`lib/cv/templates.tsx`), so the measurement count equals `items.length`, `packIntoPages` runs, and multiple `.cv-page` sheets with a `.cv-page-divider` between them render. |
+| 2 | Print: no bottom margin on pages 1–2 | DONE (fix) | Same root cause: the one-`page` fallback sheet overflowed the fixed 296mm print box. With pagination working each sheet holds ≤261mm content inside the 296mm border-box, restoring the 14mm bottom padding on every page. |
+| 3 | Validation | PASS | `npx tsc --noEmit` clean; `npx eslint` clean on `templates.tsx` + `cv-paginated-sheet.tsx`; `npm run build` success. Verify on a deployed build: a multi-page CV must show the divider in the editor and print pages 1..N each with a 14mm bottom margin. |
+
+---
 ## Fix: /jobs search — retyping a keyword then pressing Enter did nothing (2026-09-16)
 
 | # | Item | Status | Note |

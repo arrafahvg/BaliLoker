@@ -464,6 +464,7 @@ export function CvFlow({ items }: { items: CvFlowItem[] }) {
       {items.map((item) => (
         <div
           key={item.key}
+          data-cv-item
           className="cv-flow-item"
           style={item.kind === "heading" ? { paddingTop: "12px" } : undefined}
         >
