@@ -9,9 +9,40 @@
 
 ---
 
+---
+
 ## On staging — PENDING production promotion
 
-*(All pending entries promoted to production — empty: cf1ce9c, ae44f31, 538416b pushed to `main` 2026-09-15.)*
+### 2026-09-17 — CV Maker phase 2 + free-checkout engine + print fix + SEO
+
+**Branch `CV-Maker` merged into `staging`.**
+Commits: `73e21b3` (Vercel production deploys disabled for `main`), `b608b0e` (CV Maker phase 1),
+`c27b633` (free / 100% discount checkout that bypasses the payment gateway),
+plus the phase-2 + print-fix + SEO commit.
+
+What changed:
+
+- **CV Maker (new product):** `/cv` landing, `/cv/[token]` private editor (no accounts — private
+  token), `/cv/[token]/print`, `POST /api/cv`, `PATCH /api/cv/[token]`,
+  `POST /api/cv/[token]/order`, `GET /api/cv/[token]/status`. 3 ATS-safe templates, bilingual
+  generated document, autosave, live A4 preview.
+- **Payments:** `payments` generalised with `purpose` (job_post | cv_export) + `cv_document_id`;
+  `lib/payment/settle.ts` is now the single settlement routine shared by the webhook and the
+  zero-total path.
+- **Free / 100% discount checkout:** when the DB-resolved total is 0 the order is settled inside the
+  app and Midtrans is never called. Applies to job posts **and** CVs.
+- **Admin:** `/admin/packages` gains a CV Maker product card (price, promo, 100%/0 = free).
+- **Print fix:** `@page` margins + normal flow (multi-page CVs now paginate).
+- **SEO:** `/cv` in the sitemap (priority 0.8), keyword-targeted metadata, FAQPage + WebApplication JSON-LD.
+
+⚠️ **Required before this works on staging:** run
+`web/supabase/migrations/018_cv_maker.sql` **then** `019_free_checkout.sql` against the **staging**
+Supabase project (`zkmlflyxgrvplvfqwvpp`). Without them `/cv` renders but creating a CV fails and the
+CV price stays hidden.
+
+⚠️ **Do NOT promote to production until origin/main receives this** — production is Cloudflare
+(`bali-kerja.com`) and must get the same migrations applied to the production Supabase project
+(`gahusuyqowyruuxinbcl`) in the same order.
 
 ---
 

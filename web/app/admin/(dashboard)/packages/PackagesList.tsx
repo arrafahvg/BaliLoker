@@ -261,8 +261,11 @@ export default function PackagesList({ packages }: { packages: PackageRow[] }) {
                 <label htmlFor="promoPercent" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">
                   Promo discount % (optional)
                 </label>
-                <Input id="promoPercent" name="promoPercent" type="number" min="1" max="99" placeholder="e.g. 20 — leave empty for none" defaultValue={modal.type === "edit" && modal.pkg.promoPercent != null ? modal.pkg.promoPercent : ""} />
-                <p className="mt-1 text-[11px] text-muted-foreground">Discount 1-99%. If both are set, the promo price wins.</p>
+                <Input id="promoPercent" name="promoPercent" type="number" min="1" max="100" placeholder="e.g. 20 — leave empty for none" defaultValue={modal.type === "edit" && modal.pkg.promoPercent != null ? modal.pkg.promoPercent : ""} />
+                <p className="mt-1 text-[11px] text-muted-foreground">Discount 1-100% (100 = free — the employer then pays nothing and no payment gateway is used). If both are set, the promo price wins.</p>
+              </div>
+              <div className="col-span-2 rounded-lg border border-border bg-secondary/40 px-3 py-2 text-[11px] text-muted-foreground">
+                Set the price to <strong>0</strong> (or a 100% promo) to make this package free. Free checkouts are settled internally — Midtrans is never called.
               </div>
               <div>
                 <label htmlFor="featuredDays" className="text-xs uppercase tracking-wide text-muted-foreground block mb-1">Featured days</label>

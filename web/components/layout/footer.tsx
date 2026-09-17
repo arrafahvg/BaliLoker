@@ -48,6 +48,7 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
               <li><Link className="hover:text-primary" href="/jobs">{t("nav_jobs")}</Link></li>
               <li><Link className="hover:text-primary" href="/categories">{t("nav_categories")}</Link></li>
+              <li><Link className="hover:text-primary" href="/cv">{t("nav_cv")}</Link></li>
               <li><Link className="hover:text-primary" href="/post-job">{t("nav_post")}</Link></li>
               <li><Link className="hover:text-primary" href="/pricing">{t("nav_pricing")}</Link></li>
               <li><Link className="hover:text-primary" href="/about">{t("nav_about")}</Link></li>

@@ -176,9 +176,16 @@ export interface JobSubmission {
   created_at: string;
 }
 
+/** What a payment was collected for (migration 018 — one money table, §5–6/§77). */
+export type PaymentPurpose = "job_post" | "cv_export";
+
 export interface Payment {
   id: string;
-  submission_id: string;
+  /** Set for job-post payments; NULL for CV purchases (exactly one target). */
+  submission_id: string | null;
+  purpose: PaymentPurpose;
+  /** Set for CV purchases; NULL for job-post payments (exactly one target). */
+  cv_document_id: string | null;
   provider: string;
   external_id: string;
   provider_ref: string | null;
@@ -242,6 +249,45 @@ export interface CmsPage {
   updated_at: string;
 }
 
+export interface CvProduct {
+  id: string;
+  code: string;
+  price_idr: number;
+  tagline: string;
+  features: string[];
+  is_active: boolean;
+  sort_order: number;
+  /** Optional discounted price (must be < price_idr) — migration 018. */
+  promo_price_idr: number | null;
+  /** Optional discount percentage 1-99 — migration 018. */
+  promo_percent: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Lifecycle of a CV document (migration 018). */
+export type CvDocumentStatus = "DRAFT" | "SAVED" | "PURCHASED";
+
+/**
+ * One CV, reached only through its private token URL (no job-seeker accounts).
+ * `data` is the structured resume JSON described in docs/BALI_KERJA_CV_MAKER_SPEC.md.
+ */
+export interface CvDocument {
+  id: string;
+  private_token: string;
+  status: CvDocumentStatus;
+  data: Record<string, unknown>;
+  template_code: string;
+  lang: "id" | "en";
+  accent_color: string;
+  contact_email: string | null;
+  export_count: number;
+  last_export_at: string | null;
+  purchased_at: string | null;
+  created_at: string;
+  updated_at: string;
+  expires_at: string;
+}
 export interface AuditLog {
   id: string;
   admin_id: string | null;
