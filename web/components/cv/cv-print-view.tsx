@@ -64,6 +64,9 @@ export default function CvPrintView({ token, data }: { token: string; data: CvDa
             <li>{t("cv_print_step2")}</li>
             <li>{t("cv_print_step3")}</li>
           </ol>
+          <p className="mt-3 rounded-md bg-emerald-50/60 border border-emerald-100/70 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-900/25 dark:border-emerald-800/50 dark:text-emerald-200">
+            {t("cv_print_edit_note")}
+          </p>
         </section>
       </div>
 
