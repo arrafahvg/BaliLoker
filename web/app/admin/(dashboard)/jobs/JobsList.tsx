@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical, Flag, Plus, Copy } from "lucide-react";
+import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical, Flag, Plus, Copy, Download, Upload, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -148,13 +148,85 @@ export default function JobsList({
     setMenuPos(null);
   };
 
+  // --- xlsx import/export -------------------------------------------------
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importResult, setImportResult] = useState<{ created: number; failed: { row: number; error: string }[] } | null>(null);
+  const [importError, setImportError] = useState("");
+
+  const exportHref = (() => {
+    const p = new URLSearchParams();
+    if (currentStatus) p.set("status", currentStatus);
+    if (currentSearch) p.set("search", currentSearch);
+    const q = p.toString();
+    return `/admin/jobs/export${q ? `?${q}` : ""}`;
+  })();
+
+  const handleImportFile = async (file: File | undefined) => {
+    if (!file) return;
+    setImportBusy(true);
+    setImportError("");
+    setImportResult(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/admin/jobs/import", { method: "POST", body });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        created?: number;
+        failed?: { row: number; error: string }[];
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        setImportError(json.error ? `Import failed: ${json.error}` : "Import failed. Please try again.");
+      } else {
+        setImportResult({ created: json.created ?? 0, failed: json.failed ?? [] });
+        router.refresh();
+      }
+    } catch {
+      setImportError("Import failed. Please try again.");
+    } finally {
+      setImportBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
   // The job whose action menu is currently open (used by the fixed overlay).
   const activeJob = jobs.find((j) => j.id === openDropdown);
 
   return (
     <>
       <PageHeader title="Job Management" subtitle={`Total: ${totalCount} jobs`}>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={exportHref}
+            download
+            className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
+          >
+            <Download className="h-4 w-4" /> Export (.xlsx)
+          </a>
+          <a
+            href="/admin/jobs/template"
+            download="jobs-import-template.xlsx"
+            className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
+          >
+            <FileSpreadsheet className="h-4 w-4" /> Template (.xlsx)
+          </a>
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={importBusy}
+            className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary disabled:opacity-60"
+          >
+            <Upload className="h-4 w-4" /> {importBusy ? "Importing…" : "Import (.xlsx)"}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="hidden"
+            onChange={(e) => void handleImportFile(e.target.files?.[0])}
+          />
           <Link href="/admin/jobs/new" className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
             <Plus className="h-4 w-4" /> New Job
           </Link>
@@ -167,6 +239,31 @@ export default function JobsList({
           </form>
         </div>
       </PageHeader>
+      {(importResult || importError) && (
+        <div className="container-page pt-4">
+          <div className="rounded-xl border border-border bg-card p-4">
+            {importError ? (
+              <p className="text-sm font-medium text-destructive">{importError}</p>
+            ) : importResult ? (
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-foreground">
+                  Import selesai: {importResult.created} dibuat sebagai DRAFT
+                  {importResult.failed.length ? `, ${importResult.failed.length} gagal` : ""}.
+                </p>
+                {importResult.failed.length > 0 && (
+                  <ul className="max-h-40 space-y-1 overflow-auto text-xs text-muted-foreground">
+                    {importResult.failed.map((f) => (
+                      <li key={f.row}>
+                        Baris {f.row}: {f.error}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
       <main className="container-page py-8">
         <div className="flex flex-wrap gap-2 mb-6">
           <Button variant={currentStatus === "" ? "default" : "outline"} size="sm" onClick={() => handleStatusFilter("")}>All ({totalCount})</Button>

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CvEditorView from "@/components/cv/cv-editor-view";
-import { getCvDocumentByToken, getCvExportPricing, hasPaidCvPayment, repairCvPurchaseStatus } from "@/lib/cv/repository";
+import CvExpiredView from "@/components/cv/cv-expired-view";
+import { getCvDocumentByToken, getCvExportPricing, hasPaidCvPayment, isCvAccessExpired, repairCvPurchaseStatus } from "@/lib/cv/repository";
 import { getPendingPayment } from "@/lib/payment/service";
 import { emptyCvData, parseCvData } from "@/lib/cv/resume";
 
@@ -28,6 +29,12 @@ export default async function CvEditorPage({
   const query = await searchParams;
   const row = await getCvDocumentByToken(token);
   if (!row) notFound();
+
+  // Paid access window (migration 021): an expired link renders the expired
+  // state instead of the editor — the row is kept, only access is blocked.
+  if (isCvAccessExpired(row)) {
+    return <CvExpiredView expiredAt={String(row.access_expires_at ?? "")} />;
+  }
 
   // Same self-healing entitlement as the print route: a CV with a settled
   // payment is treated as purchased even if an older autosave bug downgraded
@@ -61,6 +68,7 @@ export default async function CvEditorPage({
       purchased={purchased}
       priceIdr={pricing ? pricing.finalPrice : null}
       returnedFromPayment={returnedFromPayment}
+      accessExpiresAt={row.access_expires_at ?? null}
       pendingPayment={
         pending
           ? { externalId: pending.externalId, amountIdr: pending.amountIdr, resumeUrl: pending.resumeUrl }

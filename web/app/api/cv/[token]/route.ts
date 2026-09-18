@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { parseCvData, isEmail } from "@/lib/cv/resume";
-import { getCvDocumentByToken, isValidCvToken, saveCvDocument } from "@/lib/cv/repository";
+import { getCvDocumentByToken, isCvAccessExpired, isValidCvToken, saveCvDocument } from "@/lib/cv/repository";
 
 /**
  * PATCH /api/cv/[token] — autosave a CV draft (docs/BALI_KERJA_CV_MAKER_SPEC.md §4).
@@ -40,6 +40,12 @@ function bad(message: string, status = 400) {
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!isValidCvToken(token)) return bad("CV_NOT_FOUND", 404);
+
+  // Paid access window (migration 021): expired links are read-only at the API
+  // level too — the editor UI gates first, this is the enforcement.
+  const existingDoc = await getCvDocumentByToken(token);
+  if (!existingDoc) return bad("CV_NOT_FOUND", 404);
+  if (isCvAccessExpired(existingDoc)) return bad("CV_ACCESS_EXPIRED", 410);
 
   // Read as text first so an oversized body is rejected before JSON.parse.
   const raw = await request.text();

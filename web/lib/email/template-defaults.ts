@@ -35,11 +35,13 @@ export const BUILTIN_TEMPLATES: Record<string, EmailTemplate> = {
 <p>Terima kasih! Pembayaran Anda sudah kami terima dan CV Anda di <strong>{{site_name}}</strong> siap diunduh sebagai PDF.</p>
 <p><a href="{{cv_url}}">{{cv_url}}</a></p>
 <p>Simpan email ini: tautan di atas adalah <strong>satu-satunya</strong> cara membuka dan mengedit CV Anda (tidak ada akun). Buka tautannya kapan saja, lalu klik <strong>Unduh PDF</strong> dan pilih “Simpan sebagai PDF”.</p>
+<p>Tautan ini aktif <strong>30 hari</strong> setelah pembayaran (sampai {{access_until}}). Setelah itu tautan berhenti berfungsi — Anda perlu membuat CV baru dan membayar lagi.</p>
 <p>Terima kasih,<br />Tim {{site_name}}</p>`,
     bodyEn: `<p>Hello,</p>
 <p>Thank you! We have received your payment and your CV on <strong>{{site_name}}</strong> is ready to download as a PDF.</p>
 <p><a href="{{cv_url}}">{{cv_url}}</a></p>
 <p>Keep this email: the link above is the <strong>only</strong> way to open and edit your CV (there is no account). Open it any time, then click <strong>Download PDF</strong> and choose “Save as PDF”.</p>
+<p>This link stays active for <strong>30 days</strong> after payment (until {{access_until}}). After that the link stops working — you will need to create a new CV and pay again.</p>
 <p>Thank you,<br />The {{site_name}} Team</p>`,
   },
   job_manage_link: {
@@ -93,7 +95,7 @@ export const TEMPLATE_META: Record<string, { label: string; description: string;
   cv_export_ready: {
     label: "CV download ready",
     description: "Sent to the CV owner once their payment settles, with the private link to download and edit the CV.",
-    placeholders: ["{{cv_url}}", "{{site_name}}"],
+    placeholders: ["{{cv_url}}", "{{site_name}}", "{{access_until}}"],
   },
   job_manage_link: {
     label: "Job management link",
@@ -120,6 +122,8 @@ export const SAMPLE_VARS: TemplateVars = {
   requester_note: "Mohon perbaiki deskripsi lowongan dan cantumkan rentang gaji yang wajar.",
   contact_name: "Pemberi Kerja",
   site_name: "BaliKerja",
+  cv_url: "https://balikerja.id/cv/contoh-token-12345",
+  access_until: "18 Okt 2026",
 };
 
 /** Replace {{placeholders}}; unknown vars become empty strings. */

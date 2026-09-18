@@ -11,6 +11,18 @@
 
 ---
 
+## CV paid access expiry (30 days) + /admin/jobs xlsx import/export (2026-09-18)
+
+| # | Item | Status | Note |
+|---|------|--------|------|
+| 1 | CV paid link expires after 30 days (access block, NOT delete) | DONE | New nullable `cv_documents.access_expires_at` (migration `021_cv_access_expiry.sql`: backfills existing PURCHASED rows to `GREATEST(purchased_at,now())+30d` so nobody expires retroactively). `markPaymentPaid()` + `repairCvPurchaseStatus()` stamp `purchased_at+30d` on every CV settle (paid + free). Gates: `app/cv/[token]/page.tsx` + `print/page.tsx` render new `CvExpiredView`; `PATCH /api/cv/[token]` + `POST /api/cv/[token]/photo` return `CV_ACCESS_EXPIRED` 410. Fail-open on NULL (drafts / pre-migration rows never locked out). |
+| 2 | Expiry communicated to buyers | DONE | Editor: persistent `AccessBanner` under toolbar ("Aktif sampai {date} · {n} hari lagi", amber <7d) + `cv_access_terms` line in checkout card + `cv_access_until` under paid state; landing: new FAQ Q5 (`cv_faq_q5/a5`, FAQ_COUNT 4→5, JSON-LD follows); purchase email `cv_export_ready` gains `{{access_until}}` line (id+en) + placeholder meta + sample var. All bilingual id/en. |
+| 3 | /admin/jobs Export + Template (.xlsx) | DONE | `GET /admin/jobs/export?status=&search=` (respects current filters, cap 2000) + `GET /admin/jobs/template` (example row + live Reference sheet of category/type/regency+areas/package codes). Both `requireAdmin("jobs")`, `Content-Disposition: attachment`. New `xlsx` dependency in `web/package.json`. |
+| 4 | /admin/jobs Import (.xlsx → DRAFT) | DONE | `POST /admin/jobs/import` (FormData file, 5MB cap, 200 rows/file cap): per-row `parseJobBody` + `resolveTaxonomies` (same boundary as /admin/jobs/new) → `DRAFT` insert + `audit_logs/CREATE_JOB (via: xlsx_import)` per row. Partial success with per-row error table ("Baris N: …"). Shared pure mapping in `lib/admin/jobs-xlsx.ts`. `JobsList.tsx` header gains Export/Template/Import buttons + result panel. |
+| 5 | Validation | PASS (build) / PENDING (live) | `npx tsc --noEmit` 0 errors; eslint 0 errors on all touched files; `npm run build` success (new `/admin/jobs/export`, `/admin/jobs/import`, `/admin/jobs/template` routes in table). xlsx round-trip verified in node (write→parse). PENDING: run migration 021 on staging + prod Supabase; live walkthrough (pay → expiry banner/email date → spoof expiry → expired page → import/export round-trip). |
+
+---
+
 ## CV Maker post-payment UX + job-payment status fixes (2026-09-17)
 
 Owner-reported items after the CV download paywall + resumable/changeable payments shipped. All validation below: `npx tsc --noEmit` clean, `npx eslint .` 0 errors, `npm run build` success (new `/api/manage/[token]/payment/status` route compiled). Print geometry of item 3 was proven with a throwaway headless-Edge harness in `%TEMP%`.

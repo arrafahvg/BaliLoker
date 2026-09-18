@@ -284,6 +284,8 @@ export interface CvDocument {
   export_count: number;
   last_export_at: string | null;
   purchased_at: string | null;
+  /** Paid access window: purchased_at + 30 days (migration 021). NULL = no window. */
+  access_expires_at: string | null;
   created_at: string;
   updated_at: string;
   expires_at: string;

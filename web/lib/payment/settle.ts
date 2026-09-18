@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { newCvAccessExpiry } from "@/lib/cv/repository";
 import { sendManageLinkEmail, sendCvExportReadyEmail } from "@/lib/email/notifications";
 
 /**
@@ -11,7 +12,7 @@ import { sendManageLinkEmail, sendCvExportReadyEmail } from "@/lib/email/notific
  *
  * Effects by product (`payments.purpose`):
  *   - `job_post`   → job PENDING_PAYMENT → PENDING_REVIEW, then the management-link email
- *   - `cv_export`  → cv_documents → PURCHASED (+ purchased_at)
+ *   - `cv_export`  → cv_documents → PURCHASED (+ purchased_at, + 30-day access_expires_at)
  *
  * Idempotent: re-settling the same payment rewrites the same values, the job
  * transition is guarded by `.eq("status", "PENDING_PAYMENT")`, and the
@@ -55,9 +56,10 @@ export async function markPaymentPaid(paymentId: string, opts: SettlePaymentOpti
 
   if (payment.purpose === "cv_export") {
     if (payment.cv_document_id) {
+      // Starts (or restarts) the 30-day paid access window (migration 021).
       await supabaseAdmin
         .from("cv_documents")
-        .update({ status: "PURCHASED", purchased_at: now, updated_at: now })
+        .update({ status: "PURCHASED", purchased_at: now, updated_at: now, access_expires_at: newCvAccessExpiry(now) })
         .eq("id", payment.cv_document_id);
 
       // Deliver the private link (§37). For a free/zero-total order this email is

@@ -174,12 +174,26 @@ const CV_EXPORT_KEY = "cv_export_ready";
 interface CvExportPayload {
   cv_token: string;
   cv_url: string;
+  access_until: string;
+}
+
+/** "18 Okt 2026"-style label for the paid access window in the email. */
+function formatAccessUntil(iso: string | null): string {
+  if (!iso) return "";
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  try {
+    return new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  } catch {
+    return "";
+  }
 }
 
 function renderCvExportReadyEmail(payload: CvExportPayload) {
   return buildEmail(CV_EXPORT_KEY, "id", {
     cv_url: payload.cv_url,
     site_name: "BaliKerja",
+    access_until: payload.access_until,
   });
 }
 
@@ -195,7 +209,7 @@ export async function sendCvExportReadyEmail(cvDocumentId: string): Promise<Mana
   try {
     const { data: doc } = await supabaseAdmin
       .from("cv_documents")
-      .select("id, private_token, contact_email")
+      .select("id, private_token, contact_email, access_expires_at")
       .eq("id", cvDocumentId)
       .maybeSingle();
     if (!doc) return { status: "SKIPPED", error: "CV_NOT_FOUND" };
@@ -221,7 +235,11 @@ export async function sendCvExportReadyEmail(cvDocumentId: string): Promise<Mana
     const origin = await getSiteOrigin();
     if (!origin) return { status: "FAILED", error: "SITE_ORIGIN_UNRESOLVED" };
 
-    const payload: CvExportPayload = { cv_token: token, cv_url: `${origin}/cv/${token}` };
+    const payload: CvExportPayload = {
+      cv_token: token,
+      cv_url: `${origin}/cv/${token}`,
+      access_until: formatAccessUntil(doc.access_expires_at ? String(doc.access_expires_at) : null),
+    };
 
     let rowId: string;
     if (existing?.id) {

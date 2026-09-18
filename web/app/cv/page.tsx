@@ -43,7 +43,7 @@ const KEYWORDS = [
   "cv bali",
 ];
 
-const FAQ_COUNT = 4;
+const FAQ_COUNT = 5;
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang: Lang = (await cookies()).get("balikerja_lang")?.value === "en" ? "en" : "id";

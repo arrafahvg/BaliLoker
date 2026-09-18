@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import CvPrintView from "@/components/cv/cv-print-view";
-import { getCvDocumentByToken, hasPaidCvPayment, recordCvExport, repairCvPurchaseStatus } from "@/lib/cv/repository";
+import CvExpiredView from "@/components/cv/cv-expired-view";
+import { getCvDocumentByToken, hasPaidCvPayment, isCvAccessExpired, recordCvExport, repairCvPurchaseStatus } from "@/lib/cv/repository";
 import { emptyCvData, parseCvData } from "@/lib/cv/resume";
 
 /**
@@ -26,6 +27,12 @@ export default async function CvPrintPage({ params }: { params: Promise<{ token:
   const { token } = await params;
   const row = await getCvDocumentByToken(token);
   if (!row) notFound();
+
+  // Paid access window (migration 021): expired links cannot download either —
+  // otherwise the editor gate alone would not stop post-expiry reuse.
+  if (isCvAccessExpired(row)) {
+    return <CvExpiredView expiredAt={String(row.access_expires_at ?? "")} />;
+  }
 
   // Entitlement (spec §6): the PDF IS the product, so an unpaid CV is sent back
   // to the editor instead of being exportable. This is the actual paywall — the

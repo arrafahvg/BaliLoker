@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getCvDocumentByToken } from "@/lib/cv/repository";
+import { getCvDocumentByToken, isCvAccessExpired } from "@/lib/cv/repository";
 import { CvPhotoError, removeCvPhoto, uploadCvPhoto } from "@/lib/cv/photo";
 
 /**
@@ -37,6 +37,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { token } = await params;
   const doc = await getCvDocumentByToken(token);
   if (!doc) return bad("CV_NOT_FOUND", 404);
+  // Paid access window (migration 021): expired links cannot upload either.
+  if (isCvAccessExpired(doc)) return bad("CV_ACCESS_EXPIRED", 410);
   if (rateLimited(token)) return bad("RATE_LIMITED", 429);
 
   let form: FormData;

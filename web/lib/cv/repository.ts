@@ -15,6 +15,29 @@ import { resolvePackagePricing } from "@/lib/package-promo";
 
 export const CV_PRODUCT_CODE = "CV_EXPORT";
 
+/** Paid access window: 30 fixed days from settlement (migration 021). */
+export const CV_ACCESS_DAYS = 30;
+
+/**
+ * True when a CV row's paid access window has passed. NULL/absent
+ * `access_expires_at` means "no window" (draft, or pre-migration row not yet
+ * re-settled) and is treated as UNEXPIRED (fail-open — never lock a buyer out
+ * on missing data).
+ */
+export function isCvAccessExpired(row: { access_expires_at?: string | null } | null | undefined): boolean {
+  if (!row?.access_expires_at) return false;
+  const t = Date.parse(String(row.access_expires_at));
+  if (!Number.isFinite(t)) return false;
+  return t < Date.now();
+}
+
+/** access_expires_at timestamp for a settlement happening right now. */
+export function newCvAccessExpiry(nowIso?: string): string {
+  const base = nowIso ? Date.parse(nowIso) : Date.now();
+  const t = Number.isFinite(base) ? base : Date.now();
+  return new Date(t + CV_ACCESS_DAYS * 86_400_000).toISOString();
+}
+
 /** Tokens are 24 random bytes hex-encoded (48 chars). Validate before querying. */
 export function isValidCvToken(token: string): boolean {
   return /^[0-9a-f]{32,64}$/i.test(token);
@@ -48,7 +71,7 @@ export async function getCvDocumentByToken(token: string) {
   if (!isValidCvToken(token)) return null;
   const { data } = await supabaseAdmin
     .from("cv_documents")
-    .select("id, private_token, status, data, template_code, lang, accent_color, contact_email, created_at, updated_at")
+    .select("id, private_token, status, data, template_code, lang, accent_color, contact_email, access_expires_at, created_at, updated_at")
     .eq("private_token", token)
     .maybeSingle();
   return data ?? null;
@@ -129,7 +152,7 @@ export async function repairCvPurchaseStatus(cvId: string): Promise<void> {
   const now = new Date().toISOString();
   await supabaseAdmin
     .from("cv_documents")
-    .update({ status: "PURCHASED", purchased_at: now, updated_at: now })
+    .update({ status: "PURCHASED", purchased_at: now, updated_at: now, access_expires_at: newCvAccessExpiry(now) })
     .eq("id", cvId)
     .neq("status", "PURCHASED");
 }

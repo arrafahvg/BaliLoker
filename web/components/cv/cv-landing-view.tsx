@@ -192,7 +192,7 @@ export default function CvLandingView({
           {/* FAQ — plain <details> so it works without any JavaScript */}
           <h2 className="mt-12 font-heading text-xl font-bold text-foreground">{t("cv_faq_title")}</h2>
           <div className="mt-4 space-y-3">
-            {[1, 2, 3, 4].map((n) => (
+            {[1, 2, 3, 4, 5].map((n) => (
               <details key={n} className="group rounded-2xl border border-border bg-card px-4 py-3">
                 <summary className="cursor-pointer list-none text-sm font-semibold text-foreground">
                   <span className="mr-2 inline-block transition-transform group-open:rotate-90">▸</span>

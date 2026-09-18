@@ -144,6 +144,7 @@ function PreviewPane({
   priceIdr,
   returnedFromPayment,
   pendingPayment,
+  accessExpiresAt,
   onChange,
 }: {
   data: CvData;
@@ -152,6 +153,7 @@ function PreviewPane({
   priceIdr: number | null;
   returnedFromPayment: boolean;
   pendingPayment?: CvPendingPayment | null;
+  accessExpiresAt?: string | null;
   onChange: (next: CvData) => void;
 }) {
   const { t } = useLang();
@@ -207,6 +209,7 @@ function PreviewPane({
         purchased={purchased}
         returnedFromPayment={returnedFromPayment}
         pendingPayment={pendingPayment}
+        accessExpiresAt={accessExpiresAt}
       />
     </div>
   );
@@ -219,6 +222,7 @@ export default function CvEditorView({
   priceIdr,
   returnedFromPayment,
   pendingPayment,
+  accessExpiresAt,
 }: {
   token: string;
   initialData: CvData;
@@ -229,6 +233,8 @@ export default function CvEditorView({
   returnedFromPayment: boolean;
   /** Unfinished order (Snap closed mid-payment) — resume or change method. */
   pendingPayment?: CvPendingPayment | null;
+  /** Paid access window end (ISO) — null when unpaid / no window. */
+  accessExpiresAt?: string | null;
 }) {
   const [data, setData] = useState<CvData>(initialData);
   const [tab, setTab] = useState<EditorTab>("summary");
@@ -336,6 +342,7 @@ export default function CvEditorView({
         mobileTab={mobileTab}
         onMobileTab={setMobileTab}
       />
+      {purchased && accessExpiresAt ? <AccessBanner expiresAt={accessExpiresAt} /> : null}
 
       <div className="container-page py-4 sm:py-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)]">
@@ -358,6 +365,7 @@ export default function CvEditorView({
               priceIdr={priceIdr}
               returnedFromPayment={returnedFromPayment}
               pendingPayment={pendingPayment}
+              accessExpiresAt={accessExpiresAt}
               onChange={setData}
             />
           </div>
@@ -552,6 +560,38 @@ function MobileTabButton({ active, onClick, label }: { active: boolean; onClick:
     >
       {label}
     </button>
+  );
+}
+
+/**
+ * Paid access window banner (migration 021): persistent, under the toolbar —
+ * "Aktif sampai <date> (<n> hari lagi)". Amber under 7 days.
+ */
+function AccessBanner({ expiresAt }: { expiresAt: string }) {
+  const { t } = useLang();
+  const parsed = Date.parse(expiresAt);
+  const daysLeft = Number.isFinite(parsed) ? Math.max(0, Math.ceil((parsed - Date.now()) / 86_400_000)) : null;
+  let dateLabel = expiresAt;
+  if (Number.isFinite(parsed)) {
+    try {
+      dateLabel = new Date(parsed).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    } catch {
+      // keep raw value
+    }
+  }
+  const urgent = daysLeft !== null && daysLeft <= 7;
+  return (
+    <div className="container-page pt-3">
+      <p
+        className={cn(
+          "rounded-xl border px-3 py-2 text-center text-xs font-medium",
+          urgent ? "border-amber-300 bg-amber-50 text-amber-800" : "border-border bg-card text-muted-foreground",
+        )}
+      >
+        {t("cv_access_until").replace("{date}", dateLabel)}
+        {daysLeft !== null ? ` · ${t("cv_access_days_left").replace("{n}", String(daysLeft))}` : ""}
+      </p>
+    </div>
   );
 }
 

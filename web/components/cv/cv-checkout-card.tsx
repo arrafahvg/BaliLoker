@@ -28,6 +28,17 @@ import type { CvData } from "@/lib/cv/resume";
 const POLL_INTERVAL_MS = 2500;
 const POLL_MAX_TRIES = 6;
 
+/** Short date label for the paid access window (falls back to raw ISO). */
+function formatAccessDate(iso: string): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return iso;
+  try {
+    return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  } catch {
+    return iso;
+  }
+}
+
 export default function CvCheckoutCard({
   token,
   data,
@@ -35,6 +46,7 @@ export default function CvCheckoutCard({
   purchased,
   returnedFromPayment,
   pendingPayment,
+  accessExpiresAt,
 }: {
   token: string;
   /** Current editor payload — sent with the optional email so a purchase can
@@ -55,6 +67,8 @@ export default function CvCheckoutCard({
     /** Hosted page for the SAME order; null when it cannot be reopened. */
     resumeUrl: string | null;
   } | null;
+  /** Paid access window end (ISO) — shown once purchased. */
+  accessExpiresAt?: string | null;
 }) {
   const { t } = useLang();
   const router = useRouter();
@@ -209,15 +223,23 @@ export default function CvCheckoutCard({
   return (
     <div id="cv-checkout" className="mt-3 rounded-xl border border-border bg-background p-4">
       {paid ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm font-semibold text-emerald-700">{t("cv_paid_ready")}</p>
-          <Button type="button" size="sm" onClick={openPrint} className="rounded-full">
-            <Download className="h-4 w-4" />
-            {t("cv_print")}
-          </Button>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-emerald-700">{t("cv_paid_ready")}</p>
+            <Button type="button" size="sm" onClick={openPrint} className="rounded-full">
+              <Download className="h-4 w-4" />
+              {t("cv_print")}
+            </Button>
+          </div>
+          {accessExpiresAt ? (
+            <p className="text-[11px] text-muted-foreground">
+              {t("cv_access_until").replace("{date}", formatAccessDate(accessExpiresAt))}
+            </p>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-3">
+          <p className="text-[11px] leading-relaxed text-muted-foreground">{t("cv_access_terms")}</p>
           {waiting ? (
             <p className="flex items-center gap-2 text-xs font-medium text-primary">
               <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />
