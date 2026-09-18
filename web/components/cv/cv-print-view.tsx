@@ -64,7 +64,7 @@ export default function CvPrintView({ token, data }: { token: string; data: CvDa
             <li>{t("cv_print_step2")}</li>
             <li>{t("cv_print_step3")}</li>
           </ol>
-          <p className="mt-3 rounded-md bg-emerald-50/60 border border-emerald-100/70 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-900/25 dark:border-emerald-800/50 dark:text-emerald-200">
+          <p className="mt-3 rounded-md bg-emerald-50 px-3 py-2 text-xs text-foreground">
             {t("cv_print_edit_note")}
           </p>
         </section>
@@ -72,7 +72,9 @@ export default function CvPrintView({ token, data }: { token: string; data: CvDa
 
       <div className="container-page pt-6">
         <div className="cv-print-shell mx-auto w-fit">
-          <CvPaginatedSheet data={data} />
+          <div className="cv-preview-zoom mx-auto" style={{ width: "210mm" }}>
+            <CvPaginatedSheet data={data} />
+          </div>
         </div>
         <p className="no-print mt-5 text-center text-xs text-muted-foreground sm:hidden">{t("cv_print_auto_hint")}</p>
       </div>
