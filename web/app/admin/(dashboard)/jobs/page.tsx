@@ -45,6 +45,13 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
 
   if (error) throw new Error(`JOBS_LOAD_FAILED: ${error.message}`);
 
+  // Draft count for the "waiting to be published" banner (independent of the
+  // current filter/pagination so it is always visible on /admin/jobs).
+  const { count: draftCount } = await supabaseAdmin
+    .from("jobs")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "DRAFT");
+
   // Open risk flags (§26) for the jobs on this page, batched in one query.
   const jobIds = (data ?? []).map((job) => job.id);
   const flagsByJob: Record<string, { count: number; high: boolean; label: string }> = {};
@@ -96,6 +103,7 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
       <JobsList
         jobs={jobs}
         totalCount={count ?? 0}
+        draftCount={draftCount ?? 0}
         currentPage={currentPage}
         totalPages={totalPages}
         currentStatus={status ?? ""}

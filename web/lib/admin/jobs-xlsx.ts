@@ -41,8 +41,26 @@ export type JobXlsxHeader = (typeof JOB_XLSX_HEADERS)[number];
 /** Read-only columns appended on export (ignored on import). */
 export const JOB_XLSX_EXPORT_ONLY_HEADERS = ["slug", "status", "publication_end"] as const;
 
+/**
+ * Columns a row cannot be imported without. The import preview uses this to
+ * warn about a workbook whose header row is missing/misnamed BEFORE validating
+ * rows — a missing column otherwise makes *every* row fail.
+ */
+export const JOB_XLSX_REQUIRED_HEADERS = [
+  "title",
+  "company",
+  "description",
+  "categorySlug",
+  "type",
+  "regency",
+  "packageCode",
+] as const;
+
 /** Max rows accepted per import file (protects function timeout). */
 export const JOB_XLSX_MAX_IMPORT_ROWS = 200;
+
+/** Max upload size for an import file (5 MB). */
+export const JOB_XLSX_MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 /** Max rows returned by the export route (same reason). */
 export const JOB_XLSX_MAX_EXPORT_ROWS = 2000;
@@ -74,22 +92,31 @@ export function normaliseXlsxRow(raw: Record<string, unknown>): JobXlsxRow {
   return out;
 }
 
-/** Parse an uploaded .xlsx buffer into normalised rows. */
-export function parseJobsWorkbook(buffer: Buffer): { rows: JobXlsxRow[]; error?: string } {
+/**
+ * Parse an uploaded .xlsx buffer into normalised rows.
+ * `headers` is the raw first row, so callers can report missing/misnamed columns.
+ */
+export function parseJobsWorkbook(
+  buffer: Buffer,
+): { rows: JobXlsxRow[]; headers: string[]; error?: string } {
   let wb: XLSX.WorkBook;
   try {
     wb = XLSX.read(buffer, { type: "buffer" });
   } catch {
-    return { rows: [], error: "INVALID_XLSX" };
+    return { rows: [], headers: [], error: "INVALID_XLSX" };
   }
   const sheetName = wb.SheetNames[0];
-  if (!sheetName) return { rows: [], error: "EMPTY_WORKBOOK" };
+  if (!sheetName) return { rows: [], headers: [], error: "EMPTY_WORKBOOK" };
   const sheet = wb.Sheets[sheetName];
   const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
   if (raw.length > JOB_XLSX_MAX_IMPORT_ROWS) {
-    return { rows: [], error: `TOO_MANY_ROWS:${raw.length}` };
+    return { rows: [], headers: [], error: `TOO_MANY_ROWS:${raw.length}` };
   }
-  return { rows: raw.map(normaliseXlsxRow) };
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, blankrows: true });
+  const headers = (Array.isArray(matrix[0]) ? matrix[0] : [])
+    .map((h) => String(h ?? "").trim())
+    .filter(Boolean);
+  return { rows: raw.map(normaliseXlsxRow), headers };
 }
 
 /**

@@ -1,20 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin-auth";
-import { parseJobBody, resolveTaxonomies } from "@/lib/job-validation";
-import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
+import { generateUniqueSlug } from "@/lib/repositories/posting";
 import { upsertCompany } from "@/lib/repositories/submission";
-import { JOB_XLSX_MAX_IMPORT_ROWS, parseJobsWorkbook, rowToJobBody } from "@/lib/admin/jobs-xlsx";
+import { buildJobsImportPlan, importErrorBody } from "@/lib/admin/jobs-import";
+import { JOB_XLSX_MAX_FILE_BYTES, parseJobsWorkbook } from "@/lib/admin/jobs-xlsx";
 import { revalidatePath } from "next/cache";
 
 /**
  * POST /admin/jobs/import — bulk create jobs from an uploaded .xlsx file.
  *
- * Body: FormData { file }. Each row goes through the SAME validation boundary
- * as /admin/jobs/new (parseJobBody + resolveTaxonomies), then inserts as
- * DRAFT (owner decision 2026-09-18: publish manually later) with one
- * audit_logs row per job (CREATE_JOB, via: "xlsx_import").
- * Partial success: valid rows are created, invalid rows are reported.
+ * Body: FormData { file }. Each row goes through `buildJobsImportPlan()`, which
+ * applies the SAME validation boundary as /admin/jobs/new
+ * (parseJobBody + resolveTaxonomies + package lookup) — the identical plan the
+ * pre-import preview at /admin/jobs/import/preview renders. Valid rows are
+ * inserted as DRAFT (owner decision 2026-09-18: publish manually later, see
+ * `publishDraftJob`) with one audit_logs row per job (CREATE_JOB,
+ * via: "xlsx_import"). Partial success: valid rows are created, invalid rows are
+ * reported with the same human-readable reasons the preview showed.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   let admin: { id: string };
@@ -34,41 +37,30 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!(file instanceof File) || file.size === 0) {
     return NextResponse.json({ error: "FILE_REQUIRED" }, { status: 400 });
   }
-  if (file.size > 5 * 1024 * 1024) {
+  if (file.size > JOB_XLSX_MAX_FILE_BYTES) {
     return NextResponse.json({ error: "FILE_TOO_LARGE" }, { status: 413 });
   }
 
-  const buf = Buffer.from(await file.arrayBuffer());
-  const parsed = parseJobsWorkbook(buf);
-  if (parsed.error) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const parsed = parseJobsWorkbook(Buffer.from(await file.arrayBuffer()));
+  if (parsed.error) return NextResponse.json(importErrorBody(parsed.error), { status: 400 });
   if (parsed.rows.length === 0) return NextResponse.json({ error: "NO_ROWS" }, { status: 400 });
-  if (parsed.rows.length > JOB_XLSX_MAX_IMPORT_ROWS) {
-    return NextResponse.json({ error: `TOO_MANY_ROWS:${parsed.rows.length}` }, { status: 400 });
-  }
+
+  // Same planner the preview modal rendered — rows the admin saw as invalid are
+  // skipped here with identical wording.
+  const plan = await buildJobsImportPlan(parsed.rows, parsed.headers);
 
   let created = 0;
   const failed: { row: number; error: string }[] = [];
 
-  for (let i = 0; i < parsed.rows.length; i++) {
-    const excelRow = i + 2; // 1-based + header row
+  for (const item of plan.prepared) {
+    if (!item.valid || !item.data || !item.taxonomies || !item.pkg) {
+      failed.push({ row: item.row, error: item.errors.join(" ") || "Invalid row." });
+      continue;
+    }
     try {
-      const body = rowToJobBody(parsed.rows[i]);
-      const valid = parseJobBody(body);
-      if (valid.errors) {
-        failed.push({ row: excelRow, error: `Invalid: ${valid.errors.map((e) => e.field).join(", ")}` });
-        continue;
-      }
-      const tax = await resolveTaxonomies(valid.data!);
-      if (tax.error) {
-        failed.push({ row: excelRow, error: `Invalid ${tax.error.field}.` });
-        continue;
-      }
-      const d = valid.data!;
-      const pkg = await getPackageByCode(d.packageCode ?? "");
-      if (!pkg) {
-        failed.push({ row: excelRow, error: "Unknown packageCode." });
-        continue;
-      }
+      const d = item.data;
+      const tax = item.taxonomies;
+      const pkg = item.pkg;
       const company = await upsertCompany({
         name: d.companyName,
         website: "",
@@ -77,7 +69,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         contactPhone: "",
       });
       if (!company) {
-        failed.push({ row: excelRow, error: "Could not create company." });
+        failed.push({ row: item.row, error: "Could not create company." });
         continue;
       }
       const slug = await generateUniqueSlug(d.title, d.area);
@@ -87,8 +79,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           slug,
           status: "DRAFT",
           title: d.title.trim(),
-          category_id: tax.resolved!.category.id,
-          type_id: tax.resolved!.jobType.id,
+          category_id: tax.category.id,
+          type_id: tax.jobType.id,
           description: d.description.trim(),
           responsibilities: d.responsibilities,
           requirements: d.requirements,
@@ -103,7 +95,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           positions: d.positions,
           work_mode: d.workMode,
           deadline: d.deadline,
-          location_id: tax.resolved!.location.id,
+          location_id: tax.location.id,
           area: d.area,
           apply_whatsapp: d.applyWhatsapp,
           apply_email: d.applyEmail,
@@ -116,7 +108,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         .select("id")
         .single();
       if (insertErr || !job) {
-        failed.push({ row: excelRow, error: "Insert failed." });
+        failed.push({ row: item.row, error: "Insert failed." });
         continue;
       }
       await supabaseAdmin.from("audit_logs").insert({
@@ -128,7 +120,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       });
       created += 1;
     } catch {
-      failed.push({ row: excelRow, error: "Unexpected error." });
+      failed.push({ row: item.row, error: "Unexpected error." });
     }
   }
 

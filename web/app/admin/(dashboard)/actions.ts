@@ -638,6 +638,147 @@ export async function extendJobExpiration(_: JobManagementResult, formData: Form
 }
 
 /* ──────────────────────────────────────────────────────────────
+   Draft review & publish — XLSX-imported jobs land as DRAFT and stay
+   hidden until an admin reviews and publishes them (spec §30).
+   ────────────────────────────────────────────────────────────── */
+
+/** Revalidate every cache a job going live (or changing) touches. */
+function revalidateJobPaths(slug?: string | null) {
+  revalidatePath("/");
+  revalidatePath("/jobs");
+  if (slug) revalidatePath(`/jobs/${slug}`);
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/admin/jobs");
+}
+
+/**
+ * Publish ONE draft job from the admin job list. Admin-only
+ * (requireAdmin("jobs")); only DRAFT rows are eligible, and the publication +
+ * featured windows are computed from the job's package at publish time
+ * (imported drafts never had one). Writes an audit_logs PUBLISH entry.
+ */
+export async function publishDraftJob(_: JobManagementResult, formData: FormData): Promise<JobManagementResult> {
+  const admin = await requireAdmin("jobs");
+  const jobId = String(formData.get("jobId") ?? "").trim();
+  if (!jobId) return { error: "Missing job identifier." };
+
+  const { data: job, error: jobError } = await supabaseAdmin
+    .from("jobs")
+    .select("id, slug, title, status, package_id, job_packages(duration_days, featured_days)")
+    .eq("id", jobId)
+    .eq("status", "DRAFT")
+    .maybeSingle();
+  if (jobError) return { error: "Unable to load this job." };
+  if (!job) return { error: "Only draft jobs can be published from here." };
+
+  const pkgRaw = job.job_packages as
+    | { duration_days: number; featured_days: number }
+    | { duration_days: number; featured_days: number }[]
+    | null;
+  const pkg = Array.isArray(pkgRaw) ? pkgRaw[0] : pkgRaw;
+  if (!pkg) return { error: "This job has no usable package — set a package before publishing." };
+
+  const dates = moderationDates(pkg.duration_days, pkg.featured_days);
+  const { data: updated, error: updateError } = await supabaseAdmin
+    .from("jobs")
+    .update({
+      status: "PUBLISHED",
+      reviewed_by: admin.id,
+      reviewed_at: new Date().toISOString(),
+      rejection_reason: null,
+      updated_at: new Date().toISOString(),
+      ...dates,
+    })
+    .eq("id", jobId)
+    .eq("status", "DRAFT")
+    .select("id")
+    .maybeSingle();
+  if (updateError || !updated) return { error: "The job could not be published. Refresh and try again." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "PUBLISH",
+    entity: "job",
+    entity_id: jobId,
+    previous_value: { status: "DRAFT" },
+    new_value: { status: "PUBLISHED", via: "admin_jobs_list", ...dates },
+  });
+
+  revalidateJobPaths(job.slug);
+  return { success: `"${job.title}" is now live on the public site.` };
+}
+
+/**
+ * Publish EVERY draft job — the one-click completion of an XLSX import. Each row
+ * keeps its own package window; only DRAFT rows are touched, so this can never
+ * revive a REMOVED / EXPIRED / REJECTED listing.
+ */
+export async function publishAllDraftJobs(): Promise<JobManagementResult> {
+  const admin = await requireAdmin("jobs");
+
+  const { data: drafts, error } = await supabaseAdmin
+    .from("jobs")
+    .select("id, slug, title, job_packages(duration_days, featured_days)")
+    .eq("status", "DRAFT")
+    .order("created_at", { ascending: true });
+  if (error) return { error: "Unable to load draft jobs." };
+  if (!drafts || drafts.length === 0) return { error: "There are no draft jobs to publish." };
+
+  const now = new Date().toISOString();
+  const audits: Record<string, unknown>[] = [];
+  let skipped = 0;
+
+  for (const draft of drafts) {
+    const pkgRaw = draft.job_packages as
+      | { duration_days: number; featured_days: number }
+      | { duration_days: number; featured_days: number }[]
+      | null;
+    const pkg = Array.isArray(pkgRaw) ? pkgRaw[0] : pkgRaw;
+    if (!pkg) {
+      skipped += 1;
+      continue;
+    }
+    const dates = moderationDates(pkg.duration_days, pkg.featured_days);
+    const { error: updateError } = await supabaseAdmin
+      .from("jobs")
+      .update({
+        status: "PUBLISHED",
+        reviewed_by: admin.id,
+        reviewed_at: now,
+        rejection_reason: null,
+        updated_at: now,
+        ...dates,
+      })
+      .eq("id", draft.id)
+      .eq("status", "DRAFT");
+    if (updateError) {
+      skipped += 1;
+      continue;
+    }
+    audits.push({
+      admin_id: admin.id,
+      action: "PUBLISH",
+      entity: "job",
+      entity_id: draft.id,
+      previous_value: { status: "DRAFT" },
+      new_value: { status: "PUBLISHED", via: "bulk_publish", ...dates },
+    });
+  }
+
+  if (audits.length) await supabaseAdmin.from("audit_logs").insert(audits);
+  revalidateJobPaths();
+  for (const draft of drafts) revalidatePath(`/jobs/${draft.slug}`);
+
+  const published = audits.length;
+  if (published === 0) return { error: "None of the drafts could be published — check their packages." };
+  return {
+    success: `${published} draft job${published === 1 ? "" : "s"} published and live${
+      skipped ? ` (${skipped} skipped: no usable package)` : ""
+    }.`,
+  };
+}
+
+/* ──────────────────────────────────────────────────────────────
    Reports Management — spec §24, §25, §35
    ────────────────────────────────────────────────────────────── */
 
@@ -2579,4 +2720,108 @@ export async function createAdminJobAction(
   revalidatePath("/admin/jobs");
 
   return { success: "Job created and published.", jobId: job.id, slug: job.slug };
+}
+
+export type AdminJobSaveResult = { error?: string; success?: string; slug?: string; published?: boolean };
+
+/**
+ * Save (and optionally publish) a DRAFT job from the review page
+ * `/admin/jobs/[id]`. This is the "edit before publishing" step for imported
+ * XLSX drafts (§30): admin-only via requireAdmin("jobs"), validated through the
+ * same parseJobBody/resolveTaxonomies boundary as /admin/jobs/new, and every
+ * write is audited (EDIT_JOB, or PUBLISH when the publish flag is set).
+ *
+ * Publishing recomputes publication_start/end + featured windows from the job's
+ * package so an imported draft goes live with a full, correct window.
+ */
+export async function saveAdminJobAction(
+  jobId: string,
+  payload: Record<string, unknown>,
+  publish: boolean
+): Promise<AdminJobSaveResult> {
+  const admin = await requireAdmin("jobs");
+  const id = String(jobId ?? "").trim();
+  if (!id) return { error: "Missing job identifier." };
+
+  const { data: job, error: jobError } = await supabaseAdmin
+    .from("jobs")
+    .select("id, slug, status")
+    .eq("id", id)
+    .maybeSingle();
+  if (jobError) return { error: "Unable to load this job." };
+  if (!job) return { error: "Job not found." };
+  if (job.status !== "DRAFT") {
+    return { error: `This job is ${String(job.status).replace(/_/g, " ").toLowerCase()} — only drafts can be edited here.` };
+  }
+
+  const parsed = parseJobBody(payload ?? {});
+  if (parsed.errors) {
+    return { error: `Invalid input at: ${parsed.errors.map((e) => e.field).join(", ")}.` };
+  }
+
+  const tax = await resolveTaxonomies(parsed.data!);
+  if (tax.error) return { error: `Invalid ${tax.error.field}.` };
+  const { category, jobType, location } = tax.resolved!;
+
+  const d = parsed.data!;
+  const pkg = await getPackageByCode(d.packageCode ?? "");
+  if (!pkg) return { error: "The selected package is unavailable." };
+
+  const now = new Date().toISOString();
+  const dates = publish ? moderationDates(pkg.duration_days, pkg.featured_days) : null;
+
+  const { error: updateError } = await supabaseAdmin
+    .from("jobs")
+    .update({
+      title: d.title.trim(),
+      category_id: category.id,
+      type_id: jobType.id,
+      description: d.description.trim(),
+      responsibilities: d.responsibilities,
+      requirements: d.requirements,
+      benefits: d.benefits,
+      skills: d.skills,
+      languages: d.languages,
+      salary_min: d.salaryMin,
+      salary_max: d.salaryMax,
+      salary_visible: d.salaryVisible,
+      experience: d.experience,
+      education: d.education,
+      positions: d.positions,
+      work_mode: d.workMode,
+      deadline: d.deadline,
+      location_id: location.id,
+      area: d.area,
+      apply_whatsapp: d.applyWhatsapp,
+      apply_email: d.applyEmail,
+      apply_url: d.applyUrl,
+      company_name: d.companyName.trim(),
+      package_id: pkg.id,
+      updated_at: now,
+      ...(dates
+        ? { status: "PUBLISHED", reviewed_by: admin.id, reviewed_at: now, rejection_reason: null, ...dates }
+        : {}),
+    })
+    .eq("id", id)
+    .eq("status", "DRAFT");
+  if (updateError) return { error: "Failed to save the job. Please try again." };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: publish ? "PUBLISH" : "EDIT_JOB",
+    entity: "job",
+    entity_id: id,
+    previous_value: { status: "DRAFT" },
+    new_value: publish
+      ? { status: "PUBLISHED", package: pkg.code, via: "draft_review", ...dates }
+      : { status: "DRAFT", package: pkg.code, via: "draft_review" },
+  });
+
+  revalidateJobPaths(job.slug);
+  revalidatePath(`/admin/jobs/${id}`);
+  return {
+    success: publish ? "Job published — it is now live on the public site." : "Draft saved.",
+    slug: job.slug,
+    published: publish,
+  };
 }
