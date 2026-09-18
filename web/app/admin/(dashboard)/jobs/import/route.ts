@@ -61,17 +61,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       const d = item.data;
       const tax = item.taxonomies;
       const pkg = item.pkg;
-      const company = await upsertCompany({
+      const upsert = await upsertCompany({
         name: d.companyName,
         website: "",
         instagram: "",
         description: "",
         contactPhone: "",
       });
-      if (!company) {
-        failed.push({ row: item.row, error: "Could not create company." });
+      if (!upsert.company) {
+        const e = upsert.error;
+        failed.push({
+          row: item.row,
+          error: `Could not create company "${d.companyName.trim()}" (${e?.code ?? "UNKNOWN"}): ${e?.message ?? "unknown error"}${e?.details ? ` — ${e.details}` : ""}`,
+        });
         continue;
       }
+      const company = upsert.company;
       const slug = await generateUniqueSlug(d.title, d.area);
       const { data: job, error: insertErr } = await supabaseAdmin
         .from("jobs")
@@ -108,7 +113,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         .select("id")
         .single();
       if (insertErr || !job) {
-        failed.push({ row: item.row, error: "Insert failed." });
+        failed.push({
+          row: item.row,
+          error: `Job insert failed (${insertErr?.code ?? "UNKNOWN"}): ${insertErr?.message ?? "unknown error"}`,
+        });
         continue;
       }
       await supabaseAdmin.from("audit_logs").insert({

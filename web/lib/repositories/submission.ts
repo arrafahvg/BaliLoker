@@ -13,22 +13,34 @@ import { resolvePackagePricing } from "@/lib/package-promo";
 // Companies (§56 duplicate detection)
 // ---------------------------------------------------------------------------
 
+export type CompanyUpsertError =
+  | { kind: "lookup" | "insert"; code: string; message: string; details?: string | null };
+
 export async function upsertCompany(input: {
   name: string;
   website: string;
   instagram: string;
   description: string;
   contactPhone: string;
-}): Promise<{ id: string } | null> {
+}): Promise<{ company: { id: string } | null; error: CompanyUpsertError | null }> {
   const nameNormalized = input.name.trim().toLowerCase().replace(/\s+/g, " ");
 
-  const { data: existing } = await supabaseAdmin
+  // Use a plain list (not .maybeSingle()): the dup index is
+  // (name_normalized, coalesce(contact_phone,'')), so several rows may share a
+  // name_normalized with different phones — maybeSingle would error on that
+  // multi-match and a swallowed error here previously looked like "not found".
+  const { data: matches, error: lookupError } = await supabaseAdmin
     .from("companies")
     .select("id")
     .eq("name_normalized", nameNormalized)
-    .limit(1)
-    .maybeSingle();
-  if (existing) return existing;
+    .limit(1);
+  if (lookupError) {
+    return {
+      company: null,
+      error: { kind: "lookup", code: lookupError.code ?? "UNKNOWN", message: lookupError.message },
+    };
+  }
+  if (matches && matches.length > 0) return { company: matches[0], error: null };
 
   const { data: created, error } = await supabaseAdmin
     .from("companies")
@@ -42,7 +54,36 @@ export async function upsertCompany(input: {
     })
     .select("id")
     .single();
-  return error ? null : created;
+  if (!error && created) return { company: created, error: null };
+
+  // Duplicate lost the race or was hidden by a normalization edge case —
+  // re-lookup once and reuse the existing company instead of failing the row.
+  if (error && error.code === "23505") {
+    const retry = await supabaseAdmin
+      .from("companies")
+      .select("id")
+      .eq("name_normalized", nameNormalized)
+      .limit(1);
+    if (!retry.error && retry.data && retry.data.length > 0) {
+      return { company: retry.data[0], error: null };
+    }
+  }
+  console.error("[upsertCompany] insert failed:", {
+    name: input.name,
+    code: error?.code,
+    message: error?.message,
+    details: error?.details,
+    hint: error?.hint,
+  });
+  return {
+    company: null,
+    error: {
+      kind: "insert",
+      code: error?.code ?? "UNKNOWN",
+      message: error?.message ?? "Unknown database error",
+      details: error?.details ?? null,
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -99,14 +140,20 @@ export async function createJobSubmission(
   const pkg = await getPackageByCode(input.packageCode);
   if (!pkg) throw new Error("INVALID_PACKAGE");
 
-  const company = await upsertCompany({
+  const upsert = await upsertCompany({
     name: input.companyName,
     website: input.companyWebsite,
     instagram: input.companyInstagram,
     description: input.companyDescription,
     contactPhone: input.contactPhone,
   });
-  if (!company) throw new Error("COMPANY_CREATE_FAILED");
+  if (!upsert.company) {
+    console.error("[createJobSubmission] company upsert failed:", upsert.error);
+    throw new Error(
+      `COMPANY_CREATE_FAILED:${upsert.error?.code ?? "UNKNOWN"}:${upsert.error?.message ?? "unknown"}`,
+    );
+  }
+  const company = upsert.company;
 
   const slug = await generateUniqueSlug(input.title, input.area);
 

@@ -2652,14 +2652,19 @@ export async function createAdminJobAction(
   if (!pkg) return { error: "The selected package is unavailable." };
 
   // Attach/create a company snapshot + FK so the job renders a full listing.
-  const company = await upsertCompany({
+  const upsert = await upsertCompany({
     name: d.companyName,
     website: "",
     instagram: "",
     description: "",
     contactPhone: "",
   });
-  if (!company) return { error: "Could not create the company record." };
+  if (!upsert.company) {
+    return {
+      error: `Could not create the company record (${upsert.error?.code ?? "UNKNOWN"}: ${upsert.error?.message ?? "unknown error"}).`,
+    };
+  }
+  const company = upsert.company;
 
   const slug = await generateUniqueSlug(d.title, d.area);
   const dates = moderationDates(pkg.duration_days, pkg.featured_days);
