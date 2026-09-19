@@ -308,31 +308,53 @@ export default function JobsList({
     }
   };
 
-  /** Step 2: the admin confirmed — import the workbook that was previewed. */
+  /** Step 2: the admin confirmed — import the workbook that was previewed.
+   *
+   * The upload runs in SMALL CHUNKS (each POST is its own server invocation —
+   * the app runs on Cloudflare Workers, where one invocation has a hard
+   * subrequest cap, so a single big import would fail partway with
+   * "Too many subrequests"). Only the rows the preview validated are sent.
+   */
+  const IMPORT_CHUNK = 5;
   const confirmImport = async () => {
-    if (!pendingFile) return;
+    if (!pendingFile || !preview) return;
     setImportBusy(true);
     setPreviewError("");
     try {
-      const body = new FormData();
-      body.append("file", pendingFile);
-      const res = await fetch("/admin/jobs/import", { method: "POST", body });
-      const json = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        created?: number;
-        failed?: { row: number; error: string }[];
-        error?: string;
-        count?: number;
-        limit?: number;
-      };
-      if (!res.ok || !json.ok) {
-        setPreviewError(importErrorText(json));
-      } else {
-        setImportResult({ created: json.created ?? 0, failed: json.failed ?? [] });
-        setPreview(null);
-        setPendingFile(null);
-        router.refresh();
+      const validRows = preview.rows.filter((r) => r.valid).map((r) => r.row);
+      let totalCreated = 0;
+      const allFailed: { row: number; error: string }[] = [];
+      let chunkNo = 0;
+      const chunkTotal = Math.max(1, Math.ceil(validRows.length / IMPORT_CHUNK));
+      for (let i = 0; i < validRows.length; i += IMPORT_CHUNK) {
+        chunkNo += 1;
+        const slice = validRows.slice(i, i + IMPORT_CHUNK);
+        const body = new FormData();
+        body.append("file", pendingFile);
+        body.append("rows", JSON.stringify(slice));
+        const res = await fetch("/admin/jobs/import", { method: "POST", body });
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          created?: number;
+          failed?: { row: number; error: string }[];
+          error?: string;
+          count?: number;
+          limit?: number;
+        };
+        if (!res.ok || !json.ok) {
+          setPreviewError(
+            `Import stopped at batch ${chunkNo}/${chunkTotal}. ` + importErrorText(json),
+          );
+          setImportBusy(false);
+          return;
+        }
+        totalCreated += json.created ?? 0;
+        allFailed.push(...(json.failed ?? []));
       }
+      setImportResult({ created: totalCreated, failed: allFailed });
+      setPreview(null);
+      setPendingFile(null);
+      router.refresh();
     } catch {
       setPreviewError("Import failed. Please try again.");
     } finally {
