@@ -40,6 +40,8 @@ export interface PostForm {
   website: string;
   instagram: string;
   logoUrl: string;
+  /** Optional job poster image (uploaded to the `posters` bucket). */
+  posterUrl: string;
   whatsapp: string;
   email: string;
   applyUrl: string;
@@ -77,6 +79,7 @@ const emptyForm: PostForm = {
   website: "",
   instagram: "",
   logoUrl: "",
+  posterUrl: "",
   whatsapp: "",
   email: "",
   applyUrl: "",
@@ -112,6 +115,7 @@ const SERVER_ERROR_KEY: Record<string, string> = {
   APPLY_METHOD_REQUIRED: "err_apply_method",
   APPLY_URL_INVALID: "err_apply_url",
   LOGO_URL_INVALID: "err_logo_url",
+  POSTER_URL_INVALID: "err_poster_url",
   CATEGORY_INVALID: "err_taxonomy",
   TYPE_INVALID: "err_taxonomy",
   LOCATION_INVALID: "err_taxonomy",
@@ -257,6 +261,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
           companyWebsite: form.website,
           companyInstagram: form.instagram,
           companyLogoUrl: form.logoUrl,
+          posterUrl: form.posterUrl,
           companyDescription: form.companyDesc,
           description: form.description,
           responsibilities: lines(form.responsibilities),

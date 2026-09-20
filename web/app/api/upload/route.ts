@@ -3,7 +3,7 @@ import { uploadImage, type Bucket } from "@/lib/upload";
 
 /**
  * POST /api/upload — multipart image upload for employer submissions (spec §53).
- * Body: FormData { file, bucket } — bucket restricted to logos/banners.
+ * Body: FormData { file, bucket } — bucket restricted to logos/banners/posters.
  * Returns { url } of the stored public asset.
  */
 export async function POST(request: NextRequest) {

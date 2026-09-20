@@ -70,4 +70,6 @@ export interface Job {
   companyDesc: string;
   website: string;
   instagram: string;
+  /** Optional employer-uploaded poster image; opens in a lightbox on the job page. */
+  posterUrl?: string;
 }

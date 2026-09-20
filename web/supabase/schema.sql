@@ -194,6 +194,9 @@ create table if not exists public.jobs (
   company_name      text not null,           -- denormalized snapshot
   company_logo_url  text,
 
+  -- Optional employer-uploaded poster image (§53, migration 022)
+  poster_url        text,
+
   -- Package + lifecycle (§3, §13, §48)
   package_id        uuid references public.job_packages(id),
   submission_id     uuid,                    -- FK added after job_submissions
@@ -636,12 +639,12 @@ create policy "admin read risk_flags" on public.risk_flags
 -- STORAGE (§53): buckets + policies
 -- ===========================================================================
 insert into storage.buckets (id, name, public)
-values ('logos', 'logos', true), ('banners', 'banners', true)
+values ('logos', 'logos', true), ('banners', 'banners', true), ('posters', 'posters', true)
 on conflict (id) do nothing;
 
 drop policy if exists "public read logos" on storage.objects;
 create policy "public read logos" on storage.objects
-  for select using (bucket_id in ('logos','banners'));
+  for select using (bucket_id in ('logos','banners','posters'));
 drop policy if exists "admin write logos" on storage.objects;
 create policy "admin write logos" on storage.objects
   for insert to authenticated with check (bucket_id in ('logos','banners') and public.is_admin());

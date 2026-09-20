@@ -1,118 +1,27 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Check, CheckCircle2, Globe, Link2, Loader2, Mail, MessageCircle, ShieldAlert, XCircle } from "lucide-react";
+import { useState } from "react";
+import { Check, Globe, Link2, Mail, MessageCircle, ShieldAlert } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Field, Err } from "./form-fields";
+import { ImageUpload } from "./image-upload";
 import type { PostForm } from "./post-job-view";
 import type { SetFn } from "./job-info-step";
 
-type UploadState =
-  | { phase: "idle" }
-  | { phase: "uploading"; progress: number }
-  | { phase: "done"; url: string }
-  | { phase: "error"; message: string };
-
 function LogoUpload({ value, onChange }: { value: string; onChange: (url: string) => void }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [state, setState] = useState<UploadState>(value ? { phase: "done", url: value } : { phase: "idle" });
-
-  const startUpload = (file: File) => {
-    // Client-side pre-checks for fast feedback (server re-validates).
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setState({ phase: "error", message: "Format tidak didukung. Gunakan JPG, PNG, atau WebP." });
-      return;
-    }
-    if (file.size > 1 * 1024 * 1024) {
-      setState({ phase: "error", message: "Ukuran file maksimal 1 MB." });
-      return;
-    }
-
-    setState({ phase: "uploading", progress: 0 });
-    const body = new FormData();
-    body.append("file", file);
-    body.append("bucket", "logos");
-
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/upload");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) {
-        setState({ phase: "uploading", progress: Math.round((e.loaded / e.total) * 100) });
-      }
-    };
-    xhr.onload = () => {
-      try {
-        const data = JSON.parse(xhr.responseText) as { url?: string; error?: string };
-        if (xhr.status >= 200 && xhr.status < 300 && data.url) {
-          onChange(data.url);
-          setState({ phase: "done", url: data.url });
-        } else {
-          setState({ phase: "error", message: data.error ?? "Upload gagal." });
-        }
-      } catch {
-        setState({ phase: "error", message: "Upload gagal." });
-      }
-    };
-    xhr.onerror = () => setState({ phase: "error", message: "Koneksi gagal saat mengunggah." });
-    xhr.send(body);
-  };
-
   return (
-    <div className="space-y-2">
-      <Input
-        ref={inputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="py-2"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) startUpload(file);
-        }}
-      />
-
-      {state.phase === "uploading" && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
-            <div
-              className="h-full rounded-full bg-primary transition-all"
-              style={{ width: `${state.progress}%` }}
-            />
-          </div>
-          <span className="w-10 text-right font-medium">{state.progress}%</span>
-        </div>
-      )}
-
-      {state.phase === "done" && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>Logo berhasil diunggah.</span>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={state.url} alt="Logo preview" className="ml-auto h-8 w-8 rounded object-cover" />
-        </div>
-      )}
-
-      {state.phase === "error" && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
-          <XCircle className="h-4 w-4 shrink-0" />
-          <span>{state.message}</span>
-          <button
-            type="button"
-            className="ml-auto font-medium underline"
-            onClick={() => {
-              setState({ phase: "idle" });
-              inputRef.current?.click();
-            }}
-          >
-            Coba lagi
-          </button>
-        </div>
-      )}
-      <p className="text-xs text-muted-foreground">JPG, PNG, atau WebP · maks. 1 MB</p>
-    </div>
+    <ImageUpload
+      bucket="logos"
+      value={value}
+      onChange={onChange}
+      maxMb={1}
+      successText="Logo berhasil diunggah."
+      hint="JPG, PNG, atau WebP · maks. 1 MB"
+      removeLabel="Hapus logo"
+    />
   );
 }
 

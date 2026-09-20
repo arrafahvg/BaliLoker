@@ -7,6 +7,7 @@ import { categories, jobTypes, locations } from "@/data/seed";
 import { Input, Textarea } from "@/components/ui/input";
 import RichTextEditor from "@/components/ui/rich-text-editor";
 import { Field, Sel, CheckToggle, Err } from "./form-fields";
+import { ImageUpload } from "./image-upload";
 import type { PostForm } from "./post-job-view";
 
 export type SetFn = <K extends keyof PostForm>(key: K, val: PostForm[K]) => void;
@@ -149,6 +150,23 @@ export default function JobInfoStep({
         >
           {plainTextLength(form.description)} {t("desc_char_count")} · {t("desc_rich_note")}
         </p>
+      </Field>
+
+      {/* Optional poster image — shown on the public job page and opens in a
+          lightbox. JPEG/PNG/WebP up to 5 MB (server re-validates, see lib/upload.ts). */}
+      <Field label={t("job_poster")}>
+        <ImageUpload
+          bucket="posters"
+          value={form.posterUrl}
+          onChange={(url) => set("posterUrl", url)}
+          maxMb={5}
+          successText={t("job_poster_uploaded")}
+          hint={t("job_poster_hint")}
+          previewClassName="h-12 w-9 rounded border border-border object-cover"
+          removeLabel={t("job_poster_remove")}
+          typeErrorText={t("err_upload_type")}
+          sizeErrorText={t("err_upload_size_5mb")}
+        />
       </Field>
 
       <button

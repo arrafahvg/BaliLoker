@@ -150,6 +150,8 @@ export interface Job {
   company_id: string | null;
   company_name: string;
   company_logo_url: string | null;
+  /** Optional employer-uploaded poster image (migration 022). */
+  poster_url: string | null;
   package_id: string | null;
   submission_id: string | null;
   publication_start: string | null;

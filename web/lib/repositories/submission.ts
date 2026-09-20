@@ -119,6 +119,8 @@ export interface CreateSubmissionInput {
   companyInstagram: string;
   companyDescription: string;
   companyLogoUrl?: string | null;
+  /** Optional employer-uploaded poster image (migration 022). */
+  posterUrl?: string | null;
   packageCode: string;
   contactName: string;
   contactEmail: string;
@@ -188,6 +190,7 @@ export async function createJobSubmission(
       company_id: company.id,
       company_name: input.companyName.trim(),
       company_logo_url: input.companyLogoUrl ?? null,
+      poster_url: input.posterUrl ?? null,
       package_id: pkg.id,
     })
     .select("id,management_token")

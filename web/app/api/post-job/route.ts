@@ -58,6 +58,14 @@ export async function POST(request: NextRequest) {
   const companyWebsite = str("companyWebsite");
   const companyLogoUrl = str("companyLogoUrl");
   if (companyLogoUrl && !/^https:\/\//.test(companyLogoUrl)) return bad("LOGO_URL_INVALID");
+  // The poster must be an image we stored ourselves (bucket created by
+  // migration 022) — arbitrary remote URLs are rejected so the public job page
+  // can never be pointed at third-party content.
+  const posterUrl = str("posterUrl");
+  const posterPath = "/storage/v1/object/public/posters/";
+  if (posterUrl && !(/^https:\/\//.test(posterUrl) && posterUrl.includes(posterPath))) {
+    return bad("POSTER_URL_INVALID");
+  }
   const categorySlug = str("categorySlug");
   const type = str("type");
   const locationSlug = str("regency");
@@ -142,6 +150,7 @@ export async function POST(request: NextRequest) {
       companyInstagram: str("companyInstagram"),
       companyDescription: str("companyDescription"),
       companyLogoUrl: companyLogoUrl || null,
+      posterUrl: posterUrl || null,
       packageCode,
       contactName,
       contactEmail,

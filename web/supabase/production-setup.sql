@@ -13,6 +13,7 @@
 --   web/supabase/migrations/009_companies_public_read.sql
 --   web/supabase/migrations/010_announcement_banners.sql
 --   web/supabase/migrations/011_web_apply_cv.sql
+--   web/supabase/migrations/022_job_posters.sql   (job poster image + `posters` bucket)
 --
 -- After running, still do the NON-SQL steps:
 --   1) Authentication > Users > Add user (your admin email/password) to create the
@@ -1088,3 +1089,32 @@ alter table public.announcement_banners add column if not exists text_color text
 drop policy if exists "public read active banners" on public.banners;
 create policy "public read active banners" on public.banners
   for select using (status = 'ACTIVE');
+
+/* ========================== migrations/022_job_posters.sql ========================== */
+-- ===========================================================================
+-- 022 — Optional job poster image (employer-uploaded flyer/poster)
+-- ===========================================================================
+-- Employers may attach ONE poster image to a job posting (max 5 MB,
+-- JPG/PNG/WebP). It is optional: a job without a poster behaves exactly as
+-- before. The image is shown on /jobs/[slug] and opens in a lightbox when
+-- tapped.
+--
+-- The object is stored in the PUBLIC `posters` bucket because the job detail
+-- page renders it from its URL. Uploads go through POST /api/upload with the
+-- service role, which validates MIME type, magic bytes and size, so no
+-- anon/authenticated insert policy is granted here.
+--
+-- Idempotent: safe to re-run; mirrors schema.sql / production-setup.sql.
+-- ===========================================================================
+
+alter table public.jobs add column if not exists poster_url text;
+
+insert into storage.buckets (id, name, public)
+values ('posters', 'posters', true)
+on conflict (id) do nothing;
+
+-- Public read (needed to render the poster on the public job page).
+drop policy if exists "public read job posters" on storage.objects;
+create policy "public read job posters" on storage.objects
+  for select using (bucket_id = 'posters');
+

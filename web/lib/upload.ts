@@ -2,14 +2,15 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /**
- * Logo/banner upload validation + storage (spec §53).
- * Files live in Supabase Storage buckets `logos` and `banners`.
+ * Image upload validation + storage (spec §53).
+ * Files live in Supabase Storage buckets `logos`, `banners` and `posters`.
  */
 
-const BUCKETS = ["logos", "banners"] as const;
-export type Bucket = (typeof BUCKETS)[number];
+const BUCKET_NAMES = ["logos", "banners", "posters"] as const;
+export type Bucket = (typeof BUCKET_NAMES)[number];
 
-const ALLOWED_MIME = new Set([
+/** Icons/logos may be SVG/ICO; photos (posters) may not. */
+const BRAND_MIME = new Set([
   "image/jpeg",
   "image/png",
   "image/webp",
@@ -17,9 +18,20 @@ const ALLOWED_MIME = new Set([
   "image/svg+xml",
 ]);
 
-const MAX_BYTES: Record<Bucket, number> = {
-  logos: 1 * 1024 * 1024,  // 1 MB
-  banners: 3 * 1024 * 1024, // 3 MB
+const PHOTO_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+const BUCKET_CONFIG: Record<Bucket, { mime: Set<string>; maxBytes: number; maxMb: number }> = {
+  logos: { mime: BRAND_MIME, maxBytes: 1 * 1024 * 1024, maxMb: 1 },
+  banners: { mime: BRAND_MIME, maxBytes: 3 * 1024 * 1024, maxMb: 3 },
+  // Job posters: one optional photo per posting (migration 022).
+  posters: { mime: PHOTO_MIME, maxBytes: 5 * 1024 * 1024, maxMb: 5 },
+};
+
+/** Maximum upload size per bucket, in bytes — used by the client-side pre-check too. */
+export const MAX_UPLOAD_BYTES: Record<Bucket, number> = {
+  logos: BUCKET_CONFIG.logos.maxBytes,
+  banners: BUCKET_CONFIG.banners.maxBytes,
+  posters: BUCKET_CONFIG.posters.maxBytes,
 };
 
 export class UploadError extends Error {}
@@ -32,13 +44,17 @@ export async function uploadImage(
   bucket: Bucket,
   file: File,
 ): Promise<string> {
-  if (!BUCKETS.includes(bucket)) {
+  if (!BUCKET_NAMES.includes(bucket)) {
     throw new UploadError(`Unknown bucket: ${bucket}`);
   }
+  const config = BUCKET_CONFIG[bucket];
 
   // Validate MIME type — both the declared type and a magic-byte sniff.
-  if (!ALLOWED_MIME.has(file.type)) {
-    throw new UploadError("Format tidak didukung. Gunakan JPG, PNG, WebP, ICO, atau SVG.");
+  if (!config.mime.has(file.type)) {
+    const formats = [...config.mime]
+      .map((m) => (m === "image/jpeg" ? "JPG" : m.split("/")[1].toUpperCase()))
+      .join(", ");
+    throw new UploadError(`Format tidak didukung. Gunakan ${formats}.`);
   }
   const isPng = file.type === "image/png";
   const isIco = file.type === "image/x-icon";
@@ -60,10 +76,8 @@ export async function uploadImage(
     throw new UploadError("Isi file tidak cocok dengan formatnya.");
   }
 
-  if (file.size > MAX_BYTES[bucket]) {
-    throw new UploadError(
-      `Ukuran file maksimal ${MAX_BYTES[bucket] / 1024 / 1024} MB.`,
-    );
+  if (file.size > config.maxBytes) {
+    throw new UploadError(`Ukuran file maksimal ${config.maxMb} MB.`);
   }
 
   // Sanitized, collision-safe path
@@ -85,3 +99,4 @@ export async function uploadImage(
 
   return supabaseAdmin.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
+

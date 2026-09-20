@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   MapPin, Briefcase, Wallet, Clock, Calendar, GraduationCap, Users, Globe,
   Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft, FileText,
-  ChevronDown,
+  ChevronDown, Maximize2,
 } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
@@ -19,6 +19,7 @@ import ApplyWebDialog from "./apply-web-dialog";
 import { RichHtml } from "@/components/ui/rich-html";
 import { formatPostedTime, companySlug } from "@/lib/utils";
 import { copyText } from "@/lib/short-link";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import type { Job } from "@/types";
 
 function DetailRow({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
@@ -107,7 +108,9 @@ export default function JobDetailView({
 }) {
   const { t, lang } = useLang();
   const [applyOpen, setApplyOpen] = useState(false);
+  const [posterOpen, setPosterOpen] = useState(false);
   const applyWeb = job.applyMethods?.web === true;
+  const posterUrl = job.posterUrl ?? "";
 
   const salary =
     job.salaryVisible && job.salaryMin
@@ -199,6 +202,28 @@ const handleShare = async () => {
                   <DetailRow icon={Globe} label={t("work_arrangement")} value={t(job.workMode)} />
                 )}
               </div>
+
+              {/* Optional employer-uploaded poster (migration 022). Shown inline
+                  (contained, never cropped) and opens full size in a lightbox. */}
+              {posterUrl && (
+                <button
+                  type="button"
+                  onClick={() => setPosterOpen(true)}
+                  aria-label={t("view_poster")}
+                  className="group relative mt-5 block w-full overflow-hidden rounded-xl border border-border bg-secondary/40"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={posterUrl}
+                    alt={`${job.title} — ${job.company}`}
+                    loading="lazy"
+                    className="mx-auto max-h-[70vh] w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]"
+                  />
+                  <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white">
+                    <Maximize2 className="h-3 w-3" aria-hidden /> {t("view_poster")}
+                  </span>
+                </button>
+              )}
 
               <div className="mt-6 space-y-6">
                 <div>
@@ -345,6 +370,23 @@ const handleShare = async () => {
       </div>
 
       <ApplyWebDialog jobSlug={job.slug} jobTitle={job.title} open={applyOpen} onOpenChange={setApplyOpen} />
+
+      {/* Poster lightbox — full-size view of the uploaded poster. */}
+      {posterUrl && (
+        <Dialog
+          open={posterOpen}
+          onOpenChange={setPosterOpen}
+          className="max-w-4xl border-white/10 bg-neutral-950/95 p-2 sm:p-3"
+        >
+          <DialogCloseButton onClose={() => setPosterOpen(false)} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={posterUrl}
+            alt={`${job.title} — ${job.company}`}
+            className="mx-auto max-h-[80vh] w-auto max-w-full rounded-lg object-contain"
+          />
+        </Dialog>
+      )}
     </div>
   );
 }
