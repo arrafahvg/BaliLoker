@@ -13,6 +13,9 @@
 
 ## On staging — PENDING production promotion
 
+- **2026-09-20 — mobile overflow fix** — `PENDING` — fix(job-detail): `/jobs/[slug]` info grid overflowed horizontally on mobile (grid items defaulted to `min-width:auto`, long values like salary pushed the 2-column grid past the viewport). `min-w-0` added to the `DetailRow` root (`web/components/jobs/job-detail-view.tsx` + mirrored in `src/pages/JobDetail.jsx`). No DB changes required.
+
+
 - **2026-09-20 — `ff93994`** — `PENDING` — feat(post-job): optional job poster upload (JPG/PNG/WebP, max 5 MB) on the post-job form; poster renders on `/jobs/[slug]` and opens in a lightbox. ⚠️ **Requires migration `web/supabase/migrations/022_job_posters.sql` on the staging Supabase project** (adds `jobs.poster_url` + the public `posters` Storage bucket) — until it runs, uploads fail and posters never render.
 - **2026-09-20 — tap-to-expand info cards** — `PENDING` — fix(job-detail): `/job/*` info cards keep one-line ellipsis on mobile; tapping a clipped card expands the full value (chevron + hover/active feedback, only when actually clipped). No DB changes required.
 
