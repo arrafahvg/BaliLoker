@@ -1,7 +1,7 @@
 # BaliKerja Build Tracker
 
 
-- **Job detail info cards truncated on mobile (2026-09-20)**: fixed `DetailRow` in `web/components/jobs/job-detail-view.tsx` (and mirrored in `src/pages/JobDetail.jsx`) — value text used `truncate`, clipping values like "Less than 1 hour ago" or salary to "Less than …" on narrow 2-column mobile cards. Replaced with `break-words leading-snug` so values wrap and are fully visible. Validation: `npx tsc --noEmit` clean.
+- **Job detail info cards truncated on mobile (2026-09-20)**: `DetailRow` in `web/components/jobs/job-detail-view.tsx` (mirrored in `src/pages/JobDetail.jsx`) — values were `truncate`-clipped on narrow mobile 2-column cards ("Less than …", salary, education). First fix wrapped the text, but that made the grid tall/ugly on mobile; replaced with a **tap-to-expand** interaction: value stays one line with ellipsis; when actually clipped (`scrollWidth > clientWidth`, measured + on resize) the card becomes tappable (cursor/hover/active feedback, `role=button`, `aria-expanded`) with a small rotating chevron; tapping expands the full wrapped value, tapping again collapses. Cards that fit are inert, so the grid stays compact and elegant. Validation: `npx tsc --noEmit` clean.
 
 - **Deployment promotion ledger (2026-09-09):** new `docs/DEPLOY_TRACKER.md` — every push to `staging` adds a `PENDING` entry (date, commit hashes, what changed); pushing the change to production (`main`) deletes the entry. See that file's header for the full rule set.
 

@@ -13,7 +13,8 @@
 
 ## On staging — PENDING production promotion
 
-- **2026-09-20 — `02a3fa9`** — `PENDING` — fix(job-detail): detail info-card values on `/job/*` now wrap (`break-words`) instead of being truncated to one line on mobile ("Less than …", salary, education clipping). No DB changes required.
+- **2026-09-20 — `02a3fa9` → superseded by tap-to-expand rework (see next entry)** — `PENDING` — fix(job-detail): detail info-card values on `/job/*` clipped on mobile; first wrapped, now replaced by tap-to-expand. No DB changes required.
+- **2026-09-20 — tap-to-expand info cards** — `PENDING` — fix(job-detail): `/job/*` info cards keep one-line ellipsis on mobile; tapping a clipped card expands the full value (chevron + hover/active feedback, only when actually clipped). No DB changes required.
 
 > ⚠️ **Production database action required for that release:** it adds
 > `web/supabase/migrations/018_cv_maker.sql`, `019_free_checkout.sql` and

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   MapPin, Briefcase, Wallet, Clock, Calendar, GraduationCap, Users, Globe,
   Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft, FileText,
+  ChevronDown,
 } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
@@ -21,14 +22,58 @@ import { copyText } from "@/lib/short-link";
 import type { Job } from "@/types";
 
 function DetailRow({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
+  const valueRef = useRef<HTMLParagraphElement>(null);
+  const [clippable, setClippable] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  // The row is only tappable when the value is actually clipped to one line
+  // (narrow mobile cards). Measured against the rendered element so it stays
+  // correct across breakpoints and font/layout settle.
+  useEffect(() => {
+    const el = valueRef.current;
+    if (!el) return;
+    const check = () => setClippable(el.scrollWidth > el.clientWidth + 1);
+    check();
+    const raf = requestAnimationFrame(check);
+    window.addEventListener("resize", check);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", check);
+    };
+  }, [value]);
+
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+    <div
+      className={`flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors ${
+        clippable ? "cursor-pointer select-none hover:bg-accent/40 active:bg-accent/60" : ""
+      }`}
+      onClick={clippable ? () => setOpen((v) => !v) : undefined}
+      role={clippable ? "button" : undefined}
+      aria-expanded={clippable ? open : undefined}
+      aria-label={clippable ? (open ? label : `${label}: ${value}`) : undefined}
+    >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-primary">
         <Icon className="h-4 w-4" />
       </span>
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="break-words text-sm font-semibold leading-snug text-foreground">{value}</p>
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p
+            ref={valueRef}
+            className={`text-sm font-semibold leading-snug text-foreground transition-all duration-200 ${
+              open ? "break-words" : "truncate"
+            }`}
+          >
+            {value}
+          </p>
+        </div>
+        {clippable && (
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        )}
       </div>
     </div>
   );

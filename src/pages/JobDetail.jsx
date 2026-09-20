@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import {
   MapPin, Briefcase, Wallet, Clock, Calendar, GraduationCap, Users, Globe,
   Mail, MessageCircle, ExternalLink, Building2, Instagram, Share2, ArrowLeft,
+  ChevronDown,
 } from "lucide-react";
 import { useLang } from "@/i18n/LanguageContext";
 import { getJobBySlug, jobs, formatIDR } from "@/data/mockData";
@@ -14,14 +15,54 @@ import JobCard from "@/components/jobs/JobCard";
 import ReportJob from "@/components/jobs/ReportJob";
 
 function DetailRow({ icon: Icon, label, value }) {
+  const valueRef = React.useRef(null);
+  const [clippable, setClippable] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    const el = valueRef.current;
+    if (!el) return;
+    const check = () => setClippable(el.scrollWidth > el.clientWidth + 1);
+    check();
+    const raf = requestAnimationFrame(check);
+    window.addEventListener("resize", check);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", check);
+    };
+  }, [value]);
+
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+    <div
+      className={`flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors ${
+        clippable ? "cursor-pointer select-none hover:bg-accent/40 active:bg-accent/60" : ""
+      }`}
+      onClick={clippable ? () => setOpen((v) => !v) : undefined}
+      role={clippable ? "button" : undefined}
+      aria-expanded={clippable ? open : undefined}
+    >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-primary">
         <Icon className="h-4 w-4" />
       </span>
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="break-words text-sm font-semibold leading-snug text-foreground">{value}</p>
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p
+            ref={valueRef}
+            className={`text-sm font-semibold leading-snug text-foreground transition-all duration-200 ${
+              open ? "break-words" : "truncate"
+            }`}
+          >
+            {value}
+          </p>
+        </div>
+        {clippable && (
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        )}
       </div>
     </div>
   );
