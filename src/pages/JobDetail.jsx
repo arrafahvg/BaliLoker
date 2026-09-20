@@ -34,7 +34,7 @@ function DetailRow({ icon: Icon, label, value }) {
 
   return (
     <div
-      className={`flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors ${
+      className={`flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors ${
         clippable ? "cursor-pointer select-none hover:bg-accent/40 active:bg-accent/60" : ""
       }`}
       onClick={clippable ? () => setOpen((v) => !v) : undefined}
