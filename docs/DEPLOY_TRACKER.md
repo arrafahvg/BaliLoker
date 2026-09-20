@@ -13,7 +13,7 @@
 
 ## On staging — PENDING production promotion
 
-*(empty — the CV Maker release was promoted to production on 2026-09-17, commits `8e9a919` (staging tip) merged into `main`.)*
+- **2026-09-20 — `02a3fa9`** — `PENDING` — fix(job-detail): detail info-card values on `/job/*` now wrap (`break-words`) instead of being truncated to one line on mobile ("Less than …", salary, education clipping). No DB changes required.
 
 > ⚠️ **Production database action required for that release:** it adds
 > `web/supabase/migrations/018_cv_maker.sql`, `019_free_checkout.sql` and
