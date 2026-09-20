@@ -15,24 +15,16 @@
 
 *(empty — the job-poster + job-detail mobile fixes release was promoted to production on 2026-09-20, commit `48b878e` (staging tip) merged into `main`.)*
 
-> ⚠️ **Production database action required for the 2026-09-20 release:** it adds
-> `web/supabase/migrations/022_job_posters.sql`. Run it on the **production**
-> Supabase project (`gahusuyqowyruuxinbcl`).
+> ✅ **Production database state verified 2026-09-20** — read-only REST probes against the
+> production Supabase project (`gahusuyqowyruuxinbcl`) confirm every DB object these
+> releases need is already present:
 >
-> Until it runs: the optional poster field on `/post-job` fails with a storage error
-> (`Bucket not found: posters`) and `jobs.poster_url` cannot be written, so no poster
-> renders on `/jobs/[slug]`. Everything else in that release is CSS/layout only
-> (mobile overflow fixes) and needs no DB work.
-
-> ⚠️ **Production database action required for the earlier CV Maker release:** it adds
-> `web/supabase/migrations/018_cv_maker.sql`, `019_free_checkout.sql` and
-> `020_cv_photos_bucket.sql`. Run them on the **production** Supabase project
-> (`gahusuyqowyruuxinbcl`) in that order.
+> - `jobs.poster_url` → exists (migration `022_job_posters.sql` applied)
+> - public Storage buckets `posters` (022) and `cv_photos` (020) → exist, serving objects
+> - tables `cv_products` + `cv_documents` (018) → exist
+> - `payments.purpose` + `payments.cv_document_id` (019) → exist
 >
-> Until they run: `/cv` renders but cannot create a CV, free/100%-discount checkouts are
-> unavailable in `settleZeroTotalPayment`, and CV photo uploads return `PHOTO_UPLOAD_FAILED`.
-> Job posting, paid job-post payments, refunds and moderation are **unaffected** (they do not
-> touch the new tables/columns).
+> No pending production migration for the job-poster release or the CV Maker release.
 
 ---
 
