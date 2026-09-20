@@ -13,6 +13,9 @@
 
 ## On staging — PENDING production promotion
 
+- **2026-09-20 — poster width overflow fix** — `PENDING` — fix(job-detail): mobile single-column overflow after the poster feature — `min-w-0` added to both children of the `lg:grid-cols-[1fr_340px]` grid (poster `<img>` min-content otherwise widened the track past the viewport), plus `break-words` on title/description/Section items for unbreakable employer text. No DB changes required.
+
+
 - **2026-09-20 — mobile overflow fix** — `PENDING` — fix(job-detail): `/jobs/[slug]` info grid overflowed horizontally on mobile (grid items defaulted to `min-width:auto`, long values like salary pushed the 2-column grid past the viewport). `min-w-0` added to the `DetailRow` root (`web/components/jobs/job-detail-view.tsx` + mirrored in `src/pages/JobDetail.jsx`). No DB changes required.
 
 
