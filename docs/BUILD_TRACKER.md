@@ -1,6 +1,8 @@
 # BaliKerja Build Tracker
 
 
+- **Job detail info cards truncated on mobile (2026-09-20)**: fixed `DetailRow` in `web/components/jobs/job-detail-view.tsx` (and mirrored in `src/pages/JobDetail.jsx`) — value text used `truncate`, clipping values like "Less than 1 hour ago" or salary to "Less than …" on narrow 2-column mobile cards. Replaced with `break-words leading-snug` so values wrap and are fully visible. Validation: `npx tsc --noEmit` clean.
+
 - **Deployment promotion ledger (2026-09-09):** new `docs/DEPLOY_TRACKER.md` — every push to `staging` adds a `PENDING` entry (date, commit hashes, what changed); pushing the change to production (`main`) deletes the entry. See that file's header for the full rule set.
 
 ---
