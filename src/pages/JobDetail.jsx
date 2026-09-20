@@ -148,8 +148,9 @@ export default function JobDetail() {
 
       <div className="container-page py-6">
         <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
-          {/* Main */}
-          <div>
+          {/* min-w-0 on both grid children: grid items default to min-width:auto,
+              so wide intrinsic content would otherwise overflow on mobile. */}
+          <div className="min-w-0">
             {/* Header card */}
             <div className={`rounded-2xl border bg-card p-5 sm:p-6 ${job.tier === "premium" ? "border-amber-300/60" : job.tier === "featured" ? "border-primary/30" : "border-border"}`}>
               <div className="flex items-start gap-4">
@@ -191,7 +192,7 @@ export default function JobDetail() {
             {/* Description */}
             <div className="mt-8 space-y-6">
               <Section title={lang === "id" ? "Deskripsi Pekerjaan" : "Job Description"}>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{job.description}</p>
+                <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">{job.description}</p>
               </Section>
 
               {job.responsibilities?.length > 0 && (
@@ -270,7 +271,7 @@ export default function JobDetail() {
           </div>
 
           {/* Sidebar - Apply */}
-          <aside className="lg:sticky lg:top-20 lg:self-start">
+          <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
             <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
               <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{lang === "id" ? "Pilih cara melamar di bawah ini." : "Choose how to apply below."}</p>

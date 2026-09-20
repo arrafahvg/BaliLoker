@@ -1,6 +1,9 @@
 # BaliKerja Build Tracker
 
 
+- **/jobs/[slug] mobile overflow after the poster feature (2026-09-20)**: the poster `<img>` (a replaced element) has an intrinsic min-content contribution equal to its pixel width (e.g. 1080px), and the two children of `grid gap-8 lg:grid-cols-[1fr_340px]` defaulted to `min-width: auto` — so on mobile the single-column track grew past the viewport and the whole spec card was clipped on the right. Fix in `web/components/jobs/job-detail-view.tsx` (mirrored in `src/pages/JobDetail.jsx`): added `min-w-0` to both grid children (main column + `<aside>`), so tracks can shrink and the img's existing `max-w-full` caps it inside the card. Defensive overflow hardening for unbreakable employer content in the same pass: `break-words` on the job `<h1>`, on the plain-text description paragraph (`whitespace-pre-line break-words`) and on `Section` list items (`min-w-0 break-words`, they are flex items — `.richtext-content` already had `overflow-wrap: break-word`). Validation: `npx tsc --noEmit` clean, eslint clean on `job-detail-view.tsx`, `npm run build` passes.
+
+
 - **/jobs/[slug] mobile horizontal overflow in the info grid (2026-09-20)**: each `DetailRow` card is a grid item in the 2-column grid, and grid items default to `min-width: auto` — so a long value (e.g. salary "Rp2.000.000 – …", "Kurang dari 1 …") forced its track wider than the viewport and the whole page overflowed horizontally on mobile. Fix: added `min-w-0` to the `DetailRow` root in `web/components/jobs/job-detail-view.tsx` (mirrored in `src/pages/JobDetail.jsx`) so the card/track can shrink; inner `truncate`/`break-words` + tap-to-expand behavior unchanged. Validation: `npx tsc --noEmit` clean, eslint clean on `JobDetail.jsx`.
 
 

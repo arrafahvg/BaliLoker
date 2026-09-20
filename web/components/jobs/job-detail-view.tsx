@@ -89,7 +89,7 @@ function Section({ title, children }: { title: string; children?: React.ReactNod
         {children.map((item, i) => (
           <li key={i} className="flex gap-2">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
-            <span>{item}</span>
+            <span className="min-w-0 break-words">{item}</span>
           </li>
         ))}
       </ul>
@@ -155,7 +155,10 @@ const handleShare = async () => {
           </div>
         )}
         <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
-          <div>
+          {/* min-w-0 is required on both grid children: grid items default to
+              min-width:auto, and the poster <img> (a replaced element) would
+              otherwise force this mobile column wider than the viewport. */}
+          <div className="min-w-0">
             <div className={`rounded-2xl border bg-card p-5 sm:p-6 ${job.tier === "premium" ? "border-amber-300/60" : job.tier === "featured" ? "border-primary/30" : "border-border"}`}>
               <div className="flex items-start gap-4">
                 <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-border bg-secondary">
@@ -175,7 +178,7 @@ const handleShare = async () => {
                     )}
                     <span>{job.type}</span>
                   </div>
-                  <h1 className="mt-1.5 font-heading text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">
+                  <h1 className="mt-1.5 break-words font-heading text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">
                     {job.title}
                   </h1>
                   <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -231,7 +234,7 @@ const handleShare = async () => {
                   {/<[a-z][\s>]/i.test(job.description) ? (
                     <RichHtml html={job.description} />
                   ) : (
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{job.description}</p>
+                    <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">{job.description}</p>
                   )}
                 </div>
                 <Section title={t("responsibilities")}>{job.responsibilities}</Section>
@@ -298,7 +301,7 @@ const handleShare = async () => {
             </div>
           </div>
 
-          <aside className="lg:sticky lg:top-20 lg:self-start">
+          <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
             {closed ? (
               <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950">
                 <h3 className="font-heading text-base font-bold text-amber-800 dark:text-amber-300">{t("job_closed")}</h3>
