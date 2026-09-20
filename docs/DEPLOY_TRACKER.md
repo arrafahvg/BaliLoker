@@ -13,7 +13,7 @@
 
 ## On staging — PENDING production promotion
 
-- **2026-09-20 — `02a3fa9` → superseded by tap-to-expand rework (see next entry)** — `PENDING` — fix(job-detail): detail info-card values on `/job/*` clipped on mobile; first wrapped, now replaced by tap-to-expand. No DB changes required.
+- **2026-09-20 — `ff93994`** — `PENDING` — feat(post-job): optional job poster upload (JPG/PNG/WebP, max 5 MB) on the post-job form; poster renders on `/jobs/[slug]` and opens in a lightbox. ⚠️ **Requires migration `web/supabase/migrations/022_job_posters.sql` on the staging Supabase project** (adds `jobs.poster_url` + the public `posters` Storage bucket) — until it runs, uploads fail and posters never render.
 - **2026-09-20 — tap-to-expand info cards** — `PENDING` — fix(job-detail): `/job/*` info cards keep one-line ellipsis on mobile; tapping a clipped card expands the full value (chevron + hover/active feedback, only when actually clipped). No DB changes required.
 
 > ⚠️ **Production database action required for that release:** it adds
