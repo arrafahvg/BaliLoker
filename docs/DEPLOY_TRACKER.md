@@ -13,7 +13,11 @@
 
 ## On staging — PENDING production promotion
 
-*(empty — the job-poster + job-detail mobile fixes release was promoted to production on 2026-09-20, commit `48b878e` (staging tip) merged into `main`.)*
+- **2026-09-21 — Community Events hub** (`925829a`) — new `/events` editorial hub + `/events/[slug]` article page, homepage "Acara & Job Fair" section (auto-hidden at 0 upcoming events), free-submission CTA (WhatsApp `+628996461000` / `admin@bali-kerja.com`), and `/admin/events` CRUD with poster upload (new "Events" sidebar item under Listings). Header/footer nav + sitemap updated. ⚠️ **Needs migration `web/supabase/migrations/023_events.sql` applied to the staging Supabase project** (`zkmlflyxgrvplvfqwvpp`) before the feature is usable — a read-only probe on 2026-09-21 confirms `public.events` does not exist yet, and both public pages intentionally render their empty state + CTA until then (no crash). Deploy surface: no env-var changes.
+
+> ⚠️ **Note (2026-09-21):** `web/.env.local` currently points at the **production** Supabase project (`gahusuyqowyruuxinbcl`), not staging — check `NEXT_PUBLIC_SUPABASE_URL` before running anything that writes (per `docs/SUPABASE_ENVIRONMENTS.md`).
+
+*(earlier entry)* the job-poster + job-detail mobile fixes release was promoted to production on 2026-09-20, commit `48b878e` (staging tip) merged into `main`.
 
 > ✅ **Production database state verified 2026-09-20** — read-only REST probes against the
 > production Supabase project (`gahusuyqowyruuxinbcl`) confirm every DB object these
