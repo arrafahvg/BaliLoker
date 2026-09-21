@@ -1,0 +1,183 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Calendar, ChevronRight, Sparkles, MessageCircle, Mail, Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import EventCard from "@/components/events/event-card";
+import FreeEventCta from "@/components/events/free-event-cta";
+import JsonLd from "@/components/seo/jsonld";
+import { getPublishedEvents } from "@/lib/repositories/events";
+import { SITE_NAME, absoluteUrl, siteUrl } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: `Acara & Job Fair di Bali | ${SITE_NAME}`,
+  description:
+    "Temukan agenda bursa kerja (job fair), walk-in interview, seminar, workshop, dan pelatihan karir terbaru di Bali. Gratis pasang info acara.",
+  alternates: { canonical: "/events" },
+  openGraph: {
+    title: `Acara & Job Fair di Bali | ${SITE_NAME}`,
+    description:
+      "Temukan agenda bursa kerja (job fair), walk-in interview, seminar, workshop, dan pelatihan karir terbaru di Bali. Gratis pasang info acara.",
+    type: "website",
+    locale: "id_ID",
+    siteName: SITE_NAME,
+    url: absoluteUrl("/events"),
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `Acara & Job Fair di Bali | ${SITE_NAME}`,
+    description:
+      "Temukan agenda bursa kerja (job fair), walk-in interview, seminar, workshop, dan pelatihan karir terbaru di Bali.",
+  },
+};
+
+export const dynamic = "force-dynamic";
+
+export default async function EventsPage() {
+  const { upcoming, past } = await getPublishedEvents();
+  const hasEvents = upcoming.length > 0 || past.length > 0;
+
+  const breadcrumbsJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Beranda",
+        item: siteUrl(),
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Acara",
+        item: absoluteUrl("/events"),
+      },
+    ],
+  };
+
+  const waUrl =
+    "https://wa.me/628996461000?text=" +
+    encodeURIComponent("Halo Admin BaliKerja, saya ingin pasang info acara/job fair gratis di BaliKerja.");
+  const mailUrl =
+    "mailto:admin@bali-kerja.com?subject=" +
+    encodeURIComponent("Pengajuan Info Acara / Job Fair - BaliKerja");
+
+  return (
+    <div className="container-page py-8 sm:py-12 space-y-10">
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Link href="/" className="hover:text-foreground transition-colors">
+          Beranda
+        </Link>
+        <ChevronRight className="h-3 w-3" />
+        <span className="text-foreground font-medium">Acara & Job Fair</span>
+      </nav>
+
+      {/* Page Header */}
+      <div className="space-y-3 max-w-3xl">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          <Calendar className="h-3.5 w-3.5" />
+          Agenda & Bursa Kerja Bali
+        </div>
+        <h1 className="font-heading text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+          Acara, Job Fair & Pelatihan di Bali
+        </h1>
+        <p className="text-base text-muted-foreground leading-relaxed">
+          Pusat informasi agenda bursa kerja, walk-in interview, seminar kewirausahaan, dan pelatihan kerja terkini di seluruh wilayah Bali.
+        </p>
+      </div>
+
+      {/* CTA Banner: Always present so organizers know it's free to post */}
+      <FreeEventCta />
+
+      {/* Empty State when 0 events exist */}
+      {!hasEvents && (
+        <div className="rounded-3xl border border-border bg-card p-8 sm:p-12 text-center shadow-sm space-y-6">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Calendar className="h-8 w-8" />
+          </div>
+
+          <div className="space-y-2 max-w-md mx-auto">
+            <h2 className="font-heading text-xl sm:text-2xl font-bold text-foreground">
+              Belum Ada Acara Mendatang
+            </h2>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Saat ini belum ada agenda acara yang terdaftar. Apakah Anda penyelenggara acara, kampus, lembaga pelatihan, atau perusahaan yang mengadakan job fair?
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 max-w-lg mx-auto space-y-4">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-wider">
+              <Sparkles className="h-4 w-4" />
+              Pasang Acara Anda Gratis
+            </div>
+            <p className="text-xs sm:text-sm text-foreground">
+              Kirimkan poster dan rincian acara Anda kepada kami melalui kontak resmi berikut:
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+              <Button
+                asChild
+                className="w-full sm:w-auto bg-[#25D366] hover:bg-[#20bd5a] text-white font-semibold gap-2"
+              >
+                <a href={waUrl} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="h-4 w-4" />
+                  WhatsApp: +62 899-6461-000
+                </a>
+              </Button>
+              <Button asChild variant="outline" className="w-full sm:w-auto gap-2">
+                <a href={mailUrl}>
+                  <Mail className="h-4 w-4" />
+                  admin@bali-kerja.com
+                </a>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upcoming Events Section */}
+      {upcoming.length > 0 && (
+        <section className="space-y-6">
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <h2 className="font-heading text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              Acara Mendatang ({upcoming.length})
+            </h2>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {upcoming.map((ev) => (
+              <EventCard key={ev.id} event={ev} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Past Events Archive */}
+      {past.length > 0 && (
+        <section className="space-y-6 pt-6 border-t border-border/60">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-heading text-lg sm:text-xl font-bold text-foreground flex items-center gap-2">
+                <Clock className="h-4 w-4 text-muted-foreground" />
+                Acara Sebelumnya ({past.length})
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Arsip bursa kerja dan pelatihan yang telah selesai diselenggarakan.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 opacity-90">
+            {past.map((ev) => (
+              <EventCard key={ev.id} event={ev} compact />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <JsonLd data={breadcrumbsJsonLd} />
+    </div>
+  );
+}

@@ -19,7 +19,14 @@ $header = @'
 --   web/supabase/migrations/009_companies_public_read.sql
 --   web/supabase/migrations/010_announcement_banners.sql
 --   web/supabase/migrations/011_web_apply_cv.sql
+--   web/supabase/migrations/012_apply_contact_optional.sql
+--   web/supabase/migrations/013_package_promo.sql
+--   web/supabase/migrations/014_settings_rls.sql
+--   web/supabase/migrations/015_legal_pages_seed.sql
+--   web/supabase/migrations/016_announcement_colors.sql
+--   web/supabase/migrations/017_banners_public_read.sql
 --   web/supabase/migrations/022_job_posters.sql   (job poster image + `posters` bucket)
+--   web/supabase/migrations/023_events.sql        (community events hub + public read RLS)
 --
 -- After running, still do the NON-SQL steps:
 --   1) Authentication > Users > Add user (your admin email/password) to create the
@@ -45,7 +52,7 @@ foreach ($f in @(
   '007_midtrans_transaction_refs', '008_closed_jobs', '009_companies_public_read',
   '010_announcement_banners', '011_web_apply_cv', '012_apply_contact_optional',
   '013_package_promo', '014_settings_rls', '015_legal_pages_seed', '016_announcement_colors',
-  '017_banners_public_read', '022_job_posters')) {
+  '017_banners_public_read', '022_job_posters', '023_events')) {
   Add-Content -Path $out -Value $("`n/* ========================== migrations/$f.sql ========================== */") -Encoding UTF8
   Get-Content (Join-Path $root "migrations\$f.sql") | Add-Content -Path $out -Encoding UTF8
 }

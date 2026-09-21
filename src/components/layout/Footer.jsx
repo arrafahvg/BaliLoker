@@ -14,6 +14,7 @@ export default function Footer() {
         { to: "/", label: t("nav_home") },
         { to: "/jobs", label: t("nav_jobs") },
         { to: "/categories", label: t("nav_categories") },
+        { to: "/events", label: t("nav_events") },
         { to: "/post-job", label: t("nav_post") },
         { to: "/admin", label: t("nav_admin") },
       ],

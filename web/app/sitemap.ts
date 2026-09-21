@@ -41,6 +41,7 @@ const RESERVED_CMS_SLUGS = new Set([
   "manage",
   "not-found",
   "cv",
+  "events",
   "post-job",
   "pricing",
   "privacy",
@@ -59,6 +60,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: loc(base, "/"), changeFrequency: "daily", priority: 1 },
     { url: loc(base, "/jobs"), changeFrequency: "daily", priority: 0.9 },
+    { url: loc(base, "/events"), changeFrequency: "daily", priority: 0.85 },
     { url: loc(base, "/categories"), changeFrequency: "weekly", priority: 0.6 },
     { url: loc(base, "/post-job"), changeFrequency: "monthly", priority: 0.7 },
     { url: loc(base, "/pricing"), changeFrequency: "monthly", priority: 0.6 },
@@ -96,6 +98,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.4,
   }));
 
+  // Public event pages
+  let eventRoutes: MetadataRoute.Sitemap = [];
+  try {
+    const supabase = await createClient();
+    const { data: events } = await supabase
+      .from("events")
+      .select("slug, updated_at")
+      .eq("status", "PUBLISHED");
+    eventRoutes = (events ?? [])
+      .filter((e) => typeof e.slug === "string")
+      .map((e) => ({
+        url: loc(base, `/events/${e.slug}`),
+        changeFrequency: "weekly" as const,
+        priority: 0.7,
+        ...(e.updated_at ? { lastModified: new Date(e.updated_at) } : {}),
+      }));
+  } catch {
+    // Graceful fallback
+  }
+
   // Admin-published CMS landing pages (custom slugs), excluding static routes.
   let cmsRoutes: MetadataRoute.Sitemap = [];
   try {
@@ -119,6 +141,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...staticRoutes,
     ...jobRoutes,
+    ...eventRoutes,
     ...categoryRoutes,
     ...locationRoutes,
     ...companyRoutes,

@@ -10,9 +10,11 @@ import TrustSection from "@/components/home/trust-section";
 import HowItWorksSection from "@/components/home/how-it-works";
 import BannerSlot from "@/components/home/banner-slot";
 import SeoContentSection from "@/components/home/seo-content-section";
+import UpcomingEventsSection from "@/components/home/upcoming-events";
 import JsonLd from "@/components/seo/jsonld";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
 import { getPublicBanners, getPublicSettings, settingString } from "@/lib/repositories/public-content";
+import { getUpcomingEvents } from "@/lib/repositories/events";
 import { Skeleton } from "@/components/ui/label";
 import { JobGridSkeleton } from "@/components/jobs/job-card-skeleton";
 import { SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
@@ -67,12 +69,13 @@ function HomeSkeleton() {
  * route's own render, so statuses stay correct while the skeleton still shows.
  */
 async function HomeContent() {
-  const [jobs, locations, categories, banners, settings] = await Promise.all([
+  const [jobs, locations, categories, banners, settings, events] = await Promise.all([
     getPublishedJobs(),
     getPublicLocations(),
     getPublicCategories(),
     getPublicBanners(),
     getPublicSettings(),
+    getUpcomingEvents(6),
   ]);
 
   const logo = settingString(settings, "site_logo_url", "");
@@ -129,6 +132,8 @@ async function HomeContent() {
       <BrowseByLocation locations={locations} jobs={jobs} />
       <BrowseByCategory categories={categories} jobs={jobs} />
       <BannerSlot placement="home_middle" banners={banners} />
+      {/* Community Events: automatically hidden when 0 events exist */}
+      <UpcomingEventsSection events={events} />
       <HowItWorksSection />
       <EmployerCTA />
       <TrustSection />

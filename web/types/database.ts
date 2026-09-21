@@ -40,6 +40,9 @@ export type AuditAction =
   | "CREATE_JOB"
   | "DELETE_JOB"
   | "HIDE_JOB"
+  | "CREATE_EVENT"
+  | "EDIT_EVENT"
+  | "DELETE_EVENT"
   | "REFUND"
   | "MANUAL_REFUND"
   | "CHANGE_PRICING"
@@ -303,3 +306,33 @@ export interface AuditLog {
   ip: string | null;
   created_at: string;
 }
+
+export type EventStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+export type EventPriceType = "free" | "paid";
+
+export interface EventRow {
+  id: string;
+  title: string;
+  slug: string;
+  organizer: string;
+  category: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  location: string;
+  location_address: string;
+  poster_url: string | null;
+  registration_url: string | null;
+  registration_info: string;
+  price_type: EventPriceType;
+  price_amount: number;
+  summary: string;
+  content: string;
+  status: EventStatus;
+  featured: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type PublicEvent = EventRow;
+

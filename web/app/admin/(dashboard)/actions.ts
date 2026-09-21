@@ -19,11 +19,14 @@ import { buildEmail } from "@/lib/email/templates";
 import { sendEmail } from "@/lib/email/resend";
 import { sendJobRejectedEmail, sendJobChangesRequestedEmail } from "@/lib/email/notifications";
 import { revalidatePath } from "next/cache";
+import { generateEventSlug } from "@/lib/repositories/events";
+import type { EventStatus, EventPriceType } from "@/types/database";
 
 export type ModerationResult = { error?: string; success?: string };
 export type JobManagementResult = { error?: string; success?: string };
 export type PaymentManagementResult = { error?: string; success?: string; details?: Record<string, unknown> };
 export type RefundManagementResult = { error?: string; success?: string; details?: Record<string, unknown> };
+export type EventActionResult = { error?: string; success?: string; id?: string; slug?: string };
 
 function moderationDates(durationDays: number, featuredDays: number) {
   const start = new Date();
@@ -2830,3 +2833,230 @@ export async function saveAdminJobAction(
     published: publish,
   };
 }
+
+export interface EventPayload {
+  title: string;
+  organizer: string;
+  category?: string;
+  eventDate: string;
+  startTime?: string;
+  endTime?: string;
+  location: string;
+  locationAddress?: string;
+  posterUrl?: string | null;
+  registrationUrl?: string | null;
+  registrationInfo?: string;
+  priceType?: EventPriceType;
+  priceAmount?: number;
+  summary?: string;
+  content: string;
+  status: EventStatus;
+  featured?: boolean;
+}
+
+export async function saveEventAction(
+  id: string | null,
+  payload: EventPayload
+): Promise<EventActionResult> {
+  const admin = await requireAdmin("cms");
+  const now = new Date().toISOString();
+
+  const title = (payload.title || "").trim();
+  const organizer = (payload.organizer || "").trim();
+  const eventDate = (payload.eventDate || "").trim();
+  const location = (payload.location || "").trim();
+  const content = (payload.content || "").trim();
+
+  if (!title) return { error: "Judul acara wajib diisi." };
+  if (!organizer) return { error: "Penyelenggara acara wajib diisi." };
+  if (!eventDate) return { error: "Tanggal acara wajib diisi." };
+  if (!location) return { error: "Lokasi acara wajib diisi." };
+  if (!content) return { error: "Deskripsi/detail acara wajib diisi." };
+
+  try {
+    if (!id) {
+      // Create new event
+      const slug = await generateEventSlug(title, eventDate);
+      const { data, error } = await supabaseAdmin
+        .from("events")
+        .insert({
+          title,
+          slug,
+          organizer,
+          category: (payload.category || "Umum").trim(),
+          event_date: eventDate,
+          start_time: (payload.startTime || "").trim(),
+          end_time: (payload.endTime || "").trim(),
+          location,
+          location_address: (payload.locationAddress || "").trim(),
+          poster_url: payload.posterUrl || null,
+          registration_url: (payload.registrationUrl || "").trim() || null,
+          registration_info: (payload.registrationInfo || "").trim(),
+          price_type: payload.priceType || "free",
+          price_amount: Number(payload.priceAmount) || 0,
+          summary: (payload.summary || "").trim(),
+          content,
+          status: payload.status || "PUBLISHED",
+          featured: Boolean(payload.featured),
+          created_at: now,
+          updated_at: now,
+        })
+        .select("id, slug")
+        .single();
+
+      if (error || !data) {
+        return { error: `Gagal menambahkan acara: ${error?.message || "Unknown error"}` };
+      }
+
+      await supabaseAdmin.from("audit_logs").insert({
+        admin_id: admin.id,
+        action: "CREATE_EVENT",
+        entity: "event",
+        entity_id: data.id,
+        new_value: { title, slug: data.slug, status: payload.status },
+      });
+
+      revalidatePath("/");
+      revalidatePath("/events");
+      revalidatePath(`/events/${data.slug}`);
+      revalidatePath("/admin/events");
+
+      return {
+        success: "Acara berhasil ditambahkan!",
+        id: data.id,
+        slug: data.slug,
+      };
+    } else {
+      // Update existing event
+      const { data: existing } = await supabaseAdmin
+        .from("events")
+        .select("id, slug, status")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (!existing) return { error: "Acara tidak ditemukan." };
+
+      const { error } = await supabaseAdmin
+        .from("events")
+        .update({
+          title,
+          organizer,
+          category: (payload.category || "Umum").trim(),
+          event_date: eventDate,
+          start_time: (payload.startTime || "").trim(),
+          end_time: (payload.endTime || "").trim(),
+          location,
+          location_address: (payload.locationAddress || "").trim(),
+          poster_url: payload.posterUrl || null,
+          registration_url: (payload.registrationUrl || "").trim() || null,
+          registration_info: (payload.registrationInfo || "").trim(),
+          price_type: payload.priceType || "free",
+          price_amount: Number(payload.priceAmount) || 0,
+          summary: (payload.summary || "").trim(),
+          content,
+          status: payload.status,
+          featured: Boolean(payload.featured),
+          updated_at: now,
+        })
+        .eq("id", id);
+
+      if (error) {
+        return { error: `Gagal memperbarui acara: ${error.message}` };
+      }
+
+      await supabaseAdmin.from("audit_logs").insert({
+        admin_id: admin.id,
+        action: "EDIT_EVENT",
+        entity: "event",
+        entity_id: id,
+        previous_value: { status: existing.status },
+        new_value: { title, status: payload.status },
+      });
+
+      revalidatePath("/");
+      revalidatePath("/events");
+      revalidatePath(`/events/${existing.slug}`);
+      revalidatePath("/admin/events");
+      revalidatePath(`/admin/events/${id}`);
+
+      return {
+        success: "Perubahan acara berhasil disimpan!",
+        id,
+        slug: existing.slug,
+      };
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Terjadi kesalahan saat menyimpan acara.";
+    return { error: msg };
+  }
+}
+
+export async function deleteEventAction(id: string): Promise<EventActionResult> {
+  const admin = await requireAdmin("cms");
+
+  const { data: existing } = await supabaseAdmin
+    .from("events")
+    .select("id, title, slug")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (!existing) return { error: "Acara tidak ditemukan." };
+
+  const { error } = await supabaseAdmin.from("events").delete().eq("id", id);
+  if (error) return { error: `Gagal menghapus acara: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "DELETE_EVENT",
+    entity: "event",
+    entity_id: id,
+    previous_value: { title: existing.title, slug: existing.slug },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/events");
+  revalidatePath(`/events/${existing.slug}`);
+  revalidatePath("/admin/events");
+
+  return { success: "Acara berhasil dihapus." };
+}
+
+export async function toggleEventStatusAction(
+  id: string,
+  newStatus: EventStatus
+): Promise<EventActionResult> {
+  const admin = await requireAdmin("cms");
+  const now = new Date().toISOString();
+
+  const { data: existing } = await supabaseAdmin
+    .from("events")
+    .select("id, title, slug, status")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (!existing) return { error: "Acara tidak ditemukan." };
+
+  const { error } = await supabaseAdmin
+    .from("events")
+    .update({ status: newStatus, updated_at: now })
+    .eq("id", id);
+
+  if (error) return { error: `Gagal mengubah status: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "EDIT_EVENT",
+    entity: "event",
+    entity_id: id,
+    previous_value: { status: existing.status },
+    new_value: { status: newStatus },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/events");
+  revalidatePath(`/events/${existing.slug}`);
+  revalidatePath("/admin/events");
+
+  return { success: `Status acara diubah menjadi ${newStatus}.` };
+}
+

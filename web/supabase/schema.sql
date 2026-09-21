@@ -485,6 +485,38 @@ create table if not exists public.audit_logs (
 create index if not exists idx_audit_admin  on public.audit_logs(admin_id, created_at);
 create index if not exists idx_audit_entity on public.audit_logs(entity, entity_id);
 
+-- ---------------------------------------------------------------------------
+-- Community events hub (migration 023) — job fairs, walk-in interviews,
+-- workshops and seminars. Curated by admin; free submissions arrive via
+-- WhatsApp / email. Public pages: /events (hub) and /events/[slug] (article),
+-- plus a home-page section that hides itself when no upcoming event exists.
+-- Posters reuse the public `posters` Storage bucket (migration 022).
+-- ---------------------------------------------------------------------------
+create table if not exists public.events (
+  id                  uuid primary key default gen_random_uuid(),
+  title               text not null,
+  slug                text not null unique,
+  organizer           text not null,
+  category            text not null default 'Umum',
+  event_date          date not null,
+  start_time          text not null default '',
+  end_time            text not null default '',
+  location            text not null,
+  location_address    text not null default '',
+  poster_url          text,
+  registration_url    text,
+  registration_info   text not null default '',
+  price_type          text not null default 'free',   -- 'free' | 'paid'
+  price_amount        numeric not null default 0,
+  summary             text not null default '',
+  content             text not null default '',
+  status              text not null default 'PUBLISHED', -- 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  featured            boolean not null default false,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now()
+);
+create index if not exists idx_events_status_date on public.events(status, event_date);
+
 -- ===========================================================================
 -- ROW LEVEL SECURITY (§44, §45 — server-side enforcement, not route hiding)
 -- Public (anon) can read only what is public. Writes go through the
@@ -509,6 +541,7 @@ alter table public.job_seeker_applications enable row level security;
 alter table public.risk_flags          enable row level security;
 alter table public.cms_settings        enable row level security;
 alter table public.system_settings     enable row level security;
+alter table public.events              enable row level security;
 
 -- Public reads
 drop policy if exists "public read published jobs" on public.jobs;
@@ -535,6 +568,9 @@ create policy "public read active banners" on public.banners
 drop policy if exists "public read announcement banners" on public.announcement_banners;
 create policy "public read announcement banners" on public.announcement_banners
   for select using (is_active);
+drop policy if exists "public read published events" on public.events;
+create policy "public read published events" on public.events
+  for select using (status = 'PUBLISHED');
 drop policy if exists "public read translations" on public.translations;
 create policy "public read translations" on public.translations
   for select using (true);

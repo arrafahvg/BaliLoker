@@ -15,6 +15,7 @@ export default function Header() {
     { to: "/", label: t("nav_home") },
     { to: "/jobs", label: t("nav_jobs") },
     { to: "/categories", label: t("nav_categories") },
+    { to: "/events", label: t("nav_events") },
     { to: "/about", label: t("nav_about") },
     { to: "/contact", label: t("nav_contact") },
   ];

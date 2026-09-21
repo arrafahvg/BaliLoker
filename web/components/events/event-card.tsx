@@ -1,0 +1,145 @@
+import Link from "next/link";
+import { Calendar, MapPin, Building, ArrowRight, Tag } from "lucide-react";
+import { formatEventDate } from "@/lib/events/format";
+import type { PublicEvent } from "@/types/database";
+
+interface EventCardProps {
+  event: PublicEvent;
+  compact?: boolean;
+}
+
+export default function EventCard({ event, compact = false }: EventCardProps) {
+  const dateFormatted = formatEventDate(event.event_date, "id");
+  const isFree = event.price_type === "free" || Number(event.price_amount) === 0;
+
+  // Split date into day and month for date badge
+  let day = "";
+  let month = "";
+  try {
+    const parts = event.event_date.split("-");
+    if (parts.length === 3) {
+      day = String(Number(parts[2]));
+      const mNum = Number(parts[1]);
+      const months = [
+        "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+        "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+      ];
+      month = months[mNum - 1] || "";
+    }
+  } catch {
+    // fallback
+  }
+
+  return (
+    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
+      {/* Poster / Thumbnail Area */}
+      <Link
+        href={`/events/${event.slug}`}
+        className={`relative w-full overflow-hidden bg-muted ${compact ? "aspect-[16/9]" : "aspect-[16/10]"}`}
+      >
+        {event.poster_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={event.poster_url}
+            alt={event.title}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-primary/10 via-card to-secondary p-4 text-center">
+            <Calendar className="h-10 w-10 text-primary/60 mb-2" />
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              {event.category || "Agenda Bali"}
+            </span>
+          </div>
+        )}
+
+        {/* Date Badge Overlay */}
+        {day && month && (
+          <div className="absolute top-3 left-3 flex flex-col items-center justify-center rounded-xl border border-black/10 bg-background/95 backdrop-blur-md px-2.5 py-1.5 shadow-md">
+            <span className="text-xs font-bold leading-none text-primary uppercase">
+              {month}
+            </span>
+            <span className="text-lg font-black leading-tight text-foreground">
+              {day}
+            </span>
+          </div>
+        )}
+
+        {/* Price Badge Overlay */}
+        <div className="absolute top-3 right-3">
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold shadow-sm backdrop-blur-md ${
+              isFree
+                ? "bg-emerald-600/90 text-white"
+                : "bg-background/90 text-foreground border border-border"
+            }`}
+          >
+            {isFree ? "Gratis" : `Rp ${Number(event.price_amount).toLocaleString("id-ID")}`}
+          </span>
+        </div>
+      </Link>
+
+      {/* Card Body */}
+      <div className={`flex flex-1 flex-col ${compact ? "p-4" : "p-5"}`}>
+        <div className="mb-2 flex items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
+            <Tag className="h-3 w-3 text-muted-foreground" />
+            {event.category || "Umum"}
+          </span>
+          {event.featured && (
+            <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+              Unggulan
+            </span>
+          )}
+        </div>
+
+        <h3
+          className={`font-heading font-bold text-foreground leading-snug line-clamp-2 group-hover:text-primary transition-colors ${
+            compact ? "text-sm sm:text-base" : "text-base sm:text-lg"
+          }`}
+        >
+          <Link href={`/events/${event.slug}`} className="focus:outline-none focus:underline">
+            {event.title}
+          </Link>
+        </h3>
+
+        {event.summary && (
+          <p className="mt-2 text-xs sm:text-sm text-muted-foreground line-clamp-2 leading-relaxed">
+            {event.summary}
+          </p>
+        )}
+
+        {/* Metadata Details */}
+        <div className="mt-4 pt-3 border-t border-border/70 space-y-1.5 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 truncate">
+            <Building className="h-3.5 w-3.5 text-primary shrink-0" />
+            <span className="truncate font-medium text-foreground">{event.organizer}</span>
+          </div>
+          <div className="flex items-center gap-2 truncate">
+            <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
+            <span className="truncate">{event.location}</span>
+          </div>
+          <div className="flex items-center gap-2 truncate">
+            <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+            <span>
+              {dateFormatted}
+              {event.start_time ? ` · ${event.start_time}` : ""}
+            </span>
+          </div>
+        </div>
+
+        {/* Action Link */}
+        <div className="mt-auto pt-4 flex items-center justify-between">
+          <Link
+            href={`/events/${event.slug}`}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary group-hover:underline"
+          >
+            Lihat Detail Acara
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}

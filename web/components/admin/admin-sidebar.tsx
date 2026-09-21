@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Briefcase,
   Building2,
+  Calendar,
   CreditCard,
   RotateCcw,
   BarChart3,
@@ -74,6 +75,7 @@ const sections: NavSectionDef[] = [
         ],
       },
       { name: "Companies", href: "/admin/companies", icon: Building2 },
+      { name: "Events", href: "/admin/events", icon: Calendar },
     ],
   },
   {

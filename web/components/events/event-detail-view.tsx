@@ -1,0 +1,355 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  Building,
+  ExternalLink,
+  ChevronRight,
+  Share2,
+  Check,
+  ZoomIn,
+  MessageCircle,
+  Tag,
+  AlertCircle,
+  Sparkles,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
+import { formatEventDate } from "@/lib/events/format";
+import type { PublicEvent } from "@/types/database";
+
+interface EventDetailViewProps {
+  event: PublicEvent;
+}
+
+export default function EventDetailView({ event }: EventDetailViewProps) {
+  const [posterOpen, setPosterOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const formattedDate = formatEventDate(event.event_date, "id");
+  const isFree = event.price_type === "free" || Number(event.price_amount) === 0;
+
+  const currentUrl = typeof window !== "undefined" ? window.location.href : "";
+
+  const handleCopyLink = async () => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const waShareUrl = `https://wa.me/?text=${encodeURIComponent(
+    `Info Acara di Bali: ${event.title}\n\nTanggal: ${formattedDate}\nLokasi: ${event.location}\n\nSelengkapnya: ${currentUrl}`
+  )}`;
+
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    `${event.location} ${event.location_address || "Bali"}`
+  )}`;
+
+  return (
+    <div className="container-page py-6 sm:py-10 space-y-8">
+      {/* Breadcrumbs */}
+      <nav className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
+        <Link href="/" className="hover:text-foreground transition-colors">
+          Beranda
+        </Link>
+        <ChevronRight className="h-3 w-3" />
+        <Link href="/events" className="hover:text-foreground transition-colors">
+          Acara & Job Fair
+        </Link>
+        <ChevronRight className="h-3 w-3" />
+        <span className="text-foreground font-medium truncate max-w-[240px]">
+          {event.title}
+        </span>
+      </nav>
+
+      {/* Editorial Header */}
+      <header className="space-y-4 max-w-4xl">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+            <Tag className="h-3 w-3" />
+            {event.category || "Umum"}
+          </span>
+          {event.featured && (
+            <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
+              Unggulan
+            </Badge>
+          )}
+          <span className="text-xs text-muted-foreground">
+            Dipublikasikan oleh BaliKerja
+          </span>
+        </div>
+
+        <h1 className="font-heading text-2xl sm:text-4xl font-extrabold text-foreground tracking-tight leading-tight break-words">
+          {event.title}
+        </h1>
+
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-muted-foreground border-b border-border/70 pb-4">
+          <div className="flex items-center gap-1.5 font-medium text-foreground">
+            <Building className="h-4 w-4 text-primary shrink-0" />
+            <span>{event.organizer}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Calendar className="h-4 w-4 text-primary shrink-0" />
+            <span>{formattedDate}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <MapPin className="h-4 w-4 text-primary shrink-0" />
+            <span>{event.location}</span>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Grid Layout: Article Content vs Sticky Action Sidebar */}
+      <div className="grid gap-8 lg:grid-cols-[1fr_360px] items-start min-w-0">
+        {/* Main Editorial Column */}
+        <div className="space-y-8 min-w-0">
+          {/* Event Poster / Flyer */}
+          {event.poster_url && (
+            <div className="space-y-2">
+              <div
+                onClick={() => setPosterOpen(true)}
+                className="group relative cursor-zoom-in overflow-hidden rounded-2xl border border-border bg-black/5 dark:bg-black/40 shadow-sm transition-all hover:border-primary/50"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={event.poster_url}
+                  alt={`Poster ${event.title}`}
+                  className="mx-auto max-h-[560px] w-auto max-w-full rounded-xl object-contain transition-transform duration-200 group-hover:scale-[1.01]"
+                />
+                <div className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-lg bg-black/75 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-sm group-hover:bg-primary transition-colors">
+                  <ZoomIn className="h-3.5 w-3.5" />
+                  Lihat Poster Penuh
+                </div>
+              </div>
+              <p className="text-[11px] text-center text-muted-foreground">
+                Klik pada gambar untuk melihat flyer poster ukuran penuh
+              </p>
+            </div>
+          )}
+
+          {/* Article / News Body */}
+          <div className="rounded-3xl border border-border bg-card p-6 sm:p-8 space-y-6 shadow-sm">
+            <h2 className="font-heading text-lg sm:text-xl font-bold text-foreground border-b border-border pb-3">
+              Tentang Acara
+            </h2>
+
+            {event.summary && (
+              <p className="text-base font-medium leading-relaxed text-foreground bg-secondary/30 p-4 rounded-xl border border-border/60">
+                {event.summary}
+              </p>
+            )}
+
+            {/* Main content paragraphs */}
+            <div className="prose prose-neutral dark:prose-invert max-w-none text-sm sm:text-base leading-relaxed text-foreground/90 whitespace-pre-line break-words">
+              {event.content}
+            </div>
+          </div>
+
+          {/* Location & Venue Details Card */}
+          <div className="rounded-2xl border border-border bg-card p-6 space-y-3 shadow-sm">
+            <h3 className="font-heading text-base font-bold text-foreground flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-primary" />
+              Lokasi & Alamat Penyelenggaraan
+            </h3>
+            <p className="text-sm font-semibold text-foreground">{event.location}</p>
+            {event.location_address && (
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                {event.location_address}
+              </p>
+            )}
+            <div className="pt-2">
+              <Button variant="outline" size="sm" asChild className="gap-1.5 text-xs">
+                <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Buka di Google Maps
+                </a>
+              </Button>
+            </div>
+          </div>
+
+          {/* Organizer Disclaimer & Free Submission Banner */}
+          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5 text-xs text-muted-foreground space-y-2">
+            <div className="flex items-center gap-2 text-foreground font-semibold">
+              <AlertCircle className="h-4 w-4 text-primary shrink-0" />
+              <span>Informasi Penyelenggara</span>
+            </div>
+            <p className="leading-relaxed">
+              Acara ini diselenggarakan oleh pihak eksternal (<strong>{event.organizer}</strong>). BaliKerja berperan sebagai media informasi publik untuk menghubungkan pencari kerja dan komunitas di Bali.
+            </p>
+          </div>
+        </div>
+
+        {/* Sticky Sidebar Column */}
+        <aside className="space-y-6 lg:sticky lg:top-20 min-w-0">
+          {/* Registration / Action Box */}
+          <div className="rounded-3xl border-2 border-primary/20 bg-card p-6 shadow-md space-y-5">
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Tiket & Biaya
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-extrabold ${
+                  isFree
+                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                    : "bg-primary/10 text-primary"
+                }`}
+              >
+                {isFree ? "Gratis / Free" : `Rp ${Number(event.price_amount).toLocaleString("id-ID")}`}
+              </span>
+            </div>
+
+            {/* Registration Primary Action Button */}
+            {event.registration_url ? (
+              <Button
+                asChild
+                size="lg"
+                className="w-full font-bold shadow-md hover:shadow-lg transition-all gap-2 text-base"
+              >
+                <a href={event.registration_url} target="_blank" rel="noopener noreferrer">
+                  Daftar / Registrasi Sekarang
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              </Button>
+            ) : (
+              <Button size="lg" disabled className="w-full text-sm">
+                Pendaftaran di Tempat / Sesuai Flyer
+              </Button>
+            )}
+
+            {/* Registration Instruction note */}
+            {event.registration_info && (
+              <div className="rounded-xl bg-secondary/50 p-3.5 text-xs text-foreground space-y-1">
+                <span className="font-semibold text-muted-foreground block text-[11px] uppercase tracking-wider">
+                  Cara Daftar / Kontak Panitia:
+                </span>
+                <p className="leading-relaxed whitespace-pre-line">{event.registration_info}</p>
+              </div>
+            )}
+
+            {/* Summary Specification List */}
+            <div className="space-y-3 pt-2 text-xs border-t border-border">
+              <div className="flex items-start gap-2.5">
+                <Calendar className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold text-foreground block">Tanggal Acara</span>
+                  <span className="text-muted-foreground">{formattedDate}</span>
+                </div>
+              </div>
+
+              {(event.start_time || event.end_time) && (
+                <div className="flex items-start gap-2.5">
+                  <Clock className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-semibold text-foreground block">Waktu Pelaksanaan</span>
+                    <span className="text-muted-foreground">
+                      {event.start_time}
+                      {event.end_time ? ` – ${event.end_time}` : ""}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-start gap-2.5">
+                <MapPin className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold text-foreground block">Lokasi</span>
+                  <span className="text-muted-foreground">{event.location}</span>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <Building className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold text-foreground block">Penyelenggara</span>
+                  <span className="text-muted-foreground">{event.organizer}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Social Share Card */}
+          <div className="rounded-2xl border border-border bg-card p-5 space-y-3 shadow-sm">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <Share2 className="h-3.5 w-3.5" />
+              Bagikan Info Acara Ini
+            </h4>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                className="gap-1.5 text-xs text-[#25D366] hover:text-[#20bd5a]"
+              >
+                <a href={waShareUrl} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="h-4 w-4" />
+                  WhatsApp
+                </a>
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCopyLink}
+                className="gap-1.5 text-xs"
+              >
+                {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Share2 className="h-4 w-4" />}
+                {copied ? "Tersalin!" : "Salin Link"}
+              </Button>
+            </div>
+          </div>
+
+          {/* Submit Free Event Box */}
+          <div className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-card to-secondary p-5 space-y-3 text-center">
+            <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <h4 className="text-sm font-bold text-foreground">
+              Punya Info Acara Sendiri?
+            </h4>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Pasang informasi bursa kerja atau pelatihan Anda di BaliKerja secara gratis tanpa dipungut biaya.
+            </p>
+            <Button asChild size="sm" variant="default" className="w-full text-xs font-semibold">
+              <a
+                href="https://wa.me/628996461000?text=Halo%20Admin%20BaliKerja,%20saya%20ingin%20pasang%20acara%20gratis"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Hubungi Admin (+62 899-6461-000)
+              </a>
+            </Button>
+          </div>
+        </aside>
+      </div>
+
+      {/* Poster Lightbox Dialog */}
+      {event.poster_url && (
+        <Dialog
+          open={posterOpen}
+          onOpenChange={setPosterOpen}
+          className="max-w-4xl border-white/10 bg-neutral-950/95 p-2 sm:p-3"
+        >
+          <DialogCloseButton onClose={() => setPosterOpen(false)} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={event.poster_url}
+            alt={`Poster Penuh ${event.title}`}
+            className="mx-auto max-h-[85vh] w-auto max-w-full rounded-lg object-contain"
+          />
+        </Dialog>
+      )}
+    </div>
+  );
+}
