@@ -25,6 +25,37 @@ export function getBaliTodayString(): string {
 }
 
 /**
+ * Converts stored rich HTML into plain text for places where markup would leak
+ * or be ignored: `<meta name="description">`, Open Graph and JSON-LD payloads.
+ * Optionally truncates on a word boundary.
+ */
+export function stripHtml(html: string, maxLength = 0): string {
+  const text = String(html ?? "")
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!maxLength || text.length <= maxLength) return text;
+  return `${text.slice(0, maxLength).replace(/\s+\S*$/, "")}…`;
+}
+
+/**
+ * True when a stored description is rich HTML produced by the admin editor.
+ * Events saved before rich editing hold plain text (with newlines) and must keep
+ * rendering with `whitespace-pre-line`, exactly like job descriptions.
+ */
+export function isRichHtml(value: string): boolean {
+  return /<[a-z][\s>]/i.test(String(value ?? ""));
+}
+
+/**
  * Formats a `YYYY-MM-DD` date string for Indonesian or English display,
  * e.g. "Sabtu, 12 Oktober 2026" / "Saturday, October 12, 2026".
  *

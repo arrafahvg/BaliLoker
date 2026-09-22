@@ -8,7 +8,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { requestRefundForPayment } from "@/lib/payment/webhook";
 import { getProvider } from "@/lib/payment/service";
 import { flagJob, resolveFlag } from "@/lib/risk";
-import { sanitizeRichText } from "@/lib/rich-text";
+import { sanitizeRichText, validateRichText } from "@/lib/rich-text";
 import { isHexColor } from "@/lib/repositories/announcement-banners";
 import { parseJobBody, resolveTaxonomies } from "@/lib/job-validation";
 import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
@@ -2865,16 +2865,47 @@ export async function saveEventAction(
   const organizer = (payload.organizer || "").trim();
   const eventDate = (payload.eventDate || "").trim();
   const location = (payload.location || "").trim();
-  const content = (payload.content || "").trim();
+
+  // The description is authored in the same rich-text editor as job listings, so
+  // it is sanitized to the shared tag set and validated on *visible* characters.
+  const rich = validateRichText(sanitizeRichText(payload.content ?? ""), 30, 50000);
+  const content = rich.ok ? rich.html : "";
+  // The summary doubles as the card excerpt / meta description — keep it plain.
+  const summary = String(payload.summary ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
   if (!title) return { error: "Judul acara wajib diisi." };
   if (!organizer) return { error: "Penyelenggara acara wajib diisi." };
   if (!eventDate) return { error: "Tanggal acara wajib diisi." };
   if (!location) return { error: "Lokasi acara wajib diisi." };
-  if (!content) return { error: "Deskripsi/detail acara wajib diisi." };
+  if (!rich.ok) {
+    return {
+      error:
+        rich.code === "RICH_TEXT_TOO_SHORT"
+          ? "Detail acara minimal 30 karakter."
+          : "Detail acara terlalu panjang (maksimal 50.000 karakter).",
+    };
+  }
 
   try {
     if (!id) {
+      // Duplicate guard: the exact same title on the exact same day is treated as
+      // an accidental re-submit (which used to happen when the success state was
+      // easy to miss), so it is refused instead of creating a second row.
+      const { data: duplicate } = await supabaseAdmin
+        .from("events")
+        .select("id")
+        .eq("title", title)
+        .eq("event_date", eventDate)
+        .maybeSingle();
+      if (duplicate) {
+        return {
+          error: `Acara "${title}" pada tanggal ${eventDate} sudah ada — kemungkinan form terkirim dua kali. Silakan cek daftar acara.`,
+        };
+      }
+
       // Create new event
       const slug = await generateEventSlug(title, eventDate);
       const { data, error } = await supabaseAdmin
@@ -2894,7 +2925,7 @@ export async function saveEventAction(
           registration_info: (payload.registrationInfo || "").trim(),
           price_type: payload.priceType || "free",
           price_amount: Number(payload.priceAmount) || 0,
-          summary: (payload.summary || "").trim(),
+          summary,
           content,
           status: payload.status || "PUBLISHED",
           featured: Boolean(payload.featured),
@@ -2952,7 +2983,7 @@ export async function saveEventAction(
           registration_info: (payload.registrationInfo || "").trim(),
           price_type: payload.priceType || "free",
           price_amount: Number(payload.priceAmount) || 0,
-          summary: (payload.summary || "").trim(),
+          summary,
           content,
           status: payload.status,
           featured: Boolean(payload.featured),

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getEventBySlug } from "@/lib/repositories/events";
+import { stripHtml } from "@/lib/events/format";
 import EventDetailView from "@/components/events/event-detail-view";
 import JsonLd from "@/components/seo/jsonld";
 import { SITE_NAME, absoluteUrl, siteUrl } from "@/lib/seo";
@@ -24,7 +25,8 @@ export async function generateMetadata({ params }: EventPageProps): Promise<Meta
 
   const title = `${event.title} — ${event.organizer} | ${SITE_NAME}`;
   const description =
-    event.summary ||
+    event.summary?.trim() ||
+    stripHtml(event.content, 200) ||
     `Ikuti ${event.title} yang diselenggarakan oleh ${event.organizer} di ${event.location} pada ${event.event_date}.`;
 
   const images = event.poster_url ? [event.poster_url] : [];
@@ -63,7 +65,7 @@ export default async function SingleEventPage({ params }: EventPageProps) {
     "@context": "https://schema.org",
     "@type": "Event",
     name: event.title,
-    description: event.summary || event.content.slice(0, 200),
+    description: event.summary || stripHtml(event.content, 200),
     startDate: event.event_date,
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: event.location.toLowerCase().includes("online")

@@ -20,7 +20,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
-import { formatEventDate } from "@/lib/events/format";
+import { RichHtml } from "@/components/ui/rich-html";
+import { formatEventDate, isRichHtml } from "@/lib/events/format";
 import type { PublicEvent } from "@/types/database";
 
 interface EventDetailViewProps {
@@ -150,9 +151,17 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
               </p>
             )}
 
-            {/* Main content paragraphs */}
-            <div className="prose prose-neutral dark:prose-invert max-w-none text-sm sm:text-base leading-relaxed text-foreground/90 whitespace-pre-line break-words">
-              {event.content}
+            {/* Main article body — rich HTML authored in the admin editor and
+                sanitized at save time, with a plain-text fallback for events
+                created before rich editing existed. */}
+            <div className="break-words">
+              {isRichHtml(event.content) ? (
+                <RichHtml html={event.content} />
+              ) : (
+                <p className="whitespace-pre-line text-sm sm:text-base leading-relaxed text-foreground/90">
+                  {event.content}
+                </p>
+              )}
             </div>
           </div>
 

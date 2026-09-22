@@ -18,10 +18,13 @@ import {
   Trash2,
   DollarSign,
   Eye,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import RichTextEditor from "@/components/ui/rich-text-editor";
+import { Dialog, DialogCloseButton, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import {
   saveEventAction,
   type EventPayload,
@@ -72,6 +75,19 @@ export default function EventForm({ initialEvent }: EventFormProps) {
 
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<EventActionResult | null>(null);
+  // Success popup state + the event that was just saved (the old inline banner
+  // was too easy to miss, which made admins submit the same event twice).
+  const [successOpen, setSuccessOpen] = useState(false);
+  const [savedEvent, setSavedEvent] = useState<{
+    slug: string;
+    title: string;
+    status: EventStatus;
+  } | null>(null);
+  // Second, synchronous double-submit guard: a double click fires two submit
+  // events before React re-renders, so `saving` state alone is not enough.
+  const submitLock = useRef(false);
+
+  const busy = saving;
 
   const handleUpload = (file: File) => {
     setUploadError("");
@@ -114,8 +130,39 @@ export default function EventForm({ initialEvent }: EventFormProps) {
     xhr.send(body);
   };
 
+  /** Clears every field back to the "new event" defaults. */
+  const resetForm = () => {
+    setTitle("");
+    setOrganizer("");
+    setCategory("Job Fair");
+    setEventDate("");
+    setStartTime("09:00 WITA");
+    setEndTime("15:00 WITA");
+    setLocation("");
+    setLocationAddress("");
+    setPosterUrl("");
+    setRegistrationUrl("");
+    setRegistrationInfo("");
+    setPriceType("free");
+    setPriceAmount(0);
+    setSummary("");
+    setContent("");
+    setStatus("PUBLISHED");
+    setFeatured(false);
+    setUploadError("");
+  };
+
+  const closeSuccess = () => {
+    setSuccessOpen(false);
+    setResult(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Ignore extra submit events while a save is in flight (double click / Enter).
+    if (submitLock.current || busy) return;
+    submitLock.current = true;
+
     setSaving(true);
     setResult(null);
 
@@ -142,12 +189,16 @@ export default function EventForm({ initialEvent }: EventFormProps) {
     const res = await saveEventAction(initialEvent?.id || null, payload);
     setSaving(false);
     setResult(res);
+    submitLock.current = false;
 
     if (res.success) {
-      setTimeout(() => {
-        router.push("/admin/events");
-        router.refresh();
-      }, 800);
+      // Show the confirmation as a modal popup (impossible to miss) …
+      setSavedEvent({ slug: res.slug ?? initialEvent?.slug ?? "", title, status });
+      setSuccessOpen(true);
+      // … and start a brand-new event form empty, so the next entry can be typed
+      // straight away instead of accidentally re-submitting the previous one.
+      if (!initialEvent) resetForm();
+      router.refresh();
     }
   };
 
@@ -180,21 +231,36 @@ export default function EventForm({ initialEvent }: EventFormProps) {
         )}
       </div>
 
+      {/* Saving in progress — loud, persistent feedback so a slow save is never
+          mistaken for a failure (which is what caused duplicate submissions). */}
+      {saving && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 p-4 text-sm font-medium text-primary"
+        >
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin" />
+          <span>
+            Sedang menyimpan acara… Mohon tunggu sampai muncul notifikasi berhasil, dan jangan klik
+            tombol simpan dua kali.
+          </span>
+        </div>
+      )}
+
       {result?.error && (
         <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
           <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
-          <span>{result.error}</span>
+          <div className="space-y-0.5">
+            <p className="font-semibold">Acara belum tersimpan</p>
+            <p>{result.error}</p>
+          </div>
         </div>
       )}
 
-      {result?.success && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
-          <span>{result.success}</span>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6" aria-busy={busy}>
+        {/* One fieldset disables every control (and the submit button) while the
+            save is in flight, so the form cannot be submitted twice. */}
+        <fieldset disabled={busy} className={busy ? "space-y-6 opacity-60" : "space-y-6"}>
         {/* Basic Info Card */}
         <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-4 shadow-sm">
           <h2 className="font-heading text-base font-semibold text-foreground border-b border-border pb-3">
@@ -478,15 +544,18 @@ export default function EventForm({ initialEvent }: EventFormProps) {
               <Label htmlFor="content" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Detail Lengkap Acara (Gaya Berita / Artikel) *
               </Label>
-              <Textarea
+              <RichTextEditor
                 id="content"
-                required
-                rows={10}
-                placeholder="Tuliskan berita lengkap acara, persyaratan pendaftar, benefit/keuntungan, susunan acara, kontak panitia..."
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="font-mono text-sm leading-relaxed"
+                onChange={setContent}
+                minHeight={220}
+                placeholder="Tuliskan berita lengkap acara, persyaratan pendaftar, benefit/keuntungan, susunan acara, kontak panitia..."
               />
+              <p className="text-[11px] text-muted-foreground">
+                <strong className="text-foreground">Minimal 30 karakter.</strong> Mendukung format tebal,
+                miring, garis bawah, daftar berpoin/bernomor, dan tautan — sama seperti deskripsi
+                lowongan; format tampil utuh di halaman publik acara.
+              </p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -566,11 +635,11 @@ export default function EventForm({ initialEvent }: EventFormProps) {
             <Link href="/admin/events">Batal</Link>
           </Button>
 
-          <Button type="submit" disabled={saving} className="min-w-[140px]">
-            {saving ? (
+          <Button type="submit" disabled={busy} className="min-w-[190px]">
+            {busy ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Menyimpan...
+                Menyimpan, mohon tunggu…
               </>
             ) : initialEvent ? (
               "Simpan Perubahan"
@@ -579,7 +648,77 @@ export default function EventForm({ initialEvent }: EventFormProps) {
             )}
           </Button>
         </div>
+
+        {!initialEvent && (
+          <p className="text-right text-xs text-muted-foreground">
+            Setelah berhasil, form akan otomatis dikosongkan lagi untuk acara berikutnya.
+          </p>
+        )}
+        </fieldset>
       </form>
+
+      {/* Success popup — replaces the old small inline banner that admins missed,
+          and keeps the page blocked until they acknowledge the result. */}
+      <Dialog
+        open={successOpen}
+        onOpenChange={(open) => {
+          if (!open) closeSuccess();
+        }}
+        className="max-w-lg"
+      >
+        <DialogCloseButton onClose={closeSuccess} />
+
+        <div className="space-y-3 pt-2 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="h-7 w-7" />
+          </div>
+
+          <DialogTitle>
+            {initialEvent ? "Perubahan acara berhasil disimpan!" : "Acara berhasil disimpan!"}
+          </DialogTitle>
+
+          <DialogDescription>
+            {savedEvent?.title ? (
+              <>
+                <span className="font-semibold text-foreground">&ldquo;{savedEvent.title}&rdquo;</span>{" "}
+              </>
+            ) : null}
+            {savedEvent?.status === "PUBLISHED"
+              ? "sudah tayang di halaman publik Acara & Job Fair."
+              : savedEvent?.status === "DRAFT"
+              ? "disimpan sebagai DRAFT — belum tayang di halaman publik."
+              : "disimpan sebagai ARCHIVED (diarsipkan) — tidak tayang di halaman publik."}
+          </DialogDescription>
+
+          {!initialEvent && (
+            <p className="rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">
+              Form sudah dikosongkan kembali. Anda bisa langsung mengisi acara berikutnya.
+            </p>
+          )}
+        </div>
+
+        <DialogFooter>
+          {!initialEvent && (
+            <Button variant="secondary" onClick={closeSuccess} className="gap-1.5">
+              <Plus className="h-4 w-4" />
+              Tambah Acara Lain
+            </Button>
+          )}
+
+          <Button variant="outline" asChild>
+            <Link href="/admin/events">Kembali ke Daftar Acara</Link>
+          </Button>
+
+          {savedEvent?.slug && savedEvent.status === "PUBLISHED" && (
+            <Button asChild className="gap-1.5">
+              <a href={`/events/${savedEvent.slug}`} target="_blank" rel="noopener noreferrer">
+                <Eye className="h-4 w-4" />
+                Lihat Acara
+              </a>
+            </Button>
+          )}
+        </DialogFooter>
+      </Dialog>
     </div>
   );
 }
