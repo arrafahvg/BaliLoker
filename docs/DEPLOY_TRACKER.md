@@ -13,9 +13,15 @@
 
 ## On staging — PENDING production promotion
 
-- **2026-09-21 — Community Events hub** (`925829a`, follow-up `3cc92b3`) — new `/events` editorial hub + `/events/[slug]` article page, homepage "Acara & Job Fair" section (auto-hidden at 0 upcoming events), free-submission CTA (WhatsApp `+628996461000` / `admin@bali-kerja.com`), and `/admin/events` CRUD with poster upload (new "Events" sidebar item under Listings). Header/footer nav + sitemap updated. Follow-up `3cc92b3` (owner feedback after first use): duplicate submissions are now impossible (fieldset lock + submit-lock ref + create-only title/date duplicate guard), saving shows a persistent in-progress banner and a modal success popup, the new-event form resets to empty after saving, and the event description uses the same rich-text editor/rendering as job descriptions. ✅ Migration `web/supabase/migrations/023_events.sql` is **applied on both projects** (verified 2026-09-21 by read-only probe: staging `zkmlflyxgrvplvfqwvpp` = table + 1 test row, production `gahusuyqowyruuxinbcl` = table, 0 rows). Deploy surface: no env-var changes.
+*(empty — the Community Events hub release (`925829a`, follow-up `3cc92b3`) was promoted to production on 2026-09-21, staging tip `8296d21` merged into `main`.)*
 
-> ⚠️ **Note (2026-09-21):** `web/.env.local` currently points at the **production** Supabase project (`gahusuyqowyruuxinbcl`), not staging — check `NEXT_PUBLIC_SUPABASE_URL` before running anything that writes (per `docs/SUPABASE_ENVIRONMENTS.md`).
+> ✅ Migration `web/supabase/migrations/023_events.sql` applied on **both** Supabase projects
+> (read-only probes 2026-09-21: staging `zkmlflyxgrvplvfqwvpp` = table + 1 test row,
+> production `gahusuyqowyruuxinbcl` = table, 0 rows). No pending DB migration.
+>
+> ⚠️ `web/.env.local` still points at the **production** Supabase project
+> (`gahusuyqowyruuxinbcl`) instead of staging — check `NEXT_PUBLIC_SUPABASE_URL`
+> before running anything that writes (per `docs/SUPABASE_ENVIRONMENTS.md`).
 
 *(earlier entry)* the job-poster + job-detail mobile fixes release was promoted to production on 2026-09-20, commit `48b878e` (staging tip) merged into `main`.
 
