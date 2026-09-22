@@ -321,6 +321,8 @@ export interface EventRow {
   end_time: string;
   location: string;
   location_address: string;
+  /** Optional explicit Google Maps URL (migration 024). NULL/empty = no maps button. */
+  maps_url: string | null;
   poster_url: string | null;
   registration_url: string | null;
   registration_info: string;

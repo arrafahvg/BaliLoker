@@ -2843,6 +2843,8 @@ export interface EventPayload {
   endTime?: string;
   location: string;
   locationAddress?: string;
+  /** Optional Google Maps URL (migration 024). Empty/null = no maps button. */
+  mapsUrl?: string | null;
   posterUrl?: string | null;
   registrationUrl?: string | null;
   registrationInfo?: string;
@@ -2865,6 +2867,10 @@ export async function saveEventAction(
   const organizer = (payload.organizer || "").trim();
   const eventDate = (payload.eventDate || "").trim();
   const location = (payload.location || "").trim();
+  // Optional Maps link: accept http(s) URLs only; anything else is stored as
+  // empty (no button) rather than a broken/harmful link.
+  const mapsUrlRaw = (payload.mapsUrl || "").trim();
+  const mapsUrl = /^https?:\/\//i.test(mapsUrlRaw) ? mapsUrlRaw : null;
 
   // The description is authored in the same rich-text editor as job listings, so
   // it is sanitized to the shared tag set and validated on *visible* characters.
@@ -2908,35 +2914,49 @@ export async function saveEventAction(
 
       // Create new event
       const slug = await generateEventSlug(title, eventDate);
-      const { data, error } = await supabaseAdmin
-        .from("events")
-        .insert({
-          title,
-          slug,
-          organizer,
-          category: (payload.category || "Umum").trim(),
-          event_date: eventDate,
-          start_time: (payload.startTime || "").trim(),
-          end_time: (payload.endTime || "").trim(),
-          location,
-          location_address: (payload.locationAddress || "").trim(),
-          poster_url: payload.posterUrl || null,
-          registration_url: (payload.registrationUrl || "").trim() || null,
-          registration_info: (payload.registrationInfo || "").trim(),
-          price_type: payload.priceType || "free",
-          price_amount: Number(payload.priceAmount) || 0,
-          summary,
-          content,
-          status: payload.status || "PUBLISHED",
-          featured: Boolean(payload.featured),
-          created_at: now,
-          updated_at: now,
-        })
-        .select("id, slug")
-        .single();
+      const baseRow = {
+        title,
+        slug,
+        organizer,
+        category: (payload.category || "Umum").trim(),
+        event_date: eventDate,
+        start_time: (payload.startTime || "").trim(),
+        end_time: (payload.endTime || "").trim(),
+        location,
+        location_address: (payload.locationAddress || "").trim(),
+        poster_url: payload.posterUrl || null,
+        registration_url: (payload.registrationUrl || "").trim() || null,
+        registration_info: (payload.registrationInfo || "").trim(),
+        price_type: payload.priceType || "free",
+        price_amount: Number(payload.priceAmount) || 0,
+        summary,
+        content,
+        status: payload.status || "PUBLISHED",
+        featured: Boolean(payload.featured),
+        created_at: now,
+        updated_at: now,
+      };
+      // Pre-migration fallback: retry without maps_url when the column does
+      // not exist yet (migration 024 not applied on that DB).
+      let data: { id: string; slug: string } | null = null;
+      let insertError: { message?: string } | null = null;
+      {
+        const first = await supabaseAdmin
+          .from("events")
+          .insert({ ...baseRow, maps_url: mapsUrl })
+          .select("id, slug")
+          .single();
+        data = first.data as { id: string; slug: string } | null;
+        insertError = first.error;
+        if (insertError && /maps_url/i.test(insertError.message || "")) {
+          const retry = await supabaseAdmin.from("events").insert(baseRow).select("id, slug").single();
+          data = retry.data as { id: string; slug: string } | null;
+          insertError = retry.error;
+        }
+      }
 
-      if (error || !data) {
-        return { error: `Gagal menambahkan acara: ${error?.message || "Unknown error"}` };
+      if (insertError || !data) {
+        return { error: `Gagal menambahkan acara: ${insertError?.message || "Unknown error"}` };
       }
 
       await supabaseAdmin.from("audit_logs").insert({
@@ -2967,32 +2987,43 @@ export async function saveEventAction(
 
       if (!existing) return { error: "Acara tidak ditemukan." };
 
-      const { error } = await supabaseAdmin
-        .from("events")
-        .update({
-          title,
-          organizer,
-          category: (payload.category || "Umum").trim(),
-          event_date: eventDate,
-          start_time: (payload.startTime || "").trim(),
-          end_time: (payload.endTime || "").trim(),
-          location,
-          location_address: (payload.locationAddress || "").trim(),
-          poster_url: payload.posterUrl || null,
-          registration_url: (payload.registrationUrl || "").trim() || null,
-          registration_info: (payload.registrationInfo || "").trim(),
-          price_type: payload.priceType || "free",
-          price_amount: Number(payload.priceAmount) || 0,
-          summary,
-          content,
-          status: payload.status,
-          featured: Boolean(payload.featured),
-          updated_at: now,
-        })
-        .eq("id", id);
+      const basePatch = {
+        title,
+        organizer,
+        category: (payload.category || "Umum").trim(),
+        event_date: eventDate,
+        start_time: (payload.startTime || "").trim(),
+        end_time: (payload.endTime || "").trim(),
+        location,
+        location_address: (payload.locationAddress || "").trim(),
+        poster_url: payload.posterUrl || null,
+        registration_url: (payload.registrationUrl || "").trim() || null,
+        registration_info: (payload.registrationInfo || "").trim(),
+        price_type: payload.priceType || "free",
+        price_amount: Number(payload.priceAmount) || 0,
+        summary,
+        content,
+        status: payload.status,
+        featured: Boolean(payload.featured),
+        updated_at: now,
+      };
+      // Pre-migration fallback: retry without maps_url when the column does
+      // not exist yet (migration 024 not applied on that DB).
+      let updateError: { message: string } | null = null;
+      {
+        const first = await supabaseAdmin
+          .from("events")
+          .update({ ...basePatch, maps_url: mapsUrl })
+          .eq("id", id);
+        updateError = first.error;
+        if (updateError && /maps_url/i.test(updateError.message || "")) {
+          const retry = await supabaseAdmin.from("events").update(basePatch).eq("id", id);
+          updateError = retry.error;
+        }
+      }
 
-      if (error) {
-        return { error: `Gagal memperbarui acara: ${error.message}` };
+      if (updateError) {
+        return { error: `Gagal memperbarui acara: ${updateError.message}` };
       }
 
       await supabaseAdmin.from("audit_logs").insert({

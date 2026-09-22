@@ -503,6 +503,7 @@ create table if not exists public.events (
   end_time            text not null default '',
   location            text not null,
   location_address    text not null default '',
+  maps_url            text,
   poster_url          text,
   registration_url    text,
   registration_info   text not null default '',

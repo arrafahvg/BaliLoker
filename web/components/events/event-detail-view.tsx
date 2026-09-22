@@ -59,9 +59,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
       .replace("{url}", currentUrl)
   )}`;
 
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    `${event.location} ${event.location_address || "Bali"}`
-  )}`;
+  const mapsUrl = (event.maps_url || "").trim() || null;
 
   return (
     <div className="container-page py-6 sm:py-10 space-y-8">
@@ -183,14 +181,19 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
                 {event.location_address}
               </p>
             )}
-            <div className="pt-2">
-              <Button variant="outline" size="sm" asChild className="gap-1.5 text-xs">
-                <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  {t("event_open_maps")}
-                </a>
-              </Button>
-            </div>
+            {/* Optional Maps link (migration 024): only rendered when the admin
+                explicitly set a Google Maps URL. Online events ("Online via
+                Zoom") show no button instead of a bogus auto-generated search. */}
+            {mapsUrl ? (
+              <div className="pt-2">
+                <Button variant="outline" size="sm" asChild className="gap-1.5 text-xs">
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    {t("event_open_maps")}
+                  </a>
+                </Button>
+              </div>
+            ) : null}
           </div>
 
           {/* Organizer Disclaimer & Free Submission Banner */}

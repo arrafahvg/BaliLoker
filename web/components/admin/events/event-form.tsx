@@ -59,6 +59,7 @@ export default function EventForm({ initialEvent }: EventFormProps) {
   const [endTime, setEndTime] = useState(initialEvent?.end_time || "15:00 WITA");
   const [location, setLocation] = useState(initialEvent?.location || "");
   const [locationAddress, setLocationAddress] = useState(initialEvent?.location_address || "");
+  const [mapsUrl, setMapsUrl] = useState(initialEvent?.maps_url || "");
   const [posterUrl, setPosterUrl] = useState(initialEvent?.poster_url || "");
   const [registrationUrl, setRegistrationUrl] = useState(initialEvent?.registration_url || "");
   const [registrationInfo, setRegistrationInfo] = useState(initialEvent?.registration_info || "");
@@ -140,6 +141,7 @@ export default function EventForm({ initialEvent }: EventFormProps) {
     setEndTime("15:00 WITA");
     setLocation("");
     setLocationAddress("");
+    setMapsUrl("");
     setPosterUrl("");
     setRegistrationUrl("");
     setRegistrationInfo("");
@@ -175,6 +177,7 @@ export default function EventForm({ initialEvent }: EventFormProps) {
       endTime,
       location,
       locationAddress,
+      mapsUrl: mapsUrl.trim() || null,
       posterUrl: posterUrl.trim() || null,
       registrationUrl: registrationUrl.trim() || null,
       registrationInfo,
@@ -438,6 +441,28 @@ export default function EventForm({ initialEvent }: EventFormProps) {
                 value={locationAddress}
                 onChange={(e) => setLocationAddress(e.target.value)}
               />
+            </div>
+
+            <div className="sm:col-span-3 space-y-1.5">
+              <Label htmlFor="mapsUrl" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Google Maps Link (opsional)
+              </Label>
+              <div className="relative">
+                <LinkIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="mapsUrl"
+                  type="url"
+                  inputMode="url"
+                  placeholder="Contoh: https://maps.google.com/?q=... (kosongkan untuk online / tanpa tombol Maps)"
+                  value={mapsUrl}
+                  onChange={(e) => setMapsUrl(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Hanya tampil sebagai tombol &ldquo;Buka di Google Maps&rdquo; di halaman acara bila diisi.
+                Kosongkan untuk acara online (mis. &ldquo;Online via Zoom&rdquo;) — tombolnya disembunyikan.
+              </p>
             </div>
           </div>
         </div>
