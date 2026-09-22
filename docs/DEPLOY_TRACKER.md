@@ -13,6 +13,17 @@
 
 ## On staging — PENDING production promotion
 
+- **2026-09-22 — Cloudflare 1102 mitigation + events i18n/mobile follow-ups.**
+  `da7500f` (events success-dialog mobile overflow/popup fix),
+  `7f94897` (1102 mitigation: job-list payload slimming, query caps, scoped
+  middleware, KV incremental + tag caches, observability), `94e48d8`
+  (staging hotfix: `cookies()` inside `unstable_cache` → `createPublicReadClient`,
+  applies to staging AND must go to production to avoid the regression),
+  `b71d696` (BUILD_TRACKER follow-up), `36011ec`
+  (events full ID/EN translations + free-submission CTA moved to bottom of
+  /events). `web/.env.local` still points at production Supabase — watch when
+  testing locally.
+
 *(empty — the Community Events hub release (`925829a`, follow-up `3cc92b3`) was promoted to production on 2026-09-21, staging tip `8296d21` merged into `main`.)*
 
 > ✅ Migration `web/supabase/migrations/023_events.sql` applied on **both** Supabase projects
