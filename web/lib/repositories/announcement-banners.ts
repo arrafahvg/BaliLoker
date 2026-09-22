@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createClient } from "@/lib/supabase/server";
+import { createPublicReadClient } from "@/lib/supabase/server";
 import { unstable_cache } from "next/cache";
 import type { Lang } from "@/types";
 
@@ -34,7 +34,7 @@ export function isHexColor(v: string | null | undefined): v is string {
 /** Returns active announcements. Cached for 120s. Lang is part of the cache key. */
 export const getPublicAnnouncements = unstable_cache(
   async (lang: Lang = "id"): Promise<PublicAnnouncement[]> => {
-    const supabase = await createClient();
+    const supabase = createPublicReadClient();
 
     const { data, error } = await supabase
       .from("announcement_banners")

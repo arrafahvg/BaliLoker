@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createPublicReadClient } from "@/lib/supabase/server";
 import { unstable_cache } from "next/cache";
 import { parseLegalSections, type LegalContent, type LegalDoc } from "@/lib/legal-parse";
 
@@ -14,7 +14,7 @@ export type { LegalContent };
 export const getLegalContent = unstable_cache(
   async (doc: LegalDoc): Promise<LegalContent | null> => {
     try {
-      const supabase = await createClient();
+      const supabase = createPublicReadClient();
       const { data, error } = await supabase
         .from("cms_pages")
         .select("title_id, title_en, body_id, body_en, updated_at")

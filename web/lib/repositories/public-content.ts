@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createClient } from "@/lib/supabase/server";
+import { createPublicReadClient } from "@/lib/supabase/server";
 import { unstable_cache } from "next/cache";
 import type { Lang } from "@/types";
 
@@ -36,7 +36,7 @@ export type BannerPlacement = (typeof PUBLIC_BANNER_PLACEMENTS)[number];
 /** Returns active banners that fall within their (optional) schedule window. Cached for 120s. */
 export const getPublicBanners = unstable_cache(
   async (placement?: BannerPlacement): Promise<PublicBanner[]> => {
-    const supabase = await createClient();
+    const supabase = createPublicReadClient();
 
     let query = supabase
       .from("banners")
@@ -92,7 +92,7 @@ export const getPublicBanners = unstable_cache(
  */
 export const getPublicTranslations = unstable_cache(
   async (): Promise<Record<Lang, Record<string, string>>> => {
-    const supabase = await createClient();
+    const supabase = createPublicReadClient();
     const { data, error } = await supabase
       .from("translations")
       .select("namespace, key, value_id, value_en")
@@ -124,7 +124,7 @@ export const getPublicTranslations = unstable_cache(
 /** Reads cms_settings + system_settings as a shallow merged map (system wins). Cached for 300s. */
 export const getPublicSettings = unstable_cache(
   async (): Promise<Record<string, unknown>> => {
-    const supabase = await createClient();
+    const supabase = createPublicReadClient();
     const [cmsRes, sysRes] = await Promise.all([
       supabase.from("cms_settings").select("key, value"),
       supabase.from("system_settings").select("key, value"),
