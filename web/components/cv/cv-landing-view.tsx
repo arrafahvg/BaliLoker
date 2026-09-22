@@ -44,6 +44,21 @@ export default function CvLandingView({
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
 
+  // Price label follows the admin-set price in `cv_products` (via `pricing`
+  // prop). Free (0 / 100% promo) gets its own copy; otherwise the template
+  // `cv_hero_paid` ("Unduh PDF hanya {price}") is filled with the live price.
+  // If an admin translation override lacks the {price} placeholder, the price
+  // is appended so the number can never silently disappear.
+  const paidLabel = !pricing
+    ? ""
+    : pricing.finalPrice <= 0
+      ? t("cv_hero_paid_free")
+      : (() => {
+          const template = t("cv_hero_paid");
+          const price = formatIDR(pricing.finalPrice);
+          return template.includes("{price}") ? template.replace("{price}", price) : `${template} ${price}`;
+        })();
+
   async function start() {
     if (starting) return;
     setStarting(true);
@@ -81,7 +96,7 @@ export default function CvLandingView({
               {pricing ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-accent-foreground">
                   <Lock className="h-3.5 w-3.5" />
-                  {t("cv_hero_paid")}
+                  {paidLabel}
                 </span>
               ) : null}
             </div>
@@ -104,7 +119,7 @@ export default function CvLandingView({
               </Button>
               {pricing ? (
                 <p className="text-sm text-muted-foreground">
-                  {t("cv_hero_paid")} · {t("cv_hero_free")}
+                  {paidLabel} · {t("cv_hero_free")}
                 </p>
               ) : null}
             </div>
@@ -157,7 +172,7 @@ export default function CvLandingView({
                     </li>
                     <li className="flex items-start gap-2 text-sm text-muted-foreground">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                      {t("cv_hero_paid")}
+                      {paidLabel}
                     </li>
                   </ul>
                 </>

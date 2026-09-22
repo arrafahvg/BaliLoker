@@ -7,6 +7,7 @@ import { cvSampleData } from "@/lib/cv/sample";
 import JsonLd from "@/components/seo/jsonld";
 import { translations } from "@/lib/i18n/translations";
 import { SITE_NAME, siteUrl } from "@/lib/seo";
+import { formatIDR } from "@/data/seed";
 
 /**
  * CV Maker landing page — the public, indexable surface of the product.
@@ -100,14 +101,24 @@ export default async function CvMakerPage() {
     isAccessibleForFree: true,
     featureList: [dict.cv_step_1, dict.cv_step_2, dict.cv_step_3],
     // Building and previewing are free; only the PDF download is paid, so the
-    // offer is published only when a real price exists in the DB.
+    // offer is published only when a real price exists in the DB. The label
+    // mirrors the on-page copy — admin price via {price}, free copy at 0.
+    // If an admin translation override lacks the placeholder, append the price
+    // so the number can never silently disappear.
     ...(pricing
       ? {
           offers: {
             "@type": "Offer",
             price: String(pricing.finalPrice),
             priceCurrency: "IDR",
-            description: dict.cv_hero_paid,
+            description:
+              pricing.finalPrice <= 0
+                ? dict.cv_hero_paid_free
+                : (() => {
+                    const template = String(dict.cv_hero_paid);
+                    const price = formatIDR(pricing.finalPrice);
+                    return template.includes("{price}") ? template.replace("{price}", price) : `${template} ${price}`;
+                  })(),
             url: siteUrl() + "/cv",
           },
         }
