@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import RichTextEditor from "@/components/ui/rich-text-editor";
-import { Dialog, DialogCloseButton, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCloseButton, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   saveEventAction,
   type EventPayload,
@@ -629,13 +629,13 @@ export default function EventForm({ initialEvent }: EventFormProps) {
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-2">
-          <Button variant="outline" type="button" asChild>
+        {/* Action Buttons — stacked full-width on mobile so they never overflow. */}
+        <div className="flex flex-col-reverse items-stretch gap-3 pt-2 sm:flex-row sm:items-center sm:justify-end">
+          <Button variant="outline" type="button" asChild className="w-full sm:w-auto">
             <Link href="/admin/events">Batal</Link>
           </Button>
 
-          <Button type="submit" disabled={busy} className="min-w-[190px]">
+          <Button type="submit" disabled={busy} className="w-full min-w-[190px] sm:w-auto">
             {busy ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -650,7 +650,7 @@ export default function EventForm({ initialEvent }: EventFormProps) {
         </div>
 
         {!initialEvent && (
-          <p className="text-right text-xs text-muted-foreground">
+          <p className="text-center text-xs text-muted-foreground sm:text-right">
             Setelah berhasil, form akan otomatis dikosongkan lagi untuk acara berikutnya.
           </p>
         )}
@@ -658,19 +658,22 @@ export default function EventForm({ initialEvent }: EventFormProps) {
       </form>
 
       {/* Success popup — replaces the old small inline banner that admins missed,
-          and keeps the page blocked until they acknowledge the result. */}
+          and keeps the page blocked until they acknowledge the result.
+          Layout note: on mobile the buttons stack and the dialog content can get
+          tall, so the body scrolls on its own while the footer (with the primary
+          "Tambah Acara Lain" action) stays pinned and always visible. */}
       <Dialog
         open={successOpen}
         onOpenChange={(open) => {
           if (!open) closeSuccess();
         }}
-        className="max-w-lg"
+        className="flex max-h-[92dvh] max-w-lg flex-col overflow-hidden p-0"
       >
         <DialogCloseButton onClose={closeSuccess} />
 
-        <div className="space-y-3 pt-2 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="h-7 w-7" />
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-3 pt-5 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="h-6 w-6" />
           </div>
 
           <DialogTitle>
@@ -680,7 +683,7 @@ export default function EventForm({ initialEvent }: EventFormProps) {
           <DialogDescription>
             {savedEvent?.title ? (
               <>
-                <span className="font-semibold text-foreground">&ldquo;{savedEvent.title}&rdquo;</span>{" "}
+                <span className="font-semibold break-words text-foreground">&ldquo;{savedEvent.title}&rdquo;</span>{" "}
               </>
             ) : null}
             {savedEvent?.status === "PUBLISHED"
@@ -697,27 +700,28 @@ export default function EventForm({ initialEvent }: EventFormProps) {
           )}
         </div>
 
-        <DialogFooter>
+        {/* Always-visible action bar — pinned below the scrollable body. */}
+        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-secondary/30 px-5 py-4 sm:flex-row sm:justify-end">
           {!initialEvent && (
-            <Button variant="secondary" onClick={closeSuccess} className="gap-1.5">
+            <Button variant="secondary" onClick={closeSuccess} className="w-full gap-1.5 sm:w-auto">
               <Plus className="h-4 w-4" />
               Tambah Acara Lain
             </Button>
           )}
 
-          <Button variant="outline" asChild>
+          <Button variant="outline" asChild className="w-full sm:w-auto">
             <Link href="/admin/events">Kembali ke Daftar Acara</Link>
           </Button>
 
           {savedEvent?.slug && savedEvent.status === "PUBLISHED" && (
-            <Button asChild className="gap-1.5">
+            <Button asChild className="w-full gap-1.5 sm:w-auto">
               <a href={`/events/${savedEvent.slug}`} target="_blank" rel="noopener noreferrer">
                 <Eye className="h-4 w-4" />
                 Lihat Acara
               </a>
             </Button>
           )}
-        </DialogFooter>
+        </div>
       </Dialog>
     </div>
   );

@@ -148,7 +148,7 @@ export default function EventsTable({ initialEvents }: EventsTableProps) {
           />
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-xl border border-border bg-card p-1">
           <button
             type="button"
             onClick={() => setStatusFilter("all")}

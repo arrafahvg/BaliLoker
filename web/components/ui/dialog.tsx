@@ -28,7 +28,7 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6">
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
         onClick={() => onOpenChange(false)}
@@ -40,7 +40,9 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
         className={cn(
           // Sensible defaults: padding + scroll for long content. Usage sites
           // can override any of these via className (tailwind-merge handles it).
-          "relative z-10 w-full max-w-md rounded-t-2xl border border-border bg-background p-5 shadow-xl max-h-[85vh] overflow-y-auto sm:rounded-2xl",
+          // min-w-0 + max-w-[100%] keep the panel inside small viewports even
+          // when flex would otherwise let content force it wider (overflow).
+          "relative z-10 min-w-0 w-full max-w-[100%] rounded-t-2xl border border-border bg-background p-5 shadow-xl max-h-[85vh] overflow-y-auto sm:max-w-md sm:rounded-2xl",
           className
         )}
       >
