@@ -4,7 +4,7 @@ import { getActivePackages } from "@/lib/repositories/posting";
 
 export const metadata: Metadata = {
   title: "Paket & Harga — BaliKerja",
-  description: "Pasang lowongan kerja di Bali mulai Rp5.000. Harga tranparen untuk pemberi kerja, gratis untuk pencari kerja.",
+  description: "Pasang lowongan kerja di Bali mulai dari murah. Harga transparan untuk pemberi kerja, gratis untuk pencari kerja.",
   alternates: { canonical: "/pricing" },
 };
 

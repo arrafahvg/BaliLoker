@@ -32,15 +32,15 @@ export function siteDescriptionId(): string {
   return (
     "Temukan lowongan kerja terbaru di Bali dari berbagai perusahaan. " +
     "Gratis untuk pencari kerja, tanpa registrasi. Loker Bali: hospitality, " +
-    "F&B, IT, retail dan banyak lagi. Pasang lowongan mulai Rp5.000."
+    "F&B, IT, retail dan banyak lagi. Pasang lowongan mulai dari murah."
   );
 }
 
 /** English fallback meta description. */
 export function siteDescriptionEn(): string {
-  return (
+    return (
     "Find the latest job vacancies in Bali across hospitality, F&B, IT, retail " +
-    "and more. Free for job seekers, no registration required. Post a job from Rp5,000."
+    "and more. Free for job seekers, no registration required. Post a job from a cheap price."
   );
 }
 

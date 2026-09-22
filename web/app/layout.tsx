@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
       default: "BaliKerja — Lowongan Kerja di Bali",
       template: "%s · BaliKerja",
     },
-    description: "Temukan lowongan kerja terbaru di Bali. Gratis untuk pencari kerja, pasang lowongan mulai Rp5.000.",
+    description: "Temukan lowongan kerja terbaru di Bali. Gratis untuk pencari kerja, pasang lowongan dengan harga murah.",
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
     applicationName: "BaliKerja",
     category: "jobs",

@@ -61,37 +61,40 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
                 className="w-full rounded-xl border-0 bg-transparent py-3 pl-10 pr-3 text-sm outline-none placeholder:text-muted-foreground sm:rounded-full sm:pl-11"
               />
             </div>
-            <div className="relative sm:w-48">
-              <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4" />
-              <select
-                value={loc}
-                onChange={(e) => setLoc(e.target.value)}
-                aria-label={t("hero_location")}
-                className="w-full appearance-none rounded-xl border border-border bg-background py-3 pl-10 pr-8 text-sm outline-none sm:rounded-full sm:border-0 sm:pl-11"
-              >
-                <option value="">{t("hero_location")}</option>
-                {locations.map((l) => (
-                  <option key={l.slug} value={l.slug}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="relative sm:w-48">
-              <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4" />
-              <select
-                value={cat}
-                onChange={(e) => setCat(e.target.value)}
-                aria-label={t("hero_category")}
-                className="w-full appearance-none rounded-xl border border-border bg-background py-3 pl-10 pr-8 text-sm outline-none sm:rounded-full sm:border-0 sm:pl-11"
-              >
-                <option value="">{t("hero_category")}</option>
-                {categories.map((c) => (
-                  <option key={c.slug} value={c.slug}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+            {/* Location + category sit side-by-side on desktop (one visual group). */}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-1">
+              <div className="relative sm:w-44">
+                <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4" />
+                <select
+                  value={loc}
+                  onChange={(e) => setLoc(e.target.value)}
+                  aria-label={t("hero_location")}
+                  className="w-full appearance-none rounded-xl border border-border bg-background py-3 pl-10 pr-8 text-sm outline-none sm:rounded-full sm:border-0 sm:pl-11"
+                >
+                  <option value="">{t("hero_location")}</option>
+                  {locations.map((l) => (
+                    <option key={l.slug} value={l.slug}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="relative sm:w-44">
+                <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4" />
+                <select
+                  value={cat}
+                  onChange={(e) => setCat(e.target.value)}
+                  aria-label={t("hero_category")}
+                  className="w-full appearance-none rounded-xl border border-border bg-background py-3 pl-10 pr-8 text-sm outline-none sm:rounded-full sm:border-0 sm:pl-11"
+                >
+                  <option value="">{t("hero_category")}</option>
+                  {categories.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <Button type="submit" size="lg" className="rounded-xl px-6 font-semibold sm:rounded-full">
               <Search className="mr-1.5 h-4 w-4" /> {t("hero_search_btn")}

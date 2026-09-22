@@ -45,7 +45,7 @@ export default async function SeoContentSection() {
               Looking for a role?{" "}
               <Link href="/jobs" className="font-medium text-primary hover:underline">Browse all jobs in Bali</Link> or filter by your industry through the{" "}
               <Link href="/categories" className="font-medium text-primary hover:underline">job categories</Link>. Hiring?{" "}
-              <Link href="/post-job" className="font-medium text-primary hover:underline">Post a job from Rp5,000</Link> and reach local talent. See our{" "}
+              <Link href="/post-job" className="font-medium text-primary hover:underline">Post a job at a cheap price</Link> and reach local talent. See our{" "}
               <Link href="/guide" className="font-medium text-primary hover:underline">quick guide</Link> to get started.
             </p>
           </div>
@@ -84,7 +84,7 @@ export default async function SeoContentSection() {
             <Link href="/jobs" className="font-medium text-primary hover:underline">Lihat semua lowongan kerja di Bali</Link>, telusuri per{" "}
             <Link href="/categories" className="font-medium text-primary hover:underline">kategori pekerjaan</Link>, atau jelajahi lowongan per{" "}
             <Link href="/locations/badung" className="font-medium text-primary hover:underline">wilayah dan kabupaten di Bali</Link>. Ingin memasang lowongan?{" "}
-            <Link href="/post-job" className="font-medium text-primary hover:underline">Pasang mulai Rp5.000</Link> dan jangkau pencari kerja lokal. Baca{" "}
+            <Link href="/post-job" className="font-medium text-primary hover:underline">Pasang dengan harga murah</Link> dan jangkau pencari kerja lokal. Baca{" "}
             <Link href="/guide" className="font-medium text-primary hover:underline">panduan singkat</Link> untuk memulai.
           </p>
         </div>

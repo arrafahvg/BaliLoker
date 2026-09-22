@@ -19,13 +19,13 @@ export default function GuideView() {
   const cvSteps = [
     { icon: FileText, title: lang === "id" ? "Pilih template & isi data" : "Pick a template & fill in your details", desc: lang === "id" ? "Buka Bikin CV, pilih template ATS-friendly, lalu isi data diri, pengalaman kerja, dan pendidikan Anda." : "Open CV Maker, pick an ATS-friendly template, then fill in your personal details, work experience, and education." },
     { icon: Eye, title: lang === "id" ? "Lihat pratinjau A4 langsung" : "See the live A4 preview", desc: lang === "id" ? "Atur warna, bahasa (Indonesia/Inggris), dan urutan bagian sambil melihat hasilnya seperti di kertas." : "Adjust the colour, language (Indonesian/English), and section order while seeing the result exactly as it prints." },
-    { icon: Wallet, title: lang === "id" ? "Bayar & unduh PDF" : "Pay & download the PDF", desc: lang === "id" ? "Membuat dan melihat pratinjau gratis. Unduh PDF tanpa watermark hanya Rp5.000 — simpan tautan rahasianya untuk mengedit lagi kapan saja." : "Building and previewing are free. Download the watermark-free PDF for just Rp5,000 — keep the private link to edit it again any time." },
+    { icon: Wallet, title: lang === "id" ? "Bayar & unduh PDF" : "Pay & download the PDF", desc: lang === "id" ? "Membuat dan melihat pratinjau gratis. Unduh PDF tanpa watermark dengan harga murah — simpan tautan rahasianya untuk mengedit lagi kapan saja." : "Building and previewing are free. Download the watermark-free PDF at a cheap price — keep the private link to edit it again any time." },
   ];
 
   const employerSteps = [
     { icon: ClipboardList, title: lang === "id" ? "Siapkan informasi lowongan" : "Prepare the job details", desc: lang === "id" ? "Siapkan judul, deskripsi, persyaratan, gaji, dan lokasi kerja." : "Prepare the title, description, requirements, salary, and work location." },
     { icon: Send, title: lang === "id" ? "Isi formulir pasang lowongan" : "Fill in the posting form", desc: lang === "id" ? "Buka halaman Pasang Lowongan dan lengkapi langkah demi langkah." : "Open the Post a Job page and complete it step by step." },
-    { icon: Wallet, title: lang === "id" ? "Pilih paket & bayar" : "Choose a package & pay", desc: lang === "id" ? "Pilih paket mulai dari Rp5.000 (periksa promo yang aktif) dan selesaikan pembayaran." : "Pick a package from Rp5,000 (check active promos) and complete the payment." },
+    { icon: Wallet, title: lang === "id" ? "Pilih paket & bayar" : "Choose a package & pay", desc: lang === "id" ? "Pilih paket murah (periksa promo yang aktif) dan selesaikan pembayaran." : "Pick a cheap package (check active promos) and complete the payment." },
     { icon: Eye, title: lang === "id" ? "Tinjauan admin & tayang" : "Admin review & publication", desc: lang === "id" ? "Tim kami memeriksa lowongan Anda, lalu tayang biasanya dalam hitungan jam. Pantau status lewat tautan kelola." : "Our team reviews your vacancy, then it goes live — usually within hours. Track its status via the manage link." },
   ];
 

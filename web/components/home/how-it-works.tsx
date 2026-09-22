@@ -21,8 +21,8 @@ export default function HowItWorksSection() {
       icon: Building2,
       title: t("howitworks_employers"),
       desc: lang === "id"
-        ? "Pasang lowongan langkah demi langkah, mulai dari Rp5.000, dan tayang setelah diperiksa admin."
-        : "Post a vacancy step by step from Rp5,000, live after admin review.",
+        ? "Pasang lowongan langkah demi langkah dengan harga murah, dan tayang setelah diperiksa admin."
+        : "Post a vacancy step by step at a cheap price, live after admin review.",
       cta: t("guide_employers_cta"),
       href: "/guide",
     },
@@ -30,8 +30,8 @@ export default function HowItWorksSection() {
       icon: FileText,
       title: lang === "id" ? "Cara Bikin CV" : "How to Make a CV",
       desc: lang === "id"
-        ? "Bikin CV profesional gratis: pilih template, isi data, lihat pratinjau A4, lalu unduh PDF mulai Rp5.000 — tanpa registrasi."
-        : "Build a professional CV for free: pick a template, fill in your details, preview it on A4, then download the PDF from Rp5,000 — no registration.",
+        ? "Bikin CV profesional gratis: pilih template, isi data, lihat pratinjau A4, lalu unduh PDF dengan harga murah — tanpa registrasi."
+        : "Build a professional CV for free: pick a template, fill in your details, preview it on A4, then download the PDF at a cheap price — no registration.",
       cta: t("nav_cv"),
       href: "/cv",
     },

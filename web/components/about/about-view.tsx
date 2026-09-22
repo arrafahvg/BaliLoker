@@ -20,8 +20,8 @@ export default function AboutView() {
           </p>
           <p className="text-base leading-relaxed text-muted-foreground">
             {lang === "id"
-              ? "Gratis untuk pencari kerja, tanpa registrasi. Untuk pemberi kerja, pasang lowongan mulai Rp5.000 dengan proses tinjauan admin sebelum ditayangkan."
-              : "Free for job seekers, no registration. For employers, post a vacancy from Rp5,000 with admin review before publication."}
+              ? "Gratis untuk pencari kerja, tanpa registrasi. Untuk pemberi kerja, pasang lowongan dengan harga murah dan proses tinjauan admin sebelum ditayangkan."
+              : "Free for job seekers, no registration. For employers, post a vacancy at a cheap price with admin review before publication."}
           </p>
 
           <div className="grid gap-4 sm:grid-cols-3">

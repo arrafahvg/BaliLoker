@@ -272,7 +272,7 @@ export const FAQ_ID: Section[] = [
   {
     title: "Berapa biaya pasang lowongan?",
     body: [
-      "Paket dimulai dari Rp5.000 dengan masa tayang 30 hari. Ada juga paket unggulan untuk visibilitas lebih. Lihat semua paket di halaman Pasang Lowongan.",
+      "Paket tersedia dengan harga murah dan masa tayang 30 hari. Ada juga paket unggulan untuk visibilitas lebih. Lihat semua paket di halaman Pasang Lowongan.",
     ],
   },
   {
@@ -317,7 +317,7 @@ export const FAQ_EN: Section[] = [
   {
     title: "How much does it cost to post a job?",
     body: [
-      "Packages start from IDR 5,000 with a 30-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page.",
+      "Packages are available at a cheap price with a 30-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page.",
     ],
   },
   {
