@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { unstable_cache } from "next/cache";
 import type { JobPackage } from "@/types/database";
 import type { Package } from "@/types";
 
@@ -33,20 +34,25 @@ export function toUiPackage(row: JobPackage): Package {
   };
 }
 
-export async function getActivePackages(): Promise<Package[]> {
-  const { data, error } = await supabaseAdmin
-    .from("job_packages")
-    .select("*")
-    .eq("is_active", true)
-    .order("sort_order");
+/** Fetches active job packages. Cached for 600s (pricing changes rarely). */
+export const getActivePackages = unstable_cache(
+  async (): Promise<Package[]> => {
+    const { data, error } = await supabaseAdmin
+      .from("job_packages")
+      .select("*")
+      .eq("is_active", true)
+      .order("sort_order");
 
-  if (error || !data?.length) {
-    // Hard requirement: pricing comes from the DB (§54). An empty/erroring
-    // table must not silently show wrong prices.
-    throw new Error(`PACKAGE_LOOKUP_FAILED: ${error?.message ?? "no active packages"}`);
-  }
-  return data.map(toUiPackage);
-}
+    if (error || !data?.length) {
+      // Hard requirement: pricing comes from the DB (§54). An empty/erroring
+      // table must not silently show wrong prices.
+      throw new Error(`PACKAGE_LOOKUP_FAILED: ${error?.message ?? "no active packages"}`);
+    }
+    return data.map(toUiPackage);
+  },
+  ["active-packages-v1"],
+  { revalidate: 600, tags: ["packages"] }
+);
 
 export async function getPackageByCode(code: string): Promise<JobPackage | null> {
   const { data } = await supabaseAdmin

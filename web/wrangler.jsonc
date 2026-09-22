@@ -34,6 +34,19 @@
     "crons": ["15 3 * * *"]
   },
   "observability": {
-    "enabled": false
-  }
+    "enabled": true
+  },
+  // KV incremental cache + KV next-mode tag cache — created with wrangler:
+  //   wrangler kv namespace create NEXT_INC_CACHE_KV
+  //   wrangler kv namespace create NEXT_TAG_CACHE_KV
+  "kv_namespaces": [
+    {
+      "binding": "NEXT_INC_CACHE_KV",
+      "id": "97c3033759024103aac11a46936359e2"
+    },
+    {
+      "binding": "NEXT_TAG_CACHE_KV",
+      "id": "5b4240d90d474e4f81698485efbf4aaa"
+    }
+  ]
 }

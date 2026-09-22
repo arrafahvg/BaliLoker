@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
 import type { Lang } from "@/types";
 
 /**
@@ -32,48 +33,52 @@ export type PublicBanner = {
 export const PUBLIC_BANNER_PLACEMENTS = ["home_top", "home_middle", "home_bottom", "jobs_sidebar"] as const;
 export type BannerPlacement = (typeof PUBLIC_BANNER_PLACEMENTS)[number];
 
-/** Returns active banners that fall within their (optional) schedule window. */
-export async function getPublicBanners(placement?: BannerPlacement): Promise<PublicBanner[]> {
-  const supabase = await createClient();
+/** Returns active banners that fall within their (optional) schedule window. Cached for 120s. */
+export const getPublicBanners = unstable_cache(
+  async (placement?: BannerPlacement): Promise<PublicBanner[]> => {
+    const supabase = await createClient();
 
-  let query = supabase
-    .from("banners")
-    .select("id, title, image_url, link_url, placement, starts_at, ends_at")
-    .eq("status", "ACTIVE");
-  if (placement) query = query.eq("placement", placement);
-  const { data, error } = await query.order("created_at", { ascending: true });
+    let query = supabase
+      .from("banners")
+      .select("id, title, image_url, link_url, placement, starts_at, ends_at")
+      .eq("status", "ACTIVE");
+    if (placement) query = query.eq("placement", placement);
+    const { data, error } = await query.order("created_at", { ascending: true });
 
-  if (error) throw new Error(`PUBLIC_BANNERS_FAILED: ${error.message}`);
+    if (error) throw new Error(`PUBLIC_BANNERS_FAILED: ${error.message}`);
 
-  const rawRows = (data ?? []) as {
-    id: string;
-    title: string;
-    image_url: string;
-    link_url: string | null;
-    placement: PublicBanner["placement"];
-    starts_at: string | null;
-    ends_at: string | null;
-  }[];
+    const rawRows = (data ?? []) as {
+      id: string;
+      title: string;
+      image_url: string;
+      link_url: string | null;
+      placement: PublicBanner["placement"];
+      starts_at: string | null;
+      ends_at: string | null;
+    }[];
 
-  const now = Date.now();
-  return rawRows
-    .filter((b) => {
-      const start = b.starts_at ? new Date(b.starts_at).getTime() : null;
-      const end = b.ends_at ? new Date(b.ends_at).getTime() : null;
-      if (start && start > now) return false;
-      if (end && end < now) return false;
-      return true;
-    })
-    .map((b) => ({
-      id: b.id,
-      title: b.title,
-      imageUrl: b.image_url,
-      linkUrl: b.link_url,
-      placement: b.placement,
-      startsAt: b.starts_at,
-      endsAt: b.ends_at,
-    }));
-}
+    const now = Date.now();
+    return rawRows
+      .filter((b) => {
+        const start = b.starts_at ? new Date(b.starts_at).getTime() : null;
+        const end = b.ends_at ? new Date(b.ends_at).getTime() : null;
+        if (start && start > now) return false;
+        if (end && end < now) return false;
+        return true;
+      })
+      .map((b) => ({
+        id: b.id,
+        title: b.title,
+        imageUrl: b.image_url,
+        linkUrl: b.link_url,
+        placement: b.placement,
+        startsAt: b.starts_at,
+        endsAt: b.ends_at,
+      }));
+  },
+  ["public-banners-v1"],
+  { revalidate: 120, tags: ["cms"] }
+);
 
 // ---------------------------------------------------------------------------
 // Translations (i18n overrides)
@@ -85,48 +90,56 @@ export async function getPublicBanners(placement?: BannerPlacement): Promise<Pub
  * dictionary in `@/lib/i18n/translations`. Later rows win (created order).
  * Only rows whose value is non-empty are included.
  */
-export async function getPublicTranslations(): Promise<Record<Lang, Record<string, string>>> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("translations")
-    .select("namespace, key, value_id, value_en")
-    .order("id", { ascending: true });
+export const getPublicTranslations = unstable_cache(
+  async (): Promise<Record<Lang, Record<string, string>>> => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("translations")
+      .select("namespace, key, value_id, value_en")
+      .order("id", { ascending: true });
 
-  if (error) throw new Error(`PUBLIC_TRANSLATIONS_FAILED: ${error.message}`);
+    if (error) throw new Error(`PUBLIC_TRANSLATIONS_FAILED: ${error.message}`);
 
-  const id: Record<string, string> = {};
-  const en: Record<string, string> = {};
+    const id: Record<string, string> = {};
+    const en: Record<string, string> = {};
 
-  for (const row of data ?? []) {
-    const flatKey = row.key;
-    // DB rows use flat keys (namespace - optional marketing grouping).
-    if (row.key == null) continue;
-    if (row.value_id) id[flatKey] = row.value_id;
-    if (row.value_en) en[flatKey] = row.value_en;
-  }
+    for (const row of data ?? []) {
+      const flatKey = row.key;
+      // DB rows use flat keys (namespace - optional marketing grouping).
+      if (row.key == null) continue;
+      if (row.value_id) id[flatKey] = row.value_id;
+      if (row.value_en) en[flatKey] = row.value_en;
+    }
 
-  return { id, en };
-}
+    return { id, en };
+  },
+  ["public-translations-v1"],
+  { revalidate: 300, tags: ["cms"] }
+);
 
 // ---------------------------------------------------------------------------
 // Settings (cms + system; JSONB values, de-serialized to JS)
 // ---------------------------------------------------------------------------
 
-/** Reads cms_settings + system_settings as a shallow merged map (system wins). */
-export async function getPublicSettings(): Promise<Record<string, unknown>> {
-  const supabase = await createClient();
- const [cmsRes, sysRes] = await Promise.all([
-    supabase.from("cms_settings").select("key, value"),
-    supabase.from("system_settings").select("key, value"),
-  ]);
+/** Reads cms_settings + system_settings as a shallow merged map (system wins). Cached for 300s. */
+export const getPublicSettings = unstable_cache(
+  async (): Promise<Record<string, unknown>> => {
+    const supabase = await createClient();
+    const [cmsRes, sysRes] = await Promise.all([
+      supabase.from("cms_settings").select("key, value"),
+      supabase.from("system_settings").select("key, value"),
+    ]);
 
-  const merged: Record<string, unknown> = {};
-  for (const res of [cmsRes, sysRes]) {
-    if (res.error) continue; // settings are optional — never throw for these
-    for (const row of res.data ?? []) merged[row.key] = row.value;
-  }
-  return merged;
-}
+    const merged: Record<string, unknown> = {};
+    for (const res of [cmsRes, sysRes]) {
+      if (res.error) continue; // settings are optional — never throw for these
+      for (const row of res.data ?? []) merged[row.key] = row.value;
+    }
+    return merged;
+  },
+  ["public-settings-v1"],
+  { revalidate: 300, tags: ["cms"] }
+);
 
 /** Thin typed helper: read the JSONB value a known key and parse primitives. */
 export function settingString(settings: Record<string, unknown>, key: string, fallback = ""): string {

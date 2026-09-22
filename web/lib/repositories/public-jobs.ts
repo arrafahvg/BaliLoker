@@ -30,11 +30,31 @@ type PublicJobRow = {
   companies: Relation<{ description: string; logo_url: string | null; website: string | null; instagram: string | null }>;
 };
 
+// The full job row projection for **detail pages** — includes every field
+// (description, company relations) since a single row is served.
+// For list pages (home, /jobs, /categories, /locations) use jobCardSelect instead.
 const jobSelect = `id, slug, status, title, description, responsibilities, requirements, benefits, skills, languages,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
   apply_whatsapp, apply_email, apply_url, apply_web, company_name, company_logo_url, poster_url, publication_start, created_at,
   job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
   companies(description, logo_url, website, instagram)`;
+
+// Lighter projection for list pages — drops the large text fields (description,
+// responsibilities, benefits) that aren't used by card components and account
+// for most of the per-row payload. Consumer components (JobCard, BrowseBy*,
+// filter counts) only need meta fields.
+// Safe to use everywhere a list or search result is rendered; detail pages
+// (getPublishedJobBySlug, getCompanyPublicPage) keep the full select above.
+const jobCardSelect = `id, slug, status, title,
+  salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
+  apply_whatsapp, apply_web, company_name, company_logo_url, poster_url, publication_start, created_at,
+  job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
+  companies(logo_url, website, instagram)`;
+
+// Safety cap for list-page queries — prevents unbounded RSC/HTML payload growth
+// that causes Cloudflare Worker 1102 (resource limit exceeded).
+const LIST_JOB_LIMIT = 400;
+const SEARCH_JOB_LIMIT = 100;
 
 function one<T>(value: Relation<T>): T | null {
   return Array.isArray(value) ? value[0] ?? null : value;
@@ -55,7 +75,7 @@ export function toPublicJob(row: PublicJobRow): Job {
     salaryMin: row.salary_min ?? 0, salaryMax: row.salary_max ?? 0, salaryVisible: row.salary_visible,
     experience: row.experience ?? "", education: row.education ?? "", positions: row.positions,
     workMode: row.work_mode, tier: pkg?.tier ?? "normal", publishedAt: row.publication_start ?? row.created_at, publishedDaysAgo, deadline: row.deadline ?? "",
-    description: row.description, responsibilities: row.responsibilities ?? [], requirements: row.requirements ?? [],
+    description: row.description ?? "", responsibilities: row.responsibilities ?? [], requirements: row.requirements ?? [],
     benefits: row.benefits ?? [], skills: row.skills ?? [], languages: row.languages ?? [],
     applyMethods: { whatsapp: row.apply_whatsapp ?? "", email: row.apply_email ?? "", url: row.apply_url ?? "", web: row.apply_web ?? false },
     companyDesc: company?.description ?? "", website: company?.website ?? "", instagram: company?.instagram ?? "",
@@ -67,18 +87,20 @@ async function publicClient() {
   return createClient();
 }
 
-export async function getPublishedJobs(): Promise<Job[]> {
+export async function getPublishedJobs(options?: { limit?: number }): Promise<Job[]> {
   const supabase = await publicClient();
+  const limit = options?.limit ?? LIST_JOB_LIMIT;
   const { data, error } = await supabase
     .from("jobs")
-    .select(jobSelect)
+    .select(jobCardSelect)
     .eq("status", "PUBLISHED")
     // Strict chronological ordering for the homepage "Semua Lowongan" section:
     // published date DESC, ties broken by creation date DESC. Featured/Premium
     // pinning is intentionally NOT applied in this query — it stays client-side
     // on the /jobs listing where the spec calls for it.
     .order("publication_start", { ascending: false })
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(limit);
   if (error) throw new Error(`PUBLIC_JOBS_FAILED: ${error.message}`);
   return (data as unknown as PublicJobRow[]).map(toPublicJob);
 }
@@ -100,14 +122,15 @@ export async function getPublishedJobs(): Promise<Job[]> {
 export async function searchPublishedJobs(q: string): Promise<Job[]> {
   const supabase = await publicClient();
   const trimmed = q.trim();
-  if (!trimmed) return getPublishedJobs();
+  if (!trimmed) return getPublishedJobs({ limit: SEARCH_JOB_LIMIT });
 
   const { data, error } = await supabase
     .from("jobs")
-    .select(jobSelect)
+    .select(jobCardSelect)
     .eq("status", "PUBLISHED")
     .textSearch("search_vector", trimmed, { type: "websearch", config: "simple" })
-    .order("publication_start", { ascending: false });
+    .order("publication_start", { ascending: false })
+    .limit(SEARCH_JOB_LIMIT);
 
   if (!error && data && data.length > 0) {
     return (data as unknown as PublicJobRow[]).map(toPublicJob);
@@ -118,10 +141,11 @@ export async function searchPublishedJobs(q: string): Promise<Job[]> {
   const pattern = `%${trimmed.replace(/[%_]/g, "")}%`;
   const { data: fb, error: fbError } = await supabase
     .from("jobs")
-    .select(jobSelect)
+    .select(jobCardSelect)
     .eq("status", "PUBLISHED")
     .or(`title.ilike.${pattern},company_name.ilike.${pattern},description.ilike.${pattern}`)
-    .order("publication_start", { ascending: false });
+    .order("publication_start", { ascending: false })
+    .limit(SEARCH_JOB_LIMIT);
   if (fbError) {
     if (error) throw new Error(`JOB_SEARCH_FAILED: ${error.message}`);
     throw new Error(`JOB_SEARCH_FALLBACK_FAILED: ${fbError.message}`);

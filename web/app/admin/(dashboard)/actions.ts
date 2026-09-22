@@ -2029,7 +2029,7 @@ export async function upsertPackageAction(_: PackageResult, formData: FormData):
       admin_id: admin.id, action: "PACKAGE_UPDATE", entity: "job_package", entity_id: id,
       previous_value: prev ?? null, new_value: values,
     });
-    revalidatePath("/"); revalidatePath("/post-job"); revalidatePath("/admin/packages");
+    revalidatePath("/"); revalidatePath("/post-job"); revalidatePath("/pricing"); revalidatePath("/admin/packages");
     return { success: `Package "${code}" updated.` };
   }
 
@@ -2045,7 +2045,7 @@ export async function upsertPackageAction(_: PackageResult, formData: FormData):
     admin_id: admin.id, action: "PACKAGE_CREATE", entity: "job_package", entity_id: created.id,
     new_value: values,
   });
-  revalidatePath("/"); revalidatePath("/post-job"); revalidatePath("/admin/packages");
+  revalidatePath("/"); revalidatePath("/post-job"); revalidatePath("/pricing"); revalidatePath("/admin/packages");
   return { success: `Package "${code}" created.` };
 }
 
@@ -2126,7 +2126,7 @@ export async function deletePackageAction(_: PackageResult, formData: FormData):
     admin_id: admin.id, action: "PACKAGE_DELETE", entity: "job_package", entity_id: id,
     previous_value: prev ?? null,
   });
-  revalidatePath("/"); revalidatePath("/post-job"); revalidatePath("/admin/packages");
+  revalidatePath("/"); revalidatePath("/post-job"); revalidatePath("/pricing"); revalidatePath("/admin/packages");
   return { success: `Package "${prev?.code ?? id}" deleted.` };
 }
 

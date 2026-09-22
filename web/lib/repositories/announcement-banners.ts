@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
 import type { Lang } from "@/types";
 
 /**
@@ -30,52 +31,56 @@ export function isHexColor(v: string | null | undefined): v is string {
   return typeof v === "string" && /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v.trim());
 }
 
-/** Returns active announcements within their (optional) schedule window. */
-export async function getPublicAnnouncements(lang: Lang = "id"): Promise<PublicAnnouncement[]> {
-  const supabase = await createClient();
+/** Returns active announcements. Cached for 120s. Lang is part of the cache key. */
+export const getPublicAnnouncements = unstable_cache(
+  async (lang: Lang = "id"): Promise<PublicAnnouncement[]> => {
+    const supabase = await createClient();
 
-  const { data, error } = await supabase
-    .from("announcement_banners")
-    .select("id, text_id, text_en, link_url, speed, style, bg_color, text_color, starts_at, ends_at")
-    .eq("is_active", true)
-    .order("created_at", { ascending: true });
+    const { data, error } = await supabase
+      .from("announcement_banners")
+      .select("id, text_id, text_en, link_url, speed, style, bg_color, text_color, starts_at, ends_at")
+      .eq("is_active", true)
+      .order("created_at", { ascending: true });
 
-  // Graceful degradation: if the table isn't provisioned yet (migration not yet
-  // applied to this Supabase project), return no announcements instead of
-  // breaking the entire site render (matches getPublicSettings behaviour).
-  if (error) return [];
+    // Graceful degradation: if the table isn't provisioned yet (migration not yet
+    // applied to this Supabase project), return no announcements instead of
+    // breaking the entire site render (matches getPublicSettings behaviour).
+    if (error) return [];
 
-  const now = Date.now();
-  const rows = (data ?? []) as {
-    id: string;
-    text_id: string;
-    text_en: string | null;
-    link_url: string | null;
-    speed: string;
-    style: string;
-    bg_color: string | null;
-    text_color: string | null;
-    starts_at: string | null;
-    ends_at: string | null;
-  }[];
+    const now = Date.now();
+    const rows = (data ?? []) as {
+      id: string;
+      text_id: string;
+      text_en: string | null;
+      link_url: string | null;
+      speed: string;
+      style: string;
+      bg_color: string | null;
+      text_color: string | null;
+      starts_at: string | null;
+      ends_at: string | null;
+    }[];
 
-  const result: PublicAnnouncement[] = [];
-  for (const row of rows) {
-    const start = row.starts_at ? new Date(row.starts_at).getTime() : null;
-    const end = row.ends_at ? new Date(row.ends_at).getTime() : null;
-    if (start && start > now) continue;
-    if (end && end < now) continue;
-    const text = (lang === "en" && row.text_en?.trim()) ? row.text_en.trim() : row.text_id.trim();
-    if (!text) continue;
-    result.push({
-      id: row.id,
-      text,
-      linkUrl: row.link_url || null,
-      speed: ANNOUNCEMENT_SPEEDS.includes(row.speed) ? (row.speed as "slow" | "normal" | "fast") : "normal",
-      style: ANNOUNCEMENT_STYLES.includes(row.style) ? (row.style as "default" | "highlight" | "urgent") : "default",
-      bgColor: isHexColor(row.bg_color) ? row.bg_color : null,
-      textColor: isHexColor(row.text_color) ? row.text_color : null,
-    });
-  }
-  return result;
-}
+    const result: PublicAnnouncement[] = [];
+    for (const row of rows) {
+      const start = row.starts_at ? new Date(row.starts_at).getTime() : null;
+      const end = row.ends_at ? new Date(row.ends_at).getTime() : null;
+      if (start && start > now) continue;
+      if (end && end < now) continue;
+      const text = (lang === "en" && row.text_en?.trim()) ? row.text_en.trim() : row.text_id.trim();
+      if (!text) continue;
+      result.push({
+        id: row.id,
+        text,
+        linkUrl: row.link_url || null,
+        speed: ANNOUNCEMENT_SPEEDS.includes(row.speed) ? (row.speed as "slow" | "normal" | "fast") : "normal",
+        style: ANNOUNCEMENT_STYLES.includes(row.style) ? (row.style as "default" | "highlight" | "urgent") : "default",
+        bgColor: isHexColor(row.bg_color) ? row.bg_color : null,
+        textColor: isHexColor(row.text_color) ? row.text_color : null,
+      });
+    }
+    return result;
+  },
+  ["announcements-v1"],
+  { revalidate: 120, tags: ["cms"] }
+);
