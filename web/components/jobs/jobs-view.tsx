@@ -36,6 +36,7 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
   const [filters, setFilters] = useState<JobFiltersState>({
     ...emptyFilters,
     locations: params.get("location") ? [params.get("location")!] : [],
+    categories: params.get("category") ? [params.get("category")!] : [],
     featuredOnly: params.get("featured") === "1",
   });
   const [keyword, setKeyword] = useState(initialQuery || params.get("q") || "");
