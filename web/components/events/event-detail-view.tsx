@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { RichHtml } from "@/components/ui/rich-html";
 import { formatEventDate, isRichHtml } from "@/lib/events/format";
+import { useLang } from "@/lib/i18n/context";
 import type { PublicEvent } from "@/types/database";
 
 interface EventDetailViewProps {
@@ -29,10 +30,11 @@ interface EventDetailViewProps {
 }
 
 export default function EventDetailView({ event }: EventDetailViewProps) {
+  const { t, lang } = useLang();
   const [posterOpen, setPosterOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const formattedDate = formatEventDate(event.event_date, "id");
+  const formattedDate = formatEventDate(event.event_date, lang);
   const isFree = event.price_type === "free" || Number(event.price_amount) === 0;
 
   const currentUrl = typeof window !== "undefined" ? window.location.href : "";
@@ -50,7 +52,11 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
   };
 
   const waShareUrl = `https://wa.me/?text=${encodeURIComponent(
-    `Info Acara di Bali: ${event.title}\n\nTanggal: ${formattedDate}\nLokasi: ${event.location}\n\nSelengkapnya: ${currentUrl}`
+    t("event_share_msg")
+      .replace("{title}", event.title)
+      .replace("{date}", formattedDate)
+      .replace("{location}", event.location)
+      .replace("{url}", currentUrl)
   )}`;
 
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -62,11 +68,11 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
       {/* Breadcrumbs */}
       <nav className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
         <Link href="/" className="hover:text-foreground transition-colors">
-          Beranda
+          {t("nav_home")}
         </Link>
         <ChevronRight className="h-3 w-3" />
         <Link href="/events" className="hover:text-foreground transition-colors">
-          Acara & Job Fair
+          {t("event_detail_breadcrumb")}
         </Link>
         <ChevronRight className="h-3 w-3" />
         <span className="text-foreground font-medium truncate max-w-[240px]">
@@ -79,15 +85,15 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
             <Tag className="h-3 w-3" />
-            {event.category || "Umum"}
+            {event.category || t("event_category_fallback")}
           </span>
           {event.featured && (
             <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
-              Unggulan
+              {t("featured_badge")}
             </Badge>
           )}
           <span className="text-xs text-muted-foreground">
-            Dipublikasikan oleh BaliKerja
+            {t("event_published_by")}
           </span>
         </div>
 
@@ -125,16 +131,16 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={event.poster_url}
-                  alt={`Poster ${event.title}`}
+                  alt={`${t("view_poster")} ${event.title}`}
                   className="mx-auto max-h-[560px] w-auto max-w-full rounded-xl object-contain transition-transform duration-200 group-hover:scale-[1.01]"
                 />
                 <div className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-lg bg-black/75 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-sm group-hover:bg-primary transition-colors">
                   <ZoomIn className="h-3.5 w-3.5" />
-                  Lihat Poster Penuh
+                  {t("event_view_full_poster")}
                 </div>
               </div>
               <p className="text-[11px] text-center text-muted-foreground">
-                Klik pada gambar untuk melihat flyer poster ukuran penuh
+                {t("event_poster_hint")}
               </p>
             </div>
           )}
@@ -142,7 +148,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
           {/* Article / News Body */}
           <div className="rounded-3xl border border-border bg-card p-6 sm:p-8 space-y-6 shadow-sm">
             <h2 className="font-heading text-lg sm:text-xl font-bold text-foreground border-b border-border pb-3">
-              Tentang Acara
+              {t("event_about")}
             </h2>
 
             {event.summary && (
@@ -169,7 +175,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
           <div className="rounded-2xl border border-border bg-card p-6 space-y-3 shadow-sm">
             <h3 className="font-heading text-base font-bold text-foreground flex items-center gap-2">
               <MapPin className="h-4 w-4 text-primary" />
-              Lokasi & Alamat Penyelenggaraan
+              {t("event_location_title")}
             </h3>
             <p className="text-sm font-semibold text-foreground">{event.location}</p>
             {event.location_address && (
@@ -181,7 +187,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
               <Button variant="outline" size="sm" asChild className="gap-1.5 text-xs">
                 <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="h-3.5 w-3.5" />
-                  Buka di Google Maps
+                  {t("event_open_maps")}
                 </a>
               </Button>
             </div>
@@ -191,10 +197,10 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5 text-xs text-muted-foreground space-y-2">
             <div className="flex items-center gap-2 text-foreground font-semibold">
               <AlertCircle className="h-4 w-4 text-primary shrink-0" />
-              <span>Informasi Penyelenggara</span>
+              <span>{t("event_organizer_note_title")}</span>
             </div>
             <p className="leading-relaxed">
-              Acara ini diselenggarakan oleh pihak eksternal (<strong>{event.organizer}</strong>). BaliKerja berperan sebagai media informasi publik untuk menghubungkan pencari kerja dan komunitas di Bali.
+              {t("event_organizer_note").replace("{organizer}", event.organizer)}
             </p>
           </div>
         </div>
@@ -205,7 +211,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
           <div className="rounded-3xl border-2 border-primary/20 bg-card p-6 shadow-md space-y-5">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Tiket & Biaya
+                {t("event_ticket_title")}
               </span>
               <span
                 className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-extrabold ${
@@ -214,7 +220,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
                     : "bg-primary/10 text-primary"
                 }`}
               >
-                {isFree ? "Gratis / Free" : `Rp ${Number(event.price_amount).toLocaleString("id-ID")}`}
+                {isFree ? t("event_ticket_free") : `Rp ${Number(event.price_amount).toLocaleString("id-ID")}`}
               </span>
             </div>
 
@@ -226,13 +232,13 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
                 className="w-full font-bold shadow-md hover:shadow-lg transition-all gap-2 text-base"
               >
                 <a href={event.registration_url} target="_blank" rel="noopener noreferrer">
-                  Daftar / Registrasi Sekarang
+                  {t("event_register_now")}
                   <ExternalLink className="h-4 w-4" />
                 </a>
               </Button>
             ) : (
               <Button size="lg" disabled className="w-full text-sm">
-                Pendaftaran di Tempat / Sesuai Flyer
+                {t("event_register_offline")}
               </Button>
             )}
 
@@ -240,7 +246,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
             {event.registration_info && (
               <div className="rounded-xl bg-secondary/50 p-3.5 text-xs text-foreground space-y-1">
                 <span className="font-semibold text-muted-foreground block text-[11px] uppercase tracking-wider">
-                  Cara Daftar / Kontak Panitia:
+                  {t("event_register_contact")}
                 </span>
                 <p className="leading-relaxed whitespace-pre-line">{event.registration_info}</p>
               </div>
@@ -251,7 +257,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
               <div className="flex items-start gap-2.5">
                 <Calendar className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-foreground block">Tanggal Acara</span>
+                  <span className="font-semibold text-foreground block">{t("event_date_label")}</span>
                   <span className="text-muted-foreground">{formattedDate}</span>
                 </div>
               </div>
@@ -260,7 +266,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
                 <div className="flex items-start gap-2.5">
                   <Clock className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-semibold text-foreground block">Waktu Pelaksanaan</span>
+                    <span className="font-semibold text-foreground block">{t("event_schedule")}</span>
                     <span className="text-muted-foreground">
                       {event.start_time}
                       {event.end_time ? ` – ${event.end_time}` : ""}
@@ -272,7 +278,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
               <div className="flex items-start gap-2.5">
                 <MapPin className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-foreground block">Lokasi</span>
+                  <span className="font-semibold text-foreground block">{t("event_location")}</span>
                   <span className="text-muted-foreground">{event.location}</span>
                 </div>
               </div>
@@ -280,7 +286,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
               <div className="flex items-start gap-2.5">
                 <Building className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-foreground block">Penyelenggara</span>
+                  <span className="font-semibold text-foreground block">{t("event_organizer")}</span>
                   <span className="text-muted-foreground">{event.organizer}</span>
                 </div>
               </div>
@@ -291,7 +297,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
           <div className="rounded-2xl border border-border bg-card p-5 space-y-3 shadow-sm">
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
               <Share2 className="h-3.5 w-3.5" />
-              Bagikan Info Acara Ini
+              {t("event_share_title")}
             </h4>
 
             <div className="grid grid-cols-2 gap-2">
@@ -314,7 +320,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
                 className="gap-1.5 text-xs"
               >
                 {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Share2 className="h-4 w-4" />}
-                {copied ? "Tersalin!" : "Salin Link"}
+                {copied ? t("copied") : t("event_copy_link")}
               </Button>
             </div>
           </div>
@@ -325,18 +331,18 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
               <Sparkles className="h-4 w-4" />
             </div>
             <h4 className="text-sm font-bold text-foreground">
-              Punya Info Acara Sendiri?
+              {t("event_own_event_title")}
             </h4>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Pasang informasi bursa kerja atau pelatihan Anda di BaliKerja secara gratis tanpa dipungut biaya.
+              {t("event_own_event_sub")}
             </p>
             <Button asChild size="sm" variant="default" className="w-full text-xs font-semibold">
               <a
-                href="https://wa.me/628996461000?text=Halo%20Admin%20BaliKerja,%20saya%20ingin%20pasang%20acara%20gratis"
+                href={`https://wa.me/628996461000?text=${encodeURIComponent(t("cta_wa_msg"))}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Hubungi Admin (+62 899-6461-000)
+                {t("event_contact_admin")}
               </a>
             </Button>
           </div>
@@ -354,7 +360,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={event.poster_url}
-            alt={`Poster Penuh ${event.title}`}
+            alt={`${t("event_view_full_poster")} ${event.title}`}
             className="mx-auto max-h-[85vh] w-auto max-w-full rounded-lg object-contain"
           />
         </Dialog>

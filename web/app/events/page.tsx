@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Calendar, ChevronRight, Sparkles, MessageCircle, Mail, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import EventCard from "@/components/events/event-card";
@@ -7,32 +8,45 @@ import FreeEventCta from "@/components/events/free-event-cta";
 import JsonLd from "@/components/seo/jsonld";
 import { getPublishedEvents } from "@/lib/repositories/events";
 import { SITE_NAME, absoluteUrl, siteUrl } from "@/lib/seo";
+import { translations } from "@/lib/i18n/translations";
+import type { Lang } from "@/types";
 
-export const metadata: Metadata = {
-  title: `Acara & Job Fair di Bali | ${SITE_NAME}`,
-  description:
-    "Temukan agenda bursa kerja (job fair), walk-in interview, seminar, workshop, dan pelatihan karir terbaru di Bali. Gratis pasang info acara.",
-  alternates: { canonical: "/events" },
-  openGraph: {
-    title: `Acara & Job Fair di Bali | ${SITE_NAME}`,
-    description:
-      "Temukan agenda bursa kerja (job fair), walk-in interview, seminar, workshop, dan pelatihan karir terbaru di Bali. Gratis pasang info acara.",
-    type: "website",
-    locale: "id_ID",
-    siteName: SITE_NAME,
-    url: absoluteUrl("/events"),
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `Acara & Job Fair di Bali | ${SITE_NAME}`,
-    description:
-      "Temukan agenda bursa kerja (job fair), walk-in interview, seminar, workshop, dan pelatihan karir terbaru di Bali.",
-  },
-};
+/** The /events page is server-rendered per language cookie (same pattern as /cv). */
+async function getLang(): Promise<Lang> {
+  return (await cookies()).get("balikerja_lang")?.value === "en" ? "en" : "id";
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = await getLang();
+  const dict = translations[lang] ?? translations.id;
+  return {
+    // No hard-coded site name here: the root layout's title template appends
+    // " · BaliKerja" (same convention as /jobs), so adding it again would
+    // render the brand twice.
+    title: dict["events_meta_title"],
+    description: dict["events_meta_desc"],
+    alternates: { canonical: "/events" },
+    openGraph: {
+      title: `${dict["events_meta_title"]} | ${SITE_NAME}`,
+      description: dict["events_meta_desc"],
+      type: "website",
+      locale: lang === "en" ? "en_US" : "id_ID",
+      siteName: SITE_NAME,
+      url: absoluteUrl("/events"),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${dict["events_meta_title"]} | ${SITE_NAME}`,
+      description: dict["events_meta_desc"],
+    },
+  };
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function EventsPage() {
+  const lang = await getLang();
+  const dict = translations[lang] ?? translations.id;
   const { upcoming, past } = await getPublishedEvents();
   const hasEvents = upcoming.length > 0 || past.length > 0;
 
@@ -43,52 +57,50 @@ export default async function EventsPage() {
       {
         "@type": "ListItem",
         position: 1,
-        name: "Beranda",
+        name: dict["nav_home"],
         item: siteUrl(),
       },
       {
         "@type": "ListItem",
         position: 2,
-        name: "Acara",
+        name: dict["nav_events"],
         item: absoluteUrl("/events"),
       },
     ],
   };
 
   const waUrl =
-    "https://wa.me/628996461000?text=" +
-    encodeURIComponent("Halo Admin BaliKerja, saya ingin pasang info acara/job fair gratis di BaliKerja.");
+    "https://wa.me/628996461000?text=" + encodeURIComponent(dict["cta_wa_msg"]);
   const mailUrl =
     "mailto:admin@bali-kerja.com?subject=" +
-    encodeURIComponent("Pengajuan Info Acara / Job Fair - BaliKerja");
+    encodeURIComponent(dict["cta_mail_subject"]) +
+    "&body=" +
+    encodeURIComponent(dict["cta_mail_body"]);
 
   return (
     <div className="container-page py-8 sm:py-12 space-y-10">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Link href="/" className="hover:text-foreground transition-colors">
-          Beranda
+          {dict["nav_home"]}
         </Link>
         <ChevronRight className="h-3 w-3" />
-        <span className="text-foreground font-medium">Acara & Job Fair</span>
+        <span className="text-foreground font-medium">{dict["event_detail_breadcrumb"]}</span>
       </nav>
 
       {/* Page Header */}
       <div className="space-y-3 max-w-3xl">
         <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
           <Calendar className="h-3.5 w-3.5" />
-          Agenda & Bursa Kerja Bali
+          {dict["events_badge"]}
         </div>
         <h1 className="font-heading text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-          Acara, Job Fair & Pelatihan di Bali
+          {dict["events_h1"]}
         </h1>
         <p className="text-base text-muted-foreground leading-relaxed">
-          Pusat informasi agenda bursa kerja, walk-in interview, seminar kewirausahaan, dan pelatihan kerja terkini di seluruh wilayah Bali.
+          {dict["events_sub"]}
         </p>
       </div>
-
-      {/* CTA Banner: Always present so organizers know it's free to post */}
-      <FreeEventCta />
 
       {/* Empty State when 0 events exist */}
       {!hasEvents && (
@@ -99,20 +111,20 @@ export default async function EventsPage() {
 
           <div className="space-y-2 max-w-md mx-auto">
             <h2 className="font-heading text-xl sm:text-2xl font-bold text-foreground">
-              Belum Ada Acara Mendatang
+              {dict["events_empty_title"]}
             </h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Saat ini belum ada agenda acara yang terdaftar. Apakah Anda penyelenggara acara, kampus, lembaga pelatihan, atau perusahaan yang mengadakan job fair?
+              {dict["events_empty_sub"]}
             </p>
           </div>
 
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 max-w-lg mx-auto space-y-4">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-wider">
               <Sparkles className="h-4 w-4" />
-              Pasang Acara Anda Gratis
+              {dict["events_free_label"]}
             </div>
             <p className="text-xs sm:text-sm text-foreground">
-              Kirimkan poster dan rincian acara Anda kepada kami melalui kontak resmi berikut:
+              {dict["events_free_sub"]}
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
@@ -142,7 +154,7 @@ export default async function EventsPage() {
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h2 className="font-heading text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2">
               <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              Acara Mendatang ({upcoming.length})
+              {`${dict["events_upcoming"]} (${upcoming.length})`}
             </h2>
           </div>
 
@@ -161,10 +173,10 @@ export default async function EventsPage() {
             <div>
               <h2 className="font-heading text-lg sm:text-xl font-bold text-foreground flex items-center gap-2">
                 <Clock className="h-4 w-4 text-muted-foreground" />
-                Acara Sebelumnya ({past.length})
+                {`${dict["events_past"]} (${past.length})`}
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Arsip bursa kerja dan pelatihan yang telah selesai diselenggarakan.
+                {dict["events_past_sub"]}
               </p>
             </div>
           </div>
@@ -176,6 +188,9 @@ export default async function EventsPage() {
           </div>
         </section>
       )}
+
+      {/* CTA Banner: pinned to the bottom so it never interrupts the event lists */}
+      <FreeEventCta />
 
       <JsonLd data={breadcrumbsJsonLd} />
     </div>

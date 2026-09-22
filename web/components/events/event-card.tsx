@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { Calendar, MapPin, Building, ArrowRight, Tag } from "lucide-react";
 import { formatEventDate } from "@/lib/events/format";
+import { useLang } from "@/lib/i18n/context";
 import type { PublicEvent } from "@/types/database";
 
 interface EventCardProps {
@@ -8,8 +11,14 @@ interface EventCardProps {
   compact?: boolean;
 }
 
+const MONTHS: Record<"id" | "en", string[]> = {
+  id: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+};
+
 export default function EventCard({ event, compact = false }: EventCardProps) {
-  const dateFormatted = formatEventDate(event.event_date, "id");
+  const { t, lang } = useLang();
+  const dateFormatted = formatEventDate(event.event_date, lang);
   const isFree = event.price_type === "free" || Number(event.price_amount) === 0;
 
   // Split date into day and month for date badge
@@ -20,11 +29,7 @@ export default function EventCard({ event, compact = false }: EventCardProps) {
     if (parts.length === 3) {
       day = String(Number(parts[2]));
       const mNum = Number(parts[1]);
-      const months = [
-        "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
-        "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
-      ];
-      month = months[mNum - 1] || "";
+      month = MONTHS[lang][mNum - 1] || "";
     }
   } catch {
     // fallback
@@ -49,7 +54,7 @@ export default function EventCard({ event, compact = false }: EventCardProps) {
           <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-primary/10 via-card to-secondary p-4 text-center">
             <Calendar className="h-10 w-10 text-primary/60 mb-2" />
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              {event.category || "Agenda Bali"}
+              {event.category || t("event_card_fallback")}
             </span>
           </div>
         )}
@@ -75,7 +80,7 @@ export default function EventCard({ event, compact = false }: EventCardProps) {
                 : "bg-background/90 text-foreground border border-border"
             }`}
           >
-            {isFree ? "Gratis" : `Rp ${Number(event.price_amount).toLocaleString("id-ID")}`}
+            {isFree ? t("event_free_badge") : `Rp ${Number(event.price_amount).toLocaleString("id-ID")}`}
           </span>
         </div>
       </Link>
@@ -85,11 +90,11 @@ export default function EventCard({ event, compact = false }: EventCardProps) {
         <div className="mb-2 flex items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
             <Tag className="h-3 w-3 text-muted-foreground" />
-            {event.category || "Umum"}
+            {event.category || t("event_category_fallback")}
           </span>
           {event.featured && (
             <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
-              Unggulan
+              {t("featured_badge")}
             </span>
           )}
         </div>
@@ -135,7 +140,7 @@ export default function EventCard({ event, compact = false }: EventCardProps) {
             href={`/events/${event.slug}`}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary group-hover:underline"
           >
-            Lihat Detail Acara
+            {t("event_view_detail")}
             <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
           </Link>
         </div>

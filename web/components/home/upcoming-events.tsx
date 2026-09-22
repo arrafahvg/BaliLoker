@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { Calendar, ArrowRight } from "lucide-react";
 import EventCard from "@/components/events/event-card";
+import { useLang } from "@/lib/i18n/context";
 import type { PublicEvent } from "@/types/database";
 
 interface UpcomingEventsSectionProps {
@@ -13,6 +16,8 @@ interface UpcomingEventsSectionProps {
  * returns null (hides itself from the DOM).
  */
 export default function UpcomingEventsSection({ events }: UpcomingEventsSectionProps) {
+  const { t } = useLang();
+
   if (!events || events.length === 0) {
     return null;
   }
@@ -25,13 +30,13 @@ export default function UpcomingEventsSection({ events }: UpcomingEventsSectionP
           <div className="space-y-2">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
               <Calendar className="h-3.5 w-3.5" />
-              Agenda & Kegiatan
+              {t("home_events_badge")}
             </div>
             <h2 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Acara & Job Fair di Bali
+              {t("home_events_title")}
             </h2>
             <p className="text-sm text-muted-foreground max-w-xl">
-              Ikuti bursa kerja, workshop karir, dan agenda seputar dunia kerja di Bali untuk memperluas peluang karir Anda.
+              {t("home_events_sub")}
             </p>
           </div>
 
@@ -39,7 +44,7 @@ export default function UpcomingEventsSection({ events }: UpcomingEventsSectionP
             href="/events"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline group self-start sm:self-auto"
           >
-            Lihat Semua Acara
+            {t("events_view_all")}
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </Link>
         </div>

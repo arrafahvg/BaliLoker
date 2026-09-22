@@ -2,6 +2,7 @@
 
 import { Mail, MessageCircle, Sparkles, Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLang } from "@/lib/i18n/context";
 
 interface FreeEventCtaProps {
   compact?: boolean;
@@ -9,16 +10,13 @@ interface FreeEventCtaProps {
 }
 
 export default function FreeEventCta({ compact = false, className = "" }: FreeEventCtaProps) {
-  const waUrl =
-    "https://wa.me/628996461000?text=" +
-    encodeURIComponent("Halo Admin BaliKerja, saya ingin pasang informasi acara/job fair gratis di BaliKerja.");
+  const { t } = useLang();
+  const waUrl = "https://wa.me/628996461000?text=" + encodeURIComponent(t("cta_wa_msg"));
   const mailUrl =
     "mailto:admin@bali-kerja.com?subject=" +
-    encodeURIComponent("Pengajuan Info Acara / Job Fair - BaliKerja") +
+    encodeURIComponent(t("cta_mail_subject")) +
     "&body=" +
-    encodeURIComponent(
-      "Halo Admin BaliKerja,\n\nSaya ingin memasang info acara berikut secara gratis di BaliKerja:\n- Nama Acara:\n- Penyelenggara:\n- Tanggal & Waktu:\n- Lokasi:\n- Link Pendaftaran:\n- Deskripsi:\n\n(Lampirkan poster flyer acara)"
-    );
+    encodeURIComponent(t("cta_mail_body"));
 
   if (compact) {
     return (
@@ -31,10 +29,10 @@ export default function FreeEventCta({ compact = false, className = "" }: FreeEv
           </span>
           <div>
             <h3 className="text-sm font-bold text-foreground">
-              Punya Info Acara atau Job Fair di Bali?
+              {t("cta_compact_title")}
             </h3>
             <p className="text-xs text-muted-foreground">
-              Gratis pasang acara Anda di BaliKerja. Hubungi admin kami melalui WhatsApp atau Email.
+              {t("cta_compact_desc")}
             </p>
           </div>
         </div>
@@ -47,7 +45,7 @@ export default function FreeEventCta({ compact = false, className = "" }: FreeEv
           >
             <a href={waUrl} target="_blank" rel="noopener noreferrer">
               <MessageCircle className="h-4 w-4" />
-              WhatsApp Admin
+              {t("cta_wa_admin")}
             </a>
           </Button>
           <Button asChild size="sm" variant="outline" className="w-full sm:w-auto gap-1.5">
@@ -69,13 +67,13 @@ export default function FreeEventCta({ compact = false, className = "" }: FreeEv
         <div className="space-y-2 max-w-xl">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
             <Megaphone className="h-3.5 w-3.5" />
-            100% Gratis Tanpa Biaya
+            {t("cta_free_badge")}
           </div>
           <h2 className="font-heading text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            Punya Info Acara, Job Fair, atau Workshop di Bali?
+            {t("cta_full_title")}
           </h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Bantu talenta dan pencari kerja di Bali menemukan acara Anda. Publikasikan agenda kegiatan, bursa kerja, seminar, atau pelatihan Anda secara gratis di BaliKerja.
+            {t("cta_full_desc")}
           </p>
           <div className="pt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>• WhatsApp: <strong className="text-foreground">+62 899-6461-000</strong></span>
@@ -91,13 +89,13 @@ export default function FreeEventCta({ compact = false, className = "" }: FreeEv
           >
             <a href={waUrl} target="_blank" rel="noopener noreferrer">
               <MessageCircle className="h-5 w-5" />
-              Kirim via WhatsApp
+              {t("cta_send_wa")}
             </a>
           </Button>
           <Button asChild size="lg" variant="outline" className="gap-2 bg-card/80 hover:bg-card">
             <a href={mailUrl}>
               <Mail className="h-5 w-5" />
-              Kirim via Email
+              {t("cta_send_email")}
             </a>
           </Button>
         </div>
