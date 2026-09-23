@@ -10,6 +10,7 @@ import { copyText } from "@/lib/short-link";
 import { LogoImage } from "@/components/ui/logo-image";
 import { categoryIcon } from "@/lib/category-icons";
 import type { Job } from "@/types";
+import { jobTitles } from "@/lib/job-titles";
 
 function TierBadge({ tier, prominent = false }: { tier: Job["tier"]; prominent?: boolean }) {
   if (tier === "premium") {
@@ -90,6 +91,16 @@ export default function JobCard({ job, className, featured = false }: { job: Job
   );
   const waLink = job.applyMethods.whatsapp ? `https://wa.me/${job.applyMethods.whatsapp}?text=${waText}` : null;
 
+  // Multi-role posting (migration 025): lead with the primary title and only
+  // hint how many other roles the same posting fills — "Cook dan 4 posisi
+  // lain". The detail page expands every role, so the card stays compact.
+  const titles = jobTitles(job);
+  const extraCount = titles.length - 1;
+  const titleLabel =
+    extraCount > 0
+      ? `${titles[0]} ${t(extraCount === 1 ? "more_positions_one" : "more_positions_many").replace("{n}", String(extraCount))}`
+      : titles[0];
+
   return (
     <Link
       href={`/jobs/${job.slug}`}
@@ -113,8 +124,10 @@ export default function JobCard({ job, className, featured = false }: { job: Job
           <div className="flex items-center gap-2">
             <TierBadge tier={job.tier} prominent={featured} />
           </div>
-          <h3 className="mt-1 truncate font-heading text-base font-bold leading-tight text-foreground group-hover:text-primary">
-            {job.title}
+          {/* Multi-role posting (migration 025): primary title + count of the
+              other roles; the detail page lists every role in full. */}
+          <h3 className="mt-1 line-clamp-2 font-heading text-base font-bold leading-tight text-foreground group-hover:text-primary">
+            {titleLabel}
           </h3>
           <p className="truncate text-sm text-muted-foreground">{job.company}</p>
         </div>

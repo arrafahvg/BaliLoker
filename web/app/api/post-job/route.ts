@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { sanitizeRichText, validateRichText } from "@/lib/rich-text";
 import { createJobSubmission } from "@/lib/repositories/submission";
+import { parseExtraTitles, TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
 import { getCategoryBySlug, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
 import { detectRiskSignals, persistRiskFlags } from "@/lib/risk";
 
@@ -76,7 +77,11 @@ export async function POST(request: NextRequest) {
   const contactPhone = str("contactPhone");
   const workMode = ["onsite", "hybrid", "remote"].includes(str("workMode")) ? str("workMode") : "onsite";
 
-  if (title.length < 5 || title.length > 120) return bad("TITLE_LENGTH");
+  if (title.length < TITLE_MIN || title.length > TITLE_MAX) return bad("TITLE_LENGTH");
+  // Optional additional roles for the SAME posting (migration 025) — all titles
+  // are equal for seekers and each one is searchable.
+  const extra = parseExtraTitles(body.extraTitles, title);
+  if (extra.invalid) return bad("EXTRA_TITLE_INVALID");
   if (!companyName || companyName.length > 120) return bad("COMPANY_REQUIRED");
   const desc = validateRichText(sanitizeRichText(description), 30, 50000);
   if (!desc.ok) return bad(desc.code === "RICH_TEXT_TOO_SHORT" ? "DESCRIPTION_TOO_SHORT" : "DESCRIPTION_TOO_LONG");
@@ -151,6 +156,7 @@ export async function POST(request: NextRequest) {
       companyDescription: str("companyDescription"),
       companyLogoUrl: companyLogoUrl || null,
       posterUrl: posterUrl || null,
+      extraTitles: extra.titles,
       packageCode,
       contactName,
       contactEmail,

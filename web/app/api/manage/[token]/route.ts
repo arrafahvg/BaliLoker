@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getPendingPayment } from "@/lib/payment/service";
 import { pickPrimaryPayment } from "@/lib/payment/reconcile";
 import { parseJobBody, resolveTaxonomies } from "@/lib/job-validation";
+import { allTitles } from "@/lib/job-titles";
 
 /**
  * GET /api/manage/[token] — private management URL status (spec §14, §62).
@@ -20,6 +21,7 @@ export async function GET(
       id, slug, title, status, rejection_reason, management_token,
       publication_start, publication_end, created_at,
       company_name,
+      extra_titles,
       description, responsibilities, requirements, benefits, skills, languages,
       salary_min, salary_max, salary_visible, experience, education, positions,
       work_mode, deadline, area,
@@ -52,6 +54,8 @@ export async function GET(
     ok: true,
     job: {
       id: job.id, slug: job.slug, title: job.title, status: job.status,
+      /** Primary title first; every advertised role is searchable/visible. */
+      titles: allTitles(job.title, job.extra_titles),
       company: job.company_name ?? "",
       rejectionReason: job.rejection_reason,
       publicationStart: job.publication_start, publicationEnd: job.publication_end,
@@ -120,6 +124,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       reviewed_by: null,
       reviewed_at: null,
       title: d.title.trim(),
+      extra_titles: d.extraTitles,
       description: d.description.trim(),
       responsibilities: d.responsibilities,
       requirements: d.requirements,

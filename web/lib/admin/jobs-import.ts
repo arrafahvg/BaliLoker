@@ -59,7 +59,8 @@ export interface JobsImportPlan {
 }
 
 const VALIDATION_MESSAGES: Record<string, string> = {
-  "title:TITLE_LENGTH": "Title must be 5–120 characters.",
+  "title:TITLE_LENGTH": "Title must be 3–120 characters.",
+  "extraTitles:TITLE_LENGTH": "Additional roles must each be 3–120 characters (maximum 5).",
   "company:COMPANY_REQUIRED": "Company name is required (max 120 characters).",
   "description:DESCRIPTION_TOO_SHORT": "Description must be at least 30 characters.",
   "description:DESCRIPTION_TOO_LONG": "Description is too long (max 50,000 characters).",

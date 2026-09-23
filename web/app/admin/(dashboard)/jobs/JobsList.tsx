@@ -12,6 +12,7 @@ import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import PageHeader from "@/components/layout/page-header";
 import { removeJob, extendJobExpiration, publishDraftJob, publishAllDraftJobs, type JobManagementResult } from "../actions";
 import { shortenUrl, copyText } from "@/lib/short-link";
+import { titlesLabel } from "@/lib/job-titles";
 // Type-only import — erased at build time, so the server-only import planner
 // module never reaches the client bundle.
 import type { JobsImportPreview } from "@/lib/admin/jobs-import";
@@ -19,6 +20,8 @@ import type { JobsImportPreview } from "@/lib/admin/jobs-import";
 interface Job {
   id: string;
   title: string;
+  /** Every advertised role, primary first (migration 025). */
+  titles: string[];
   slug: string;
   company: string;
   category: string;
@@ -511,7 +514,7 @@ export default function JobsList({
                   <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">No jobs found.</td></tr>
                 ) : jobs.map((job) => (
                   <tr key={job.id} className="hover:bg-secondary/50">
-                    <td className="p-4"><div className="max-w-xs"><p className="font-medium text-sm truncate">{job.title}</p><p className="text-xs text-muted-foreground truncate">{job.company}</p></div></td>
+                    <td className="p-4"><div className="max-w-xs"><p className="font-medium text-sm line-clamp-2">{titlesLabel(job.titles)}</p><p className="text-xs text-muted-foreground truncate">{job.company}</p></div></td>
                     <td className="p-4 text-sm hidden md:table-cell">{job.category}</td>
                     <td className="p-4 text-sm text-muted-foreground hidden lg:table-cell">{job.location || "—"}</td>
                     <td className="p-4 text-center">

@@ -27,7 +27,7 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
   let query = supabaseAdmin
     .from("jobs")
     .select(
-      "id, title, slug, company_name, area, status, created_at, updated_at, publication_start, publication_end, featured_end, package_id, management_token, job_categories(name), job_locations(name), job_packages(code, tier)",
+      "id, title, extra_titles, slug, company_name, area, status, created_at, updated_at, publication_start, publication_end, featured_end, package_id, management_token, job_categories(name), job_locations(name), job_packages(code, tier)",
       { count: "exact" }
     )
     .order("updated_at", { ascending: false })
@@ -77,6 +77,8 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
     return {
       id: job.id,
       title: job.title,
+      /** All advertised roles, primary first (migration 025). */
+      titles: [job.title, ...(Array.isArray(job.extra_titles) ? (job.extra_titles as string[]) : [])],
       slug: job.slug,
       company: job.company_name,
       category: category?.name ?? "Uncategorized",

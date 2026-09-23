@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { companySlug, decodeSlugParam, legacyCompanySlug } from "@/lib/utils";
+import { allTitles } from "@/lib/job-titles";
 import type { Category, Job, Location } from "@/types";
 
 type Relation<T> = T | T[] | null;
@@ -23,6 +24,7 @@ type PublicJobRow = {
   area: string; apply_whatsapp: string | null; apply_email: string | null; apply_url: string | null; apply_web: boolean;
   company_name: string; company_logo_url: string | null; publication_start: string | null; created_at: string;
   poster_url: string | null;
+  extra_titles: string[] | null;
   job_categories: Relation<{ slug: string; name: string }>;
   job_types: Relation<{ name: string }>;
   job_locations: Relation<{ slug: string; name: string; areas: string[] }>;
@@ -35,7 +37,7 @@ type PublicJobRow = {
 // For list pages (home, /jobs, /categories, /locations) use jobCardSelect instead.
 const jobSelect = `id, slug, status, title, description, responsibilities, requirements, benefits, skills, languages,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
-  apply_whatsapp, apply_email, apply_url, apply_web, company_name, company_logo_url, poster_url, publication_start, created_at,
+  apply_whatsapp, apply_email, apply_url, apply_web, company_name, company_logo_url, poster_url, extra_titles, publication_start, created_at,
   job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
   companies(description, logo_url, website, instagram)`;
 
@@ -47,7 +49,7 @@ const jobSelect = `id, slug, status, title, description, responsibilities, requi
 // (getPublishedJobBySlug, getCompanyPublicPage) keep the full select above.
 const jobCardSelect = `id, slug, status, title,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
-  apply_whatsapp, apply_web, company_name, company_logo_url, poster_url, publication_start, created_at,
+  apply_whatsapp, apply_web, company_name, company_logo_url, poster_url, extra_titles, publication_start, created_at,
   job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
   companies(logo_url, website, instagram)`;
 
@@ -70,6 +72,8 @@ export function toPublicJob(row: PublicJobRow): Job {
   const publishedDaysAgo = Math.max(0, Math.floor((Date.now() - publishedAt) / 86_400_000));
   return {
     id: row.id, slug: row.slug, title: row.title, company: row.company_name,
+    /** All advertised roles, primary first — cards show every one of them. */
+    titles: allTitles(row.title, row.extra_titles),
     logo: row.company_logo_url ?? company?.logo_url ?? "", categorySlug: category?.slug ?? "",
     category: category?.name ?? "", type: type?.name ?? "", regency: location?.name ?? "", area: row.area,
     salaryMin: row.salary_min ?? 0, salaryMax: row.salary_max ?? 0, salaryVisible: row.salary_visible,

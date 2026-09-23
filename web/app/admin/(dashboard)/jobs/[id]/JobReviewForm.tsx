@@ -10,6 +10,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import RichTextEditor from "@/components/ui/rich-text-editor";
 import PageHeader from "@/components/layout/page-header";
 import { Field, Sel, CheckToggle } from "@/components/postjob/form-fields";
+import { ExtraTitlesField } from "@/components/postjob/extra-titles-field";
+import { parseExtraTitles, TITLE_MIN } from "@/lib/job-titles";
 import { saveAdminJobAction } from "../../actions";
 
 export interface ReviewJob {
@@ -17,6 +19,8 @@ export interface ReviewJob {
   slug: string;
   status: string;
   title: string;
+  /** Additional role titles for the same posting (migration 025). */
+  extraTitles: string[];
   company: string;
   description: string;
   categorySlug: string;
@@ -84,6 +88,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
 
   const [f, setF] = useState({
     title: job.title,
+    extraTitles: job.extraTitles ?? [],
     company: job.company,
     categorySlug: job.categorySlug,
     type: job.type,
@@ -121,7 +126,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
   // Live "what still blocks publishing" list — mirrors the server's required
   // fields so the admin can see exactly what an imported row is missing.
   const missing: string[] = [];
-  if (f.title.trim().length < 5) missing.push("Title (5–120 characters)");
+  if (f.title.trim().length < TITLE_MIN) missing.push("Title (3–120 characters)");
   if (!f.company.trim()) missing.push("Company name");
   if (f.description.replace(/<[^>]*>/g, "").trim().length < 30) missing.push("Description (at least 30 characters)");
   if (!f.categorySlug) missing.push("Category");
@@ -139,6 +144,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
     try {
       const payload = {
         title: f.title,
+        extraTitles: parseExtraTitles(f.extraTitles, f.title).titles,
         company: f.company,
         description: f.description,
         categorySlug: f.categorySlug,
@@ -269,13 +275,24 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
             >
               <fieldset disabled={!editable || busy !== null} className="space-y-5">
                 <div className="grid gap-5 sm:grid-cols-2">
-                  <Field label="Job title" required>
+                  <Field label="Job title (3–120 characters)" required>
                     <Input value={f.title} onChange={(e) => set("title", e.target.value)} />
                   </Field>
                   <Field label="Company name" required>
                     <Input value={f.company} onChange={(e) => set("company", e.target.value)} />
                   </Field>
                 </div>
+
+                <ExtraTitlesField
+                  values={f.extraTitles}
+                  onChange={(next) => set("extraTitles", next)}
+                  label="Additional titles / roles (optional)"
+                  hint="One posting can advertise several roles (max 5). They appear next to the main title on the listing card and are all searchable."
+                  placeholder="e.g. Waitress"
+                  addLabel="Add another role"
+                  removeLabel="Remove role"
+                  invalidText="Each role must be 3–120 characters (max 5 roles)."
+                />
 
                 <div className="grid gap-5 sm:grid-cols-3">
                   <Field label="Category" required>

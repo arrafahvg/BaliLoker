@@ -5,6 +5,7 @@ import { pickPrimaryPayment } from "@/lib/payment/reconcile";
 import type { JobCategory, JobLocation, JobType, JobPackage } from "@/types/database";
 import type { Lang } from "@/types";
 import { translations } from "@/lib/i18n/translations";
+import { allTitles, titlesLabel } from "@/lib/job-titles";
 import { ShieldAlert, Users, FileText, Eye, Download } from "lucide-react";
 import PageHeader from "@/components/layout/page-header";
 import CopyLinkButton from "./copy-link-button";
@@ -18,6 +19,8 @@ interface Submission {
 }
 interface JobRow {
   id: string; slug: string; title: string; status: string; rejection_reason: string | null;
+  /** Additional role titles for the same posting (migration 025). */
+  extra_titles: string[] | null;
   management_token: string; publication_start: string | null; publication_end: string | null;
   created_at: string; description: string | null; responsibilities: string[] | null;
   requirements: string[] | null; benefits: string[] | null; skills: string[] | null;
@@ -48,7 +51,7 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
   const { data: job } = await supabaseAdmin
     .from("jobs")
     .select(`
-      id, slug, title, status, rejection_reason, management_token,
+      id, slug, title, extra_titles, status, rejection_reason, management_token,
       publication_start, publication_end, created_at,
       description, responsibilities, requirements, benefits, skills, languages,
       salary_min, salary_max, salary_visible, experience, education, positions,
@@ -113,6 +116,8 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
 
   const jobData = {
     id: j.id, slug: j.slug, title: j.title, status: j.status,
+    /** All advertised roles, primary first (migration 025). */
+    extraTitles: (j.extra_titles ?? []) as string[],
     company: j.company_name ?? "",
     rejectionReason: j.rejection_reason,
     publicationStart: j.publication_start, publicationEnd: j.publication_end,
@@ -141,7 +146,7 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
       <div className="container-page py-8">
         <div className="mx-auto max-w-2xl space-y-5">
           <div className="rounded-2xl border border-border bg-card p-5">
-            <h2 className="font-heading text-xl font-bold">{j.title}</h2>
+            <h2 className="font-heading text-xl font-bold">{titlesLabel(allTitles(j.title, (j.extra_titles ?? []) as string[]))}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t("manage_status_label")}: {j.status}</p>
           </div>
 

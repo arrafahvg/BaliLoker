@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Search, MapPin, Frown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { Category, Job, Location } from "@/types";
+import { jobTitles } from "@/lib/job-titles";
 import type { PublicBanner } from "@/lib/repositories/public-content";
 import { emptyFilters, type JobFiltersState } from "./job-filters";
 import JobFilters from "./job-filters-main";
@@ -75,7 +76,9 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
       const k = keyword.toLowerCase();
       list = list.filter(
         (j) =>
-          j.title.toLowerCase().includes(k) ||
+          // Every advertised title counts — a seeker searching "Waitress" must
+          // find a posting whose main title is "Bartender" (migration 025).
+          jobTitles(j).some((t) => t.toLowerCase().includes(k)) ||
           j.company.toLowerCase().includes(k) ||
           j.category.toLowerCase().includes(k) ||
           (j.skills || []).some((s) => s.toLowerCase().includes(k))

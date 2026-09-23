@@ -1,6 +1,7 @@
 import "server-only";
 import { getCategoryBySlug, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
 import { sanitizeRichText, validateRichText } from "@/lib/rich-text";
+import { parseExtraTitles, TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
 import type { JobCategory, JobLocation, JobType } from "@/types/database";
 
 export interface JobInput {
@@ -10,8 +11,23 @@ export interface JobInput {
   workMode: string; deadline: string | null; applyWhatsapp: string | null; applyEmail: string | null;
   applyUrl: string | null; responsibilities: string[]; requirements: string[]; benefits: string[];
   skills: string[]; languages: string[];
+  /** Additional role titles for the SAME posting (migration 025) — primary `title` excluded. */
+  extraTitles: string[];
+  /** Optional employer-uploaded images — our own Storage buckets only. */
+  companyLogoUrl: string | null;
+  posterUrl: string | null;
 }
 export interface ValidationError { field: string; code: string; }
+
+/**
+ * Storage URL guard: an uploaded image must be an `https` URL inside OUR OWN
+ * bucket, so a public job page can never be pointed at third-party content.
+ * Shared by the public submission route and the admin/draft boundary.
+ */
+export function isOwnBucketUrl(url: string, bucket: "logos" | "posters" | "banners"): boolean {
+  return /^https:\/\//.test(url) && url.includes(`/storage/v1/object/public/${bucket}/`);
+}
+
 
 function arr(body: Record<string, unknown>, k: string): string[] {
   const v = body[k];
@@ -30,7 +46,16 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
   const area = str("area");
   const packageCode = str("packageCode");
   const errors: ValidationError[] = [];
-  if (title.length < 5 || title.length > 120) errors.push({ field: "title", code: "TITLE_LENGTH" });
+  if (title.length < TITLE_MIN || title.length > TITLE_MAX) errors.push({ field: "title", code: "TITLE_LENGTH" });
+  // Optional additional roles for the SAME posting (migration 025). Over-long or
+  // over-count lists are rejected — never silently truncated — so the poster
+  // stays in control of what is advertised.
+  const extra = parseExtraTitles(body.extraTitles, title);
+  if (extra.invalid) errors.push({ field: "extraTitles", code: "TITLE_LENGTH" });
+  const companyLogoUrl = str("companyLogoUrl");
+  const posterUrl = str("posterUrl");
+  if (companyLogoUrl && !isOwnBucketUrl(companyLogoUrl, "logos")) errors.push({ field: "companyLogoUrl", code: "LOGO_URL_INVALID" });
+  if (posterUrl && !isOwnBucketUrl(posterUrl, "posters")) errors.push({ field: "posterUrl", code: "POSTER_URL_INVALID" });
   if (!companyName || companyName.length > 120) errors.push({ field: "company", code: "COMPANY_REQUIRED" });
   // Employers edit descriptions as rich HTML; validate the *visible* text.
   const richDesc = validateRichText(sanitizeRichText(description), 30, 50000);
@@ -58,6 +83,9 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
       deadline: str("deadline") || null, applyWhatsapp: whatsapp || null, applyEmail: applyEmail || null,
       applyUrl: applyUrl || null, responsibilities: arr(body, "responsibilities"), requirements: arr(body, "requirements"),
       benefits: arr(body, "benefits"), skills: arr(body, "skills"), languages: arr(body, "languages"),
+      extraTitles: extra.titles,
+      companyLogoUrl: companyLogoUrl || null,
+      posterUrl: posterUrl || null,
     },
   };
 }

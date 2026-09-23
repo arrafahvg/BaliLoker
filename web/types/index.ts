@@ -41,6 +41,12 @@ export interface Job {
   id: string;
   slug: string;
   title: string;
+  /**
+   * Every title/role advertised by this posting, primary first (migration 025).
+   * All of them are equal: cards render them together and search matches each.
+   * Optional so partial/seed objects stay valid — read it via `jobTitles()`.
+   */
+  titles?: string[];
   company: string;
   logo: string;
   categorySlug: string;

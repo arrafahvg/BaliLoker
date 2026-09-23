@@ -9,6 +9,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import RichTextEditor from "@/components/ui/rich-text-editor";
 import PageHeader from "@/components/layout/page-header";
 import { Field, Sel, CheckToggle } from "@/components/postjob/form-fields";
+import { ImageUpload } from "@/components/postjob/image-upload";
+import { ExtraTitlesField } from "@/components/postjob/extra-titles-field";
+import { parseExtraTitles } from "@/lib/job-titles";
 import { createAdminJobAction, type AdminCreateJobResult } from "../../actions";
 
 export interface CategoryOption { slug: string; name: string; }
@@ -35,10 +38,11 @@ const WORK_MODES = ["onsite", "hybrid", "remote"];
  */
 export default function NewJobForm({ categories, jobTypes, locations, packages }: NewJobFormProps) {
   const [f, setF] = useState({
-    title: "", company: "", categorySlug: "", type: "", regency: "", area: "", packageCode: "",
+    title: "", company: "", extraTitles: [""] as string[], categorySlug: "", type: "", regency: "", area: "", packageCode: "",
     salaryMin: "", salaryMax: "", salaryVisible: true, experience: "", education: "",
     workMode: "onsite", deadline: "", applyWhatsapp: "", applyEmail: "", applyUrl: "",
     description: "", responsibilities: "", requirements: "", benefits: "",
+    companyLogoUrl: "", posterUrl: "",
   });
   const [state, action, pending] = useActionState<AdminCreateJobResult, FormData>(createAdminJobAction, {});
 
@@ -49,7 +53,12 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
 
   const payload = {
     title: f.title,
+    // Optional extra roles for the same posting (migration 025) — cleaned here so
+    // the server always receives a de-duplicated, capped list.
+    extraTitles: parseExtraTitles(f.extraTitles, f.title).titles,
     company: f.company,
+    companyLogoUrl: f.companyLogoUrl,
+    posterUrl: f.posterUrl,
     description: f.description,
     categorySlug: f.categorySlug,
     type: f.type,
@@ -75,10 +84,11 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
   };
 
   const resetAll = () => setF({
-    title: "", company: "", categorySlug: "", type: "", regency: "", area: "", packageCode: "",
+    title: "", company: "", extraTitles: [""], categorySlug: "", type: "", regency: "", area: "", packageCode: "",
     salaryMin: "", salaryMax: "", salaryVisible: true, experience: "", education: "",
     workMode: "onsite", deadline: "", applyWhatsapp: "", applyEmail: "", applyUrl: "",
     description: "", responsibilities: "", requirements: "", benefits: "",
+    companyLogoUrl: "", posterUrl: "",
   });
 
   return (
@@ -116,13 +126,26 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
               <input type="hidden" name="payload" value={JSON.stringify(payload)} readOnly />
 
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Job title" required>
+                <Field label="Job title (3–120 characters)" required>
                   <Input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Frontend Developer" />
                 </Field>
                 <Field label="Company name" required>
                   <Input value={f.company} onChange={(e) => set("company", e.target.value)} placeholder="e.g. PT Bali Digital" />
                 </Field>
               </div>
+
+              {/* Optional extra roles for the same posting. All titles are equal:
+                  they render together on the public card and each one is searchable. */}
+              <ExtraTitlesField
+                values={f.extraTitles}
+                onChange={(next) => set("extraTitles", next)}
+                label="Additional titles / roles (optional)"
+                hint="One posting can advertise several roles (max 5). They appear next to the main title on the listing card and are all searchable."
+                placeholder="e.g. Waitress"
+                addLabel="Add another role"
+                removeLabel="Remove role"
+                invalidText="Each role must be 3–120 characters (max 5 roles)."
+              />
 
               <div className="grid gap-5 sm:grid-cols-3">
                 <Field label="Category" required>
@@ -208,6 +231,34 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
                 </Field>
               </div>
               <p className="text-xs text-muted-foreground">At least one apply method (WhatsApp / email / URL) is required.</p>
+
+              {/* Optional images — same upload pipeline/buckets as the public
+                  post-job wizard (`/api/upload`: logos ≤1 MB, posters ≤5 MB). */}
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label="Company logo (optional)">
+                  <ImageUpload
+                    bucket="logos"
+                    value={f.companyLogoUrl}
+                    onChange={(url) => set("companyLogoUrl", url)}
+                    maxMb={1}
+                    successText="Logo uploaded."
+                    hint="JPG, PNG, WebP, SVG or ICO · max 1 MB. Shown on the listing card and job page."
+                    removeLabel="Remove logo"
+                  />
+                </Field>
+                <Field label="Job poster (optional)">
+                  <ImageUpload
+                    bucket="posters"
+                    value={f.posterUrl}
+                    onChange={(url) => set("posterUrl", url)}
+                    maxMb={5}
+                    successText="Poster uploaded."
+                    hint="JPG, PNG or WebP · max 5 MB. Shown on the job page; seekers can tap it to view it full size."
+                    previewClassName="h-12 w-9 rounded border border-border object-cover"
+                    removeLabel="Remove poster"
+                  />
+                </Field>
+              </div>
 
               <Field label="Package" required>
                 <Sel value={f.packageCode} onChange={(v) => set("packageCode", v)} placeholder="Select posting package">

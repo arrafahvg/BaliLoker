@@ -197,6 +197,11 @@ create table if not exists public.jobs (
   -- Optional employer-uploaded poster image (§53, migration 022)
   poster_url        text,
 
+  -- Additional role titles for the same posting (§10, migration 025) — the
+  -- primary `title` stays the headline (slug/SEO); these are extra roles that
+  -- are shown and searched with equal weight.
+  extra_titles      text[] not null default '{}',
+
   -- Package + lifecycle (§3, §13, §48)
   package_id        uuid references public.job_packages(id),
   submission_id     uuid,                    -- FK added after job_submissions
@@ -213,9 +218,15 @@ create table if not exists public.jobs (
   -- Private management URL (§14)
   management_token  text not null unique default encode(gen_random_bytes(24), 'hex'),
 
-  -- Search (§72)
+  -- Search (§72) — title + additional role titles + description + company
   search_vector     tsvector generated always as (
-    to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(description,'') || ' ' || coalesce(company_name,''))
+    to_tsvector(
+      'simple',
+      coalesce(title,'') || ' ' ||
+      coalesce(array_to_string(extra_titles,' '),'') || ' ' ||
+      coalesce(description,'') || ' ' ||
+      coalesce(company_name,'')
+    )
   ) stored,
 
   view_count        integer not null default 0,

@@ -11,6 +11,7 @@ import * as XLSX from "xlsx";
 
 export const JOB_XLSX_HEADERS = [
   "title",
+  "extraTitles",
   "company",
   "description",
   "categorySlug",
@@ -132,6 +133,7 @@ export function rowToJobBody(row: JobXlsxRow): Record<string, unknown> {
   const sv = row.salaryVisible.trim().toLowerCase();
   return {
     title: row.title,
+    extraTitles: splitListCell(row.extraTitles),
     company: row.company,
     description: row.description,
     categorySlug: row.categorySlug,
@@ -159,6 +161,7 @@ export function rowToJobBody(row: JobXlsxRow): Record<string, unknown> {
 }
 const EXAMPLE_ROW: JobXlsxRow = {
   title: "Contoh: Barista — Kafe Canggu",
+  extraTitles: "Waitress; Kitchen Crew",
   company: "Kafe Contoh",
   description: "Deskripsi lowongan minimal 30 karakter terlihat…",
   categorySlug: "restaurant-fnb",
@@ -206,6 +209,7 @@ export function buildJobsTemplateWorkbook(ref: JobsTemplateReference): Buffer {
     { field: "workMode", allowed: "onsite / hybrid / remote" },
     { field: "deadline", allowed: "YYYY-MM-DD (empty = none)" },
     { field: "lists (responsibilities/requirements/benefits/skills/languages)", allowed: "semicolon-separated" },
+    { field: "extraTitles", allowed: "additional roles for the same posting, semicolon-separated (optional, max 5 × 3–120 chars)" },
   ];
   const refSheet = XLSX.utils.json_to_sheet(refRows, { header: ["field", "allowed"] });
   refSheet["!cols"] = [{ wch: 52 }, { wch: 80 }];
@@ -238,6 +242,8 @@ export interface JobExportRow {
   benefits: string[];
   skills: string[];
   languages: string[];
+  /** Additional role titles (migration 025) — re-imported as `extraTitles`. */
+  extraTitles: string[];
   slug: string;
   status: string;
   publication_end: string | null;
@@ -248,6 +254,7 @@ export function buildJobsExportWorkbook(rows: JobExportRow[]): Buffer {
   const wb = XLSX.utils.book_new();
   const flat = rows.map((r) => ({
     title: r.title,
+    extraTitles: joinListCell(r.extraTitles),
     company: r.company,
     description: r.description,
     categorySlug: r.categorySlug,

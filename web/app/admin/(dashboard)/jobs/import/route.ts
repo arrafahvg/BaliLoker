@@ -32,6 +32,8 @@ interface JobInsertRow {
   slug: string;
   status: "DRAFT";
   title: string;
+  /** Additional role titles for the same posting (migration 025). */
+  extra_titles: string[];
   category_id: string;
   type_id: string;
   description: string;
@@ -223,6 +225,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         slug: slugs[i],
         status: "DRAFT",
         title: d.title.trim(),
+        extra_titles: d.extraTitles,
         category_id: tax.category.id,
         type_id: tax.jobType.id,
         description: d.description.trim(),

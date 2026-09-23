@@ -5,6 +5,7 @@ import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
 import { resolvePackagePricing } from "@/lib/package-promo";
 import { CheckToggle } from "./form-fields";
+import { allTitles, parseExtraTitles, titlesLabel } from "@/lib/job-titles";
 import { RichHtml } from "@/components/ui/rich-html";
 import type { PostForm } from "./post-job-view";
 import type { SetFn } from "./job-info-step";
@@ -28,7 +29,9 @@ export default function PreviewStep({
     <div className="space-y-5">
       <div className="rounded-2xl border border-border bg-card p-5">
         <p className="text-xs text-muted-foreground">{t("job_title")}</p>
-        <h3 className="mt-0.5 font-heading text-lg font-bold text-foreground">{form.title || "—"}</h3>
+        <h3 className="mt-0.5 font-heading text-lg font-bold text-foreground">
+          {titlesLabel(allTitles(form.title, parseExtraTitles(form.extraTitles, form.title).titles)) || "—"}
+        </h3>
         <p className="mt-1 text-sm text-muted-foreground">{form.company}</p>
 
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">

@@ -11,12 +11,18 @@ import PageHeader from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import JobInfoStep, { plainTextLength } from "./job-info-step";
+import { parseExtraTitles, TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
 import CompanyStep from "./company-step";
 import PackageStep from "./package-step";
 import PreviewStep from "./preview-step";
 
 export interface PostForm {
   title: string;
+  /**
+   * Additional role titles for the same posting (optional, max 5). Raw rows —
+   * cleaned with parseExtraTitles() before submit.
+   */
+  extraTitles: string[];
   company: string;
   categorySlug: string;
   type: string;
@@ -56,6 +62,7 @@ export interface PostForm {
 
 const emptyForm: PostForm = {
   title: "",
+  extraTitles: [""],
   company: "",
   categorySlug: "",
   type: "",
@@ -116,6 +123,7 @@ const SERVER_ERROR_KEY: Record<string, string> = {
   APPLY_URL_INVALID: "err_apply_url",
   LOGO_URL_INVALID: "err_logo_url",
   POSTER_URL_INVALID: "err_poster_url",
+  EXTRA_TITLE_INVALID: "err_extra_titles",
   CATEGORY_INVALID: "err_taxonomy",
   TYPE_INVALID: "err_taxonomy",
   LOCATION_INVALID: "err_taxonomy",
@@ -200,8 +208,11 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
     const salaryMinNum = form.salaryMin ? Number(form.salaryMin) : null;
     const salaryMaxNum = form.salaryMax ? Number(form.salaryMax) : null;
     const salaryOk = !(salaryMinNum !== null && salaryMaxNum !== null && salaryMaxNum < salaryMinNum);
+    const titleLen = form.title.trim().length;
+    // Optional extra roles for the SAME posting — every filled row must be usable.
+    const extra = parseExtraTitles(form.extraTitles, form.title);
     if (step === 0)
-      return salaryOk && form.title.trim().length >= 5 && form.title.trim().length <= 120 &&
+      return salaryOk && titleLen >= TITLE_MIN && titleLen <= TITLE_MAX && !extra.invalid &&
         !!form.company && !!form.categorySlug && !!form.type && !!form.regency && plainTextLength(form.description) >= 30;
     if (step === 1) {
       const hasApply = form.applyMethods.length > 0 &&
@@ -257,6 +268,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
           title: form.title,
+          extraTitles: parseExtraTitles(form.extraTitles, form.title).titles,
           company: form.company,
           companyWebsite: form.website,
           companyInstagram: form.instagram,

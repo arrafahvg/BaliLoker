@@ -21,6 +21,7 @@ import { formatPostedTime, companySlug } from "@/lib/utils";
 import { copyText } from "@/lib/short-link";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import type { Job } from "@/types";
+import { jobTitles } from "@/lib/job-titles";
 
 function DetailRow({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
   const valueRef = useRef<HTMLParagraphElement>(null);
@@ -181,6 +182,24 @@ const handleShare = async () => {
                   <h1 className="mt-1.5 break-words font-heading text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">
                     {job.title}
                   </h1>
+                  {/* Other roles advertised by the same posting (migration 025).
+                      The h1 carries the primary title for SEO/slug; all roles are
+                      otherwise equal and each one is searchable. */}
+                  {jobTitles(job).length > 1 && (
+                    <div className="mt-2">
+                      <p className="text-xs text-muted-foreground">{t("roles_also_open")}</p>
+                      <ul className="mt-1 flex flex-wrap gap-1.5">
+                        {jobTitles(job).slice(1).map((role) => (
+                          <li
+                            key={role}
+                            className="rounded-full border border-border bg-secondary/60 px-2.5 py-1 text-xs font-medium text-foreground"
+                          >
+                            {role}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
                     <Building2 className="h-4 w-4" />
                     <Link href={`/companies/${companySlug(job.company)}`} className="hover:text-primary hover:underline">

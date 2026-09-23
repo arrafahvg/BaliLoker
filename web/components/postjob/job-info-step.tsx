@@ -8,6 +8,8 @@ import { Input, Textarea } from "@/components/ui/input";
 import RichTextEditor from "@/components/ui/rich-text-editor";
 import { Field, Sel, CheckToggle, Err } from "./form-fields";
 import { ImageUpload } from "./image-upload";
+import { ExtraTitlesField } from "./extra-titles-field";
+import { TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
 import type { PostForm } from "./post-job-view";
 
 export type SetFn = <K extends keyof PostForm>(key: K, val: PostForm[K]) => void;
@@ -66,9 +68,9 @@ export default function JobInfoStep({
   const salaryRangeInvalid =
     salaryMinNum !== null && salaryMaxNum !== null && Number.isFinite(salaryMinNum) && Number.isFinite(salaryMaxNum) && salaryMaxNum < salaryMinNum;
 
-  // Immediate live validation: title must be 5–120 chars (mirrors server rule).
+  // Immediate live validation: title must be 3–120 chars (mirrors server rule).
   const titleLen = form.title.trim().length;
-  const titleLengthInvalid = titleLen > 0 && (titleLen < 5 || titleLen > 120);
+  const titleLengthInvalid = titleLen > 0 && (titleLen < TITLE_MIN || titleLen > TITLE_MAX);
 
   return (
     <div className="space-y-5">
@@ -81,7 +83,19 @@ export default function JobInfoStep({
         />
         {titleLengthInvalid && <Err>{t("err_title_length")}</Err>}
         {showErrors && !form.title.trim() && <Err>{t("err_required")}</Err>}
+        {!titleLengthInvalid && <p className="text-xs text-muted-foreground">{t("title_hint")}</p>}
       </Field>
+
+      <ExtraTitlesField
+        values={form.extraTitles}
+        onChange={(next) => set("extraTitles", next)}
+        label={t("extra_titles")}
+        hint={t("extra_titles_hint")}
+        placeholder={t("extra_titles_placeholder")}
+        addLabel={t("extra_titles_add")}
+        removeLabel={t("extra_titles_remove")}
+        invalidText={t("err_extra_titles")}
+      />
 
       <Field label={t("company_name")} required>
         <Input value={form.company} onChange={(e) => set("company", e.target.value)} placeholder={t("company_name")} />

@@ -21,6 +21,8 @@
 --   web/supabase/migrations/017_banners_public_read.sql
 --   web/supabase/migrations/022_job_posters.sql   (job poster image + `posters` bucket)
 --   web/supabase/migrations/023_events.sql        (community events hub + public read RLS)
+--   web/supabase/migrations/024_event_maps_url.sql (optional Google Maps link per event)
+--   web/supabase/migrations/025_job_extra_titles.sql (multi-role titles + rebuilt search vector)
 --
 -- After running, still do the NON-SQL steps:
 --   1) Authentication > Users > Add user (your admin email/password) to create the
@@ -231,6 +233,11 @@ create table if not exists public.jobs (
   -- Optional employer-uploaded poster image (§53, migration 022)
   poster_url        text,
 
+  -- Additional role titles for the same posting (§10, migration 025) — the
+  -- primary `title` stays the headline (slug/SEO); these are extra roles that
+  -- are shown and searched with equal weight.
+  extra_titles      text[] not null default '{}',
+
   -- Package + lifecycle (§3, §13, §48)
   package_id        uuid references public.job_packages(id),
   submission_id     uuid,                    -- FK added after job_submissions
@@ -247,9 +254,15 @@ create table if not exists public.jobs (
   -- Private management URL (§14)
   management_token  text not null unique default encode(gen_random_bytes(24), 'hex'),
 
-  -- Search (§72)
+  -- Search (§72) — title + additional role titles + description + company
   search_vector     tsvector generated always as (
-    to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(description,'') || ' ' || coalesce(company_name,''))
+    to_tsvector(
+      'simple',
+      coalesce(title,'') || ' ' ||
+      coalesce(array_to_string(extra_titles,' '),'') || ' ' ||
+      coalesce(description,'') || ' ' ||
+      coalesce(company_name,'')
+    )
   ) stored,
 
   view_count        integer not null default 0,
@@ -537,6 +550,7 @@ create table if not exists public.events (
   end_time            text not null default '',
   location            text not null,
   location_address    text not null default '',
+  maps_url            text,
   poster_url          text,
   registration_url    text,
   registration_info   text not null default '',
@@ -1208,3 +1222,52 @@ create unique index if not exists idx_events_slug on public.events(slug);
 drop policy if exists "public read published events" on public.events;
 create policy "public read published events" on public.events
   for select using (status = 'PUBLISHED');
+
+/* ========================== migrations/024_event_maps_url.sql ========================== */
+-- ===========================================================================
+-- 024 — Events: optional Google Maps link
+-- ===========================================================================
+-- The public event page used to ALWAYS render a "Buka di Google Maps" button
+-- pointing at an auto-generated maps search for the location text — nonsense
+-- for online events ("Online via Zoom" → a Maps search for that phrase).
+-- Now the button only renders when the admin explicitly sets a maps URL:
+-- NULL/empty = no button.
+--
+-- Idempotent: safe to re-run; mirrors schema.sql / production-setup.sql.
+-- ===========================================================================
+
+alter table public.events
+  add column if not exists maps_url text;
+
+/* ========================== migrations/025_job_extra_titles.sql ========================== */
+-- ===========================================================================
+-- 025 — Multiple role titles per job posting (`jobs.extra_titles`)
+-- ===========================================================================
+-- A posting keeps ONE primary title (`jobs.title` — the headline used for the
+-- slug, the canonical link and metadata) and may additionally advertise up to
+-- 5 other roles for the SAME posting (same description, requirements, apply
+-- methods, package). All titles are equal for seekers: the public card and the
+-- job detail page render them together, and search matches any of them.
+--
+-- Idempotent: safe to re-run; mirrors schema.sql / production-setup.sql.
+-- ===========================================================================
+
+alter table public.jobs
+  add column if not exists extra_titles text[] not null default '{}';
+
+-- Search (§72) must also match an additional role, so the generated vector is
+-- rebuilt with `extra_titles` folded in. Dropping the column also drops its
+-- GIN index, which is recreated right after.
+alter table public.jobs drop column if exists search_vector;
+alter table public.jobs
+  add column search_vector tsvector generated always as (
+    to_tsvector(
+      'simple',
+      coalesce(title, '') || ' ' ||
+      coalesce(array_to_string(extra_titles, ' '), '') || ' ' ||
+      coalesce(description, '') || ' ' ||
+      coalesce(company_name, '')
+    )
+  ) stored;
+
+create index if not exists idx_jobs_search on public.jobs using gin(search_vector);

@@ -2678,6 +2678,7 @@ export async function createAdminJobAction(
       slug,
       status: "PUBLISHED",
       title: d.title.trim(),
+      extra_titles: d.extraTitles,
       category_id: category.id,
       type_id: jobType.id,
       description: d.description.trim(),
@@ -2702,6 +2703,9 @@ export async function createAdminJobAction(
       apply_web: false,
       company_id: company.id,
       company_name: d.companyName.trim(),
+      // Optional images uploaded to our own `logos` / `posters` buckets.
+      company_logo_url: d.companyLogoUrl ?? null,
+      poster_url: d.posterUrl ?? null,
       package_id: pkg.id,
       reviewed_by: admin.id,
       reviewed_at: new Date().toISOString(),
@@ -2782,6 +2786,7 @@ export async function saveAdminJobAction(
     .from("jobs")
     .update({
       title: d.title.trim(),
+      extra_titles: d.extraTitles,
       category_id: category.id,
       type_id: jobType.id,
       description: d.description.trim(),

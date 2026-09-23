@@ -28,6 +28,7 @@ $header = @'
 --   web/supabase/migrations/022_job_posters.sql   (job poster image + `posters` bucket)
 --   web/supabase/migrations/023_events.sql        (community events hub + public read RLS)
 --   web/supabase/migrations/024_event_maps_url.sql (optional Google Maps link per event)
+--   web/supabase/migrations/025_job_extra_titles.sql (multi-role titles + rebuilt search vector)
 --
 -- After running, still do the NON-SQL steps:
 --   1) Authentication > Users > Add user (your admin email/password) to create the
@@ -53,7 +54,7 @@ foreach ($f in @(
   '007_midtrans_transaction_refs', '008_closed_jobs', '009_companies_public_read',
   '010_announcement_banners', '011_web_apply_cv', '012_apply_contact_optional',
   '013_package_promo', '014_settings_rls', '015_legal_pages_seed', '016_announcement_colors',
-  '017_banners_public_read', '022_job_posters', '023_events', '024_event_maps_url')) {
+  '017_banners_public_read', '022_job_posters', '023_events', '024_event_maps_url', '025_job_extra_titles')) {
   Add-Content -Path $out -Value $("`n/* ========================== migrations/$f.sql ========================== */") -Encoding UTF8
   Get-Content (Join-Path $root "migrations\$f.sql") | Add-Content -Path $out -Encoding UTF8
 }

@@ -27,7 +27,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   let query = supabaseAdmin
     .from("jobs")
     .select(
-      "title, slug, company_name, area, status, description, responsibilities, requirements, benefits, skills, languages, salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, apply_whatsapp, apply_email, apply_url, publication_end, job_categories(slug), job_locations(slug), job_types(name), job_packages(code)",
+      "title, extra_titles, slug, company_name, area, status, description, responsibilities, requirements, benefits, skills, languages, salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, apply_whatsapp, apply_email, apply_url, publication_end, job_categories(slug), job_locations(slug), job_types(name), job_packages(code)",
     )
     .order("updated_at", { ascending: false })
     .limit(JOB_XLSX_MAX_EXPORT_ROWS);
@@ -45,6 +45,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     const pkg = Array.isArray(j.job_packages) ? j.job_packages[0] : j.job_packages;
     return {
       title: String(j.title ?? ""),
+      extraTitles: Array.isArray(j.extra_titles) ? (j.extra_titles as string[]) : [],
       company: String(j.company_name ?? ""),
       description: String(j.description ?? ""),
       categorySlug: String((cat as { slug?: string } | null)?.slug ?? ""),

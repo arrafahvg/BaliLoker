@@ -8,11 +8,15 @@ import { Field, Sel } from "@/components/postjob/form-fields";
 import { Input, Textarea } from "@/components/ui/input";
 import RichTextEditor from "@/components/ui/rich-text-editor";
 import { useLang } from "@/lib/i18n/context";
+import { ExtraTitlesField } from "@/components/postjob/extra-titles-field";
+import { parseExtraTitles } from "@/lib/job-titles";
 
 interface Props {
   token: string;
   job: {
     id: string; title: string; description: string;
+    /** Additional role titles for the same posting (migration 025). */
+    extraTitles: string[];
     company: string;
     responsibilities: string[]; requirements: string[]; benefits: string[];
     skills: string[]; languages: string[];
@@ -35,6 +39,7 @@ export default function EditJobForm({ token, job, categories, types, locations }
   const { t } = useLang();
   const router = useRouter();
   const [title, setTitle] = useState(job.title);
+  const [extraTitles, setExtraTitles] = useState<string[]>(job.extraTitles ?? []);
   const [company, setCompany] = useState(job.company ?? "");
   const [description, setDescription] = useState(job.description);
   const [responsibilities, setResponsibilities] = useState(toLines(job.responsibilities));
@@ -68,6 +73,7 @@ export default function EditJobForm({ token, job, categories, types, locations }
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
+          extraTitles: parseExtraTitles(extraTitles, title).titles,
           company,
           description,
           responsibilities: textList(responsibilities),
@@ -119,6 +125,16 @@ export default function EditJobForm({ token, job, categories, types, locations }
       <Field label={t("job_title")} required>
         <Input value={title} onChange={(e) => setTitle(e.target.value)} />
       </Field>
+      <ExtraTitlesField
+        values={extraTitles}
+        onChange={setExtraTitles}
+        label={t("extra_titles")}
+        hint={t("extra_titles_hint")}
+        placeholder={t("extra_titles_placeholder")}
+        addLabel={t("extra_titles_add")}
+        removeLabel={t("extra_titles_remove")}
+        invalidText={t("err_extra_titles")}
+      />
       <Field label={t("company_name")} required>
         <Input value={company} onChange={(e) => setCompany(e.target.value)} placeholder={t("company_name")} />
       </Field>

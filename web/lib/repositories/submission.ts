@@ -121,6 +121,8 @@ export interface CreateSubmissionInput {
   companyLogoUrl?: string | null;
   /** Optional employer-uploaded poster image (migration 022). */
   posterUrl?: string | null;
+  /** Additional role titles for the same posting (migration 025). */
+  extraTitles?: string[];
   packageCode: string;
   contactName: string;
   contactEmail: string;
@@ -191,6 +193,7 @@ export async function createJobSubmission(
       company_name: input.companyName.trim(),
       company_logo_url: input.companyLogoUrl ?? null,
       poster_url: input.posterUrl ?? null,
+      extra_titles: input.extraTitles ?? [],
       package_id: pkg.id,
     })
     .select("id,management_token")
