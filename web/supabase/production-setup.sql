@@ -236,7 +236,7 @@ create table if not exists public.jobs (
   -- Additional role titles for the same posting (§10, migration 025) — the
   -- primary `title` stays the headline (slug/SEO); these are extra roles that
   -- are shown and searched with equal weight.
-  extra_titles      text[] not null default '{}',
+  extra_titles      text[] not null default '{}' constraint jobs_extra_titles_max check (coalesce(array_length(extra_titles, 1), 0) <= 5),
 
   -- Package + lifecycle (§3, §13, §48)
   package_id        uuid references public.job_packages(id),
@@ -254,12 +254,20 @@ create table if not exists public.jobs (
   -- Private management URL (§14)
   management_token  text not null unique default encode(gen_random_bytes(24), 'hex'),
 
-  -- Search (§72) — title + additional role titles + description + company
+  -- Search (§72) — title + additional role titles + description + company.
+  -- Extra titles are concatenated as extra_titles[1..5] because
+  -- array_to_string is STABLE and a generated column only accepts IMMUTABLE
+  -- functions (42P17 "generation expression is not immutable"). Slots 1..5
+  -- are guaranteed by jobs_extra_titles_max = MAX_EXTRA_TITLES (job-titles.ts).
   search_vector     tsvector generated always as (
     to_tsvector(
       'simple',
       coalesce(title,'') || ' ' ||
-      coalesce(array_to_string(extra_titles,' '),'') || ' ' ||
+      coalesce(extra_titles[1],'') || ' ' ||
+      coalesce(extra_titles[2],'') || ' ' ||
+      coalesce(extra_titles[3],'') || ' ' ||
+      coalesce(extra_titles[4],'') || ' ' ||
+      coalesce(extra_titles[5],'') || ' ' ||
       coalesce(description,'') || ' ' ||
       coalesce(company_name,'')
     )
@@ -1255,6 +1263,32 @@ alter table public.events
 alter table public.jobs
   add column if not exists extra_titles text[] not null default '{}';
 
+-- Cap: the generated vector below only concatenates slots 1..5, mirroring
+-- MAX_EXTRA_TITLES = 5 (web/lib/job-titles.ts). Enforced at the DB layer too
+-- so a title beyond slot 5 could never be silently unindexed.
+-- (Idempotent: skips if the constraint already exists — fresh installs get it
+-- inline from schema.sql's CREATE TABLE.)
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.jobs'::regclass
+      and conname = 'jobs_extra_titles_max'
+  ) then
+    alter table public.jobs
+      add constraint jobs_extra_titles_max
+      check (coalesce(array_length(extra_titles, 1), 0) <= 5);
+  end if;
+end $$;
+
+-- `array_to_string(extra_titles,' ')` is catalogued STABLE (pg_proc.provolatile
+-- = 's'), so it may NOT appear inside a GENERATED column expression —
+-- PostgreSQL rejects it with 42P17 "generation expression is not immutable".
+-- Array element access with constant subscripts (`extra_titles[1]`) and `||`
+-- ARE immutable, so the five slots are concatenated explicitly instead. The
+-- jobs_extra_titles_max check above guarantees there are never more than five
+-- titles (= MAX_EXTRA_TITLES), so no title is left unindexed.
+
 -- Search (§72) must also match an additional role, so the generated vector is
 -- rebuilt with `extra_titles` folded in. Dropping the column also drops its
 -- GIN index, which is recreated right after.
@@ -1264,7 +1298,11 @@ alter table public.jobs
     to_tsvector(
       'simple',
       coalesce(title, '') || ' ' ||
-      coalesce(array_to_string(extra_titles, ' '), '') || ' ' ||
+      coalesce(extra_titles[1], '') || ' ' ||
+      coalesce(extra_titles[2], '') || ' ' ||
+      coalesce(extra_titles[3], '') || ' ' ||
+      coalesce(extra_titles[4], '') || ' ' ||
+      coalesce(extra_titles[5], '') || ' ' ||
       coalesce(description, '') || ' ' ||
       coalesce(company_name, '')
     )

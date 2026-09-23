@@ -200,7 +200,7 @@ create table if not exists public.jobs (
   -- Additional role titles for the same posting (§10, migration 025) — the
   -- primary `title` stays the headline (slug/SEO); these are extra roles that
   -- are shown and searched with equal weight.
-  extra_titles      text[] not null default '{}',
+  extra_titles      text[] not null default '{}' constraint jobs_extra_titles_max check (coalesce(array_length(extra_titles, 1), 0) <= 5),
 
   -- Package + lifecycle (§3, §13, §48)
   package_id        uuid references public.job_packages(id),
@@ -218,12 +218,20 @@ create table if not exists public.jobs (
   -- Private management URL (§14)
   management_token  text not null unique default encode(gen_random_bytes(24), 'hex'),
 
-  -- Search (§72) — title + additional role titles + description + company
+  -- Search (§72) — title + additional role titles + description + company.
+  -- Extra titles are concatenated as extra_titles[1..5] because
+  -- array_to_string is STABLE and a generated column only accepts IMMUTABLE
+  -- functions (42P17 "generation expression is not immutable"). Slots 1..5
+  -- are guaranteed by jobs_extra_titles_max = MAX_EXTRA_TITLES (job-titles.ts).
   search_vector     tsvector generated always as (
     to_tsvector(
       'simple',
       coalesce(title,'') || ' ' ||
-      coalesce(array_to_string(extra_titles,' '),'') || ' ' ||
+      coalesce(extra_titles[1],'') || ' ' ||
+      coalesce(extra_titles[2],'') || ' ' ||
+      coalesce(extra_titles[3],'') || ' ' ||
+      coalesce(extra_titles[4],'') || ' ' ||
+      coalesce(extra_titles[5],'') || ' ' ||
       coalesce(description,'') || ' ' ||
       coalesce(company_name,'')
     )
