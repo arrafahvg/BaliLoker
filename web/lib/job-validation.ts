@@ -49,6 +49,7 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
   const packageCode = str("packageCode");
   const errors: ValidationError[] = [];
   if (!categorySlug || normalizedCategorySlugs.some((slug) => !slug)) errors.push({ field: "category", code: "CATEGORY_INVALID" });
+  if (normalizedCategorySlugs.length > 5) errors.push({ field: "category", code: "CATEGORY_INVALID" });
   if (title.length < TITLE_MIN || title.length > TITLE_MAX) errors.push({ field: "title", code: "TITLE_LENGTH" });
   // Optional additional roles for the SAME posting (migration 025). Over-long or
   // over-count lists are rejected — never silently truncated — so the poster

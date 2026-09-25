@@ -6,14 +6,12 @@ alter table public.jobs
   add column if not exists category_slugs text[] not null default '{}';
 
 update public.jobs
-set category_slugs = array_remove(
-  array(
-    (select slug from public.job_categories where id = jobs.category_id),
-    'missing'
-  ),
-  'missing'
+set category_slugs = array(
+  select jc.slug
+  from public.job_categories as jc
+  where jc.id = jobs.category_id
 )
-where cardinality(category_slugs) = 0;
+where coalesce(array_length(category_slugs, 1), 0) = 0;
 
 do $$ begin
   alter table public.jobs

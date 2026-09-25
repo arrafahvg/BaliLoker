@@ -1,6 +1,8 @@
 # BaliKerja Build Tracker
 
 - **Multiple categories per job (2026-09-25)**: public and admin job forms now accept multiple category selections; `jobs.category_slugs` stores the complete set while `category_id` remains the primary category for compatibility. Public category pages and related-job filtering match any assigned category. Migration `026_job_multiple_categories.sql` adds the column and backfills existing jobs. **Validation**: `npx tsc --noEmit` PASS; `npm run build` PASS.
+- **Fix category selector and enforce five-category maximum (2026-09-25)**: replaced the native multi-select with a clickable checkbox selector; it now works on touch and mouse, disables further options at five, and server validation rejects more than five. **Validation**: `npx tsc --noEmit`, targeted ESLint, and `npm run build` pending.
+
 
 - **Admin job editing: poster and company logo (2026-09-25)**: `/admin/jobs/[id]` now loads existing `company_logo_url` and `poster_url`, shows the shared file-upload controls, supports replacing/removing either image, and `saveAdminJobAction` persists both through the existing bucket URL validation. **Validation**: `npx tsc --noEmit`, targeted ESLint, and `npm run build` PASS.
 

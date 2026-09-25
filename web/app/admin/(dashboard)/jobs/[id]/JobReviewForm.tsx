@@ -11,6 +11,7 @@ import RichTextEditor from "@/components/ui/rich-text-editor";
 import PageHeader from "@/components/layout/page-header";
 import { Field, Sel, CheckToggle } from "@/components/postjob/form-fields";
 import { ExtraTitlesField } from "@/components/postjob/extra-titles-field";
+import { CategorySelector } from "@/components/postjob/category-selector";
 import { ImageUpload } from "@/components/postjob/image-upload";
 import { parseExtraTitles, TITLE_MIN } from "@/lib/job-titles";
 import { saveAdminJobAction } from "../../actions";
@@ -332,9 +333,14 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
 
                 <div className="grid gap-5 sm:grid-cols-3">
                    <Field label="Categories" required>
-                     <select multiple value={f.categorySlugs} onChange={(e) => { const next = Array.from(e.target.selectedOptions, (option) => option.value); set("categorySlugs", next); set("categorySlug", next[0] ?? ""); }} className="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40">
-                       {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-                     </select>
+                     <CategorySelector
+                       categories={categories}
+                       value={f.categorySlugs}
+                       onChange={(next) => {
+                         set("categorySlugs", next);
+                         set("categorySlug", next[0] ?? "");
+                       }}
+                     />
                    </Field>
                    <Field label="Job type" required>
                      <Sel value={f.type} onChange={(v) => set("type", v)} placeholder="Select type">

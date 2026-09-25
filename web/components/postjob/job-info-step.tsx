@@ -9,6 +9,7 @@ import RichTextEditor from "@/components/ui/rich-text-editor";
 import { Field, Sel, CheckToggle, Err } from "./form-fields";
 import { ImageUpload } from "./image-upload";
 import { ExtraTitlesField } from "./extra-titles-field";
+import { CategorySelector } from "./category-selector";
 import { TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
 import type { PostForm } from "./post-job-view";
 
@@ -104,21 +105,15 @@ export default function JobInfoStep({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label={t("job_category")} required>
-          <select
-            multiple
+          <CategorySelector
+            categories={categories}
             value={form.categorySlugs}
-            onChange={(e) => {
-              const next = Array.from(e.target.selectedOptions, (option) => option.value);
+            onChange={(next) => {
               set("categorySlugs", next);
               set("categorySlug", next[0] ?? "");
             }}
-            className="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40"
-            aria-label={t("job_category")}
-          >
-            {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-          </select>
-          <p className="text-xs text-muted-foreground">Select one or more categories.</p>
-          {showErrors && form.categorySlugs.length === 0 && <Err>{t("err_select")}</Err>}
+            error={showErrors && form.categorySlugs.length === 0 ? t("err_select") : undefined}
+          />
         </Field>
         <Field label={t("job_type")} required>
           <Sel value={form.type} onChange={(v) => set("type", v)} placeholder={t("job_type")}>

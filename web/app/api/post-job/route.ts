@@ -109,6 +109,7 @@ export async function POST(request: NextRequest) {
 
   const listSlugs = (value: unknown, fallback: string) => Array.isArray(value) ? [...new Set([...value.map((v) => String(v).trim()).filter(Boolean), fallback].filter(Boolean))] : [fallback];
   const categorySlugs = listSlugs(body.categorySlugs, categorySlug);
+  if (categorySlugs.length > 5) return bad("CATEGORY_INVALID");
 
   const list = (k: string) =>
     Array.isArray(body[k])

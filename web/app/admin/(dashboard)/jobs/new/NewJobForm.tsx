@@ -11,6 +11,7 @@ import PageHeader from "@/components/layout/page-header";
 import { Field, Sel, CheckToggle } from "@/components/postjob/form-fields";
 import { ImageUpload } from "@/components/postjob/image-upload";
 import { ExtraTitlesField } from "@/components/postjob/extra-titles-field";
+import { CategorySelector } from "@/components/postjob/category-selector";
 import { parseExtraTitles } from "@/lib/job-titles";
 import { createAdminJobAction, type AdminCreateJobResult } from "../../actions";
 
@@ -150,18 +151,14 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
 
               <div className="grid gap-5 sm:grid-cols-3">
                 <Field label="Categories" required>
-                  <select
-                    multiple
+                  <CategorySelector
+                    categories={categories}
                     value={f.categorySlugs}
-                    onChange={(e) => {
-                      const next = Array.from(e.target.selectedOptions, (option) => option.value);
+                    onChange={(next) => {
                       set("categorySlugs", next);
                       set("categorySlug", next[0] ?? "");
                     }}
-                    className="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40"
-                  >
-                    {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-                  </select>
+                  />
                 </Field>
                 <Field label="Job type" required>
                   <Sel value={f.type} onChange={(v) => set("type", v)} placeholder="Select type">
