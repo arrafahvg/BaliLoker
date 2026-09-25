@@ -94,7 +94,7 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
     }
     // Optional area narrowing — areas belong to a single selected location.
     if (filters.areas.length) list = list.filter((j) => filters.areas.includes(j.area));
-    if (filters.categories.length) list = list.filter((j) => filters.categories.includes(j.categorySlug));
+    if (filters.categories.length) list = list.filter((j) => filters.categories.some((slug) => (j.categorySlugs ?? [j.categorySlug]).includes(slug)));
     if (filters.types.length) list = list.filter((j) => filters.types.includes(j.type));
     if (filters.workModes.length) list = list.filter((j) => filters.workModes.includes(j.workMode));
     if (filters.experience.length) list = list.filter((j) => filters.experience.includes(j.experience));

@@ -7,7 +7,7 @@ import { categoryIcon } from "@/lib/category-icons";
 
 export default function BrowseByCategory({ categories, jobs }: { categories: Category[]; jobs: Job[] }) {
   const { t } = useLang();
-  const count = (slug: string) => jobs.filter((j) => j.categorySlug === slug).length;
+  const count = (slug: string) => jobs.filter((j) => (j.categorySlugs ?? [j.categorySlug]).includes(slug)).length;
 
   return (
     <section className="bg-secondary/40 py-10 sm:py-14">

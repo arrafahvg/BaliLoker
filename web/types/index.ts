@@ -50,6 +50,8 @@ export interface Job {
   company: string;
   logo: string;
   categorySlug: string;
+  /** All category slugs; legacy/seed objects may only provide categorySlug. */
+  categorySlugs?: string[];
   category: string;
   type: string;
   regency: string;

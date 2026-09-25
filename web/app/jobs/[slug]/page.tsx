@@ -45,7 +45,7 @@ export default async function JobDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const { job, closed } = await getPublishedJobBySlug(slug);
   if (!job) notFound();
-  const relatedJobs = (await getPublishedJobs()).filter((item) => item.categorySlug === job.categorySlug && item.id !== job.id);
+  const relatedJobs = (await getPublishedJobs()).filter((item) => (item.categorySlugs ?? [item.categorySlug]).some((slug) => (job.categorySlugs ?? [job.categorySlug]).includes(slug)) && item.id !== job.id);
 
   const salaryVisible = job.salaryVisible && job.salaryMin;
   const jobUrl = absoluteUrl(`/jobs/${job.slug}`);

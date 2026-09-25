@@ -74,6 +74,13 @@ export async function getCategoryBySlug(slug: string) {
   return data;
 }
 
+export async function getCategoriesBySlugs(slugs: string[]) {
+  if (slugs.length === 0) return [];
+  const { data } = await supabaseAdmin
+    .from("job_categories").select("id,slug,name").in("slug", slugs).eq("is_active", true);
+  return data ?? [];
+}
+
 export async function getJobTypeByName(name: string) {
   const { data } = await supabaseAdmin
     .from("job_types").select("id,name").eq("name", name).eq("is_active", true).single();

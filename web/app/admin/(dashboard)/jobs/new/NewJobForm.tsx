@@ -38,7 +38,7 @@ const WORK_MODES = ["onsite", "hybrid", "remote"];
  */
 export default function NewJobForm({ categories, jobTypes, locations, packages }: NewJobFormProps) {
   const [f, setF] = useState({
-    title: "", company: "", extraTitles: [] as string[], categorySlug: "", type: "", regency: "", area: "", packageCode: "",
+    title: "", company: "", extraTitles: [] as string[], categorySlug: "", categorySlugs: [] as string[], type: "", regency: "", area: "", packageCode: "",
     salaryMin: "", salaryMax: "", salaryVisible: true, experience: "", education: "",
     workMode: "onsite", deadline: "", applyWhatsapp: "", applyEmail: "", applyUrl: "",
     description: "", responsibilities: "", requirements: "", benefits: "",
@@ -59,9 +59,10 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
     company: f.company,
     companyLogoUrl: f.companyLogoUrl,
     posterUrl: f.posterUrl,
-    description: f.description,
     categorySlug: f.categorySlug,
+    categorySlugs: f.categorySlugs,
     type: f.type,
+    description: f.description,
     regency: f.regency,
     area: f.area,
     packageCode: f.packageCode,
@@ -84,7 +85,7 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
   };
 
   const resetAll = () => setF({
-    title: "", company: "", extraTitles: [] as string[], categorySlug: "", type: "", regency: "", area: "", packageCode: "",
+    title: "", company: "", extraTitles: [] as string[], categorySlug: "", categorySlugs: [] as string[], type: "", regency: "", area: "", packageCode: "",
     salaryMin: "", salaryMax: "", salaryVisible: true, experience: "", education: "",
     workMode: "onsite", deadline: "", applyWhatsapp: "", applyEmail: "", applyUrl: "",
     description: "", responsibilities: "", requirements: "", benefits: "",
@@ -148,10 +149,19 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
               />
 
               <div className="grid gap-5 sm:grid-cols-3">
-                <Field label="Category" required>
-                  <Sel value={f.categorySlug} onChange={(v) => set("categorySlug", v)} placeholder="Select category">
+                <Field label="Categories" required>
+                  <select
+                    multiple
+                    value={f.categorySlugs}
+                    onChange={(e) => {
+                      const next = Array.from(e.target.selectedOptions, (option) => option.value);
+                      set("categorySlugs", next);
+                      set("categorySlug", next[0] ?? "");
+                    }}
+                    className="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40"
+                  >
                     {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-                  </Sel>
+                  </select>
                 </Field>
                 <Field label="Job type" required>
                   <Sel value={f.type} onChange={(v) => set("type", v)} placeholder="Select type">

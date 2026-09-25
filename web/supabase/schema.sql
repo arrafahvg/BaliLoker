@@ -162,6 +162,7 @@ create table if not exists public.jobs (
   -- Job content (§10)
   title             text not null,
   category_id       uuid not null references public.job_categories(id),
+  category_slugs    text[] not null default '{}',
   type_id           uuid not null references public.job_types(id),
   description       text not null,
   responsibilities  text[] not null default '{}',

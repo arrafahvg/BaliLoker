@@ -27,6 +27,7 @@ export interface ReviewJob {
   posterUrl: string;
   description: string;
   categorySlug: string;
+  categorySlugs: string[];
   type: string;
   regency: string;
   area: string;
@@ -96,6 +97,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
     companyLogoUrl: job.companyLogoUrl,
     posterUrl: job.posterUrl,
     categorySlug: job.categorySlug,
+    categorySlugs: job.categorySlugs,
     type: job.type,
     regency: job.regency,
     area: job.area,
@@ -155,6 +157,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
         posterUrl: f.posterUrl,
         description: f.description,
         categorySlug: f.categorySlug,
+        categorySlugs: f.categorySlugs,
         type: f.type,
         regency: f.regency,
         area: f.area,
@@ -328,34 +331,22 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
                 />
 
                 <div className="grid gap-5 sm:grid-cols-3">
-                  <Field label="Category" required>
-                    <Sel value={f.categorySlug} onChange={(v) => set("categorySlug", v)} placeholder="Select category">
-                      {categories.map((c) => (
-                        <option key={c.slug} value={c.slug}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </Sel>
-                  </Field>
-                  <Field label="Job type" required>
-                    <Sel value={f.type} onChange={(v) => set("type", v)} placeholder="Select type">
-                      {jobTypes.map((jt) => (
-                        <option key={jt} value={jt}>
-                          {jt}
-                        </option>
-                      ))}
-                    </Sel>
-                  </Field>
-                  <Field label="Work mode">
-                    <Sel value={f.workMode} onChange={(v) => set("workMode", v)} placeholder="Work mode">
-                      {WORK_MODES.map((w) => (
-                        <option key={w} value={w}>
-                          {w}
-                        </option>
-                      ))}
-                    </Sel>
-                  </Field>
-                </div>
+                   <Field label="Categories" required>
+                     <select multiple value={f.categorySlugs} onChange={(e) => { const next = Array.from(e.target.selectedOptions, (option) => option.value); set("categorySlugs", next); set("categorySlug", next[0] ?? ""); }} className="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40">
+                       {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                     </select>
+                   </Field>
+                   <Field label="Job type" required>
+                     <Sel value={f.type} onChange={(v) => set("type", v)} placeholder="Select type">
+                       {jobTypes.map((jt) => <option key={jt} value={jt}>{jt}</option>)}
+                     </Sel>
+                   </Field>
+                   <Field label="Work mode">
+                     <Sel value={f.workMode} onChange={(v) => set("workMode", v)} placeholder="Work mode">
+                       {WORK_MODES.map((w) => <option key={w} value={w}>{w}</option>)}
+                     </Sel>
+                   </Field>
+                 </div>
 
                 <div className="grid gap-5 sm:grid-cols-2">
                   <Field label="Regency" required>

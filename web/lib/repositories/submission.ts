@@ -107,6 +107,7 @@ export interface CreateSubmissionInput {
   workMode: string;
   deadline: string | null;
   categoryId: string;
+  categorySlugs: string[];
   typeId: string;
   locationId: string;
   area: string;
@@ -168,6 +169,7 @@ export async function createJobSubmission(
       status: "PENDING_PAYMENT",
       title: input.title.trim(),
       category_id: input.categoryId,
+      category_slugs: input.categorySlugs,
       type_id: input.typeId,
       description: input.description.trim(),
       responsibilities: input.responsibilities,

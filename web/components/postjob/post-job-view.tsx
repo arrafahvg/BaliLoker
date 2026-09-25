@@ -25,6 +25,7 @@ export interface PostForm {
   extraTitles: string[];
   company: string;
   categorySlug: string;
+  categorySlugs: string[];
   type: string;
   regency: string;
   area: string;
@@ -65,6 +66,7 @@ const emptyForm: PostForm = {
   extraTitles: [],
   company: "",
   categorySlug: "",
+  categorySlugs: [],
   type: "",
   regency: "",
   area: "",

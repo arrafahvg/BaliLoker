@@ -2648,7 +2648,7 @@ export async function createAdminJobAction(
 
   const tax = await resolveTaxonomies(parsed.data!);
   if (tax.error) return { error: `Invalid ${tax.error.field}.` };
-  const { category, jobType, location } = tax.resolved!;
+  const { category, categories, jobType, location } = tax.resolved!;
 
   const d = parsed.data!;
   const pkg = await getPackageByCode(d.packageCode ?? "");
@@ -2680,6 +2680,7 @@ export async function createAdminJobAction(
       title: d.title.trim(),
       extra_titles: d.extraTitles,
       category_id: category.id,
+      category_slugs: categories.map((item) => item.slug),
       type_id: jobType.id,
       description: d.description.trim(),
       responsibilities: d.responsibilities,
@@ -2773,7 +2774,7 @@ export async function saveAdminJobAction(
 
   const tax = await resolveTaxonomies(parsed.data!);
   if (tax.error) return { error: `Invalid ${tax.error.field}.` };
-  const { category, jobType, location } = tax.resolved!;
+  const { category, categories, jobType, location } = tax.resolved!;
 
   const d = parsed.data!;
   const pkg = await getPackageByCode(d.packageCode ?? "");
@@ -2787,6 +2788,7 @@ export async function saveAdminJobAction(
     .update({
       title: d.title.trim(),
       extra_titles: d.extraTitles,
+      category_slugs: categories.map((item) => item.slug),
       category_id: category.id,
       type_id: jobType.id,
       description: d.description.trim(),

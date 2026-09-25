@@ -17,7 +17,7 @@ export interface SeoContent {
 
 export default function CategoryView({ category: cat, jobs, seo }: { category: Category; jobs: Job[]; seo?: SeoContent }) {
   const { t } = useLang();
-  const list = jobs.filter((job) => job.categorySlug === cat.slug);
+  const list = jobs.filter((job) => (job.categorySlugs ?? [job.categorySlug]).includes(cat.slug));
 
   // Featured (tier === "featured") and Premium (tier === "premium") jobs are
   // always pinned to the top of the category results, ahead of Basic jobs.

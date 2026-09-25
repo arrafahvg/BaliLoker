@@ -104,14 +104,21 @@ export default function JobInfoStep({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label={t("job_category")} required>
-          <Sel value={form.categorySlug} onChange={(v) => set("categorySlug", v)} placeholder={t("job_category")}>
-            {categories.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.name}
-              </option>
-            ))}
-          </Sel>
-          {showErrors && !form.categorySlug && <Err>{t("err_select")}</Err>}
+          <select
+            multiple
+            value={form.categorySlugs}
+            onChange={(e) => {
+              const next = Array.from(e.target.selectedOptions, (option) => option.value);
+              set("categorySlugs", next);
+              set("categorySlug", next[0] ?? "");
+            }}
+            className="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40"
+            aria-label={t("job_category")}
+          >
+            {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+          </select>
+          <p className="text-xs text-muted-foreground">Select one or more categories.</p>
+          {showErrors && form.categorySlugs.length === 0 && <Err>{t("err_select")}</Err>}
         </Field>
         <Field label={t("job_type")} required>
           <Sel value={form.type} onChange={(v) => set("type", v)} placeholder={t("job_type")}>

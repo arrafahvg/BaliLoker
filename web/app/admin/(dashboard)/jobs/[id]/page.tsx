@@ -28,7 +28,7 @@ export default async function AdminJobReviewPage({ params }: { params: Promise<{
     supabaseAdmin
       .from("jobs")
       .select(
-        "id, slug, status, title, extra_titles, company_name, company_logo_url, poster_url, description, area, responsibilities, requirements, benefits, skills, languages, salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, apply_whatsapp, apply_email, apply_url, created_at, updated_at, publication_end, job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(code)"
+        "id, slug, status, title, extra_titles, company_name, company_logo_url, poster_url, description, category_slugs, area, responsibilities, requirements, benefits, skills, languages, salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, apply_whatsapp, apply_email, apply_url, created_at, updated_at, publication_end, job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(code)"
       )
       .eq("id", id)
       .maybeSingle(),
@@ -72,6 +72,7 @@ export default async function AdminJobReviewPage({ params }: { params: Promise<{
           posterUrl: job.poster_url ?? "",
           description: job.description ?? "",
           categorySlug: category?.slug ?? "",
+           categorySlugs: (job.category_slugs as string[] | null) ?? (category?.slug ? [category.slug] : []),
           type: jobType?.name ?? "",
           regency: location?.slug ?? "",
           area: job.area ?? "",

@@ -4,7 +4,7 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { sanitizeRichText, validateRichText } from "@/lib/rich-text";
 import { createJobSubmission } from "@/lib/repositories/submission";
 import { parseExtraTitles, TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
-import { getCategoryBySlug, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
+import { getCategoriesBySlugs, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
 import { detectRiskSignals, persistRiskFlags } from "@/lib/risk";
 
 /**
@@ -107,18 +107,22 @@ export async function POST(request: NextRequest) {
   if (!hasApply) return bad("APPLY_METHOD_REQUIRED");
   if (applyUrl && !/^https?:\/\//.test(applyUrl)) return bad("APPLY_URL_INVALID");
 
+  const listSlugs = (value: unknown, fallback: string) => Array.isArray(value) ? [...new Set([...value.map((v) => String(v).trim()).filter(Boolean), fallback].filter(Boolean))] : [fallback];
+  const categorySlugs = listSlugs(body.categorySlugs, categorySlug);
+
   const list = (k: string) =>
     Array.isArray(body[k])
       ? (body[k] as unknown[]).map((x) => String(x).trim()).filter(Boolean).slice(0, 20)
       : [];
 
   // --- Taxonomy resolution ---------------------------------------------------
-  const [category, jobType, location] = await Promise.all([
-    getCategoryBySlug(categorySlug),
+  const [categories, jobType, location] = await Promise.all([
+    getCategoriesBySlugs(categorySlugs),
     getJobTypeByName(type),
     getLocationBySlug(locationSlug),
   ]);
-  if (!category) return bad("CATEGORY_INVALID");
+  const category = categories.find((item) => item.slug === categorySlug) ?? categories[0];
+  if (!category || categories.length !== categorySlugs.length) return bad("CATEGORY_INVALID");
   if (!jobType) return bad("TYPE_INVALID");
   if (!location) return bad("LOCATION_INVALID");
   // Empty area is valid — the job is tagged at regency level (spec §10).
@@ -143,6 +147,7 @@ export async function POST(request: NextRequest) {
       workMode,
       deadline: str("deadline") || null,
       categoryId: category.id,
+      categorySlugs: categories.map((item) => item.slug),
       typeId: jobType.id,
       locationId: location.id,
       area,

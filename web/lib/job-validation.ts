@@ -1,11 +1,11 @@
 import "server-only";
-import { getCategoryBySlug, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
+import { getCategoriesBySlugs, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
 import { sanitizeRichText, validateRichText } from "@/lib/rich-text";
 import { parseExtraTitles, TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
 import type { JobCategory, JobLocation, JobType } from "@/types/database";
 
 export interface JobInput {
-  title: string; companyName: string; description: string; categorySlug: string; type: string;
+  title: string; companyName: string; description: string; categorySlug: string; categorySlugs: string[]; type: string;
   locationSlug: string; area: string; packageCode?: string; salaryMin: number | null; salaryMax: number | null;
   salaryVisible: boolean; experience: string | null; education: string | null; positions: number;
   workMode: string; deadline: string | null; applyWhatsapp: string | null; applyEmail: string | null;
@@ -41,11 +41,14 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
   const companyName = str("company");
   const description = str("description");
   const categorySlug = str("categorySlug");
+  const categorySlugs = arr(body, "categorySlugs");
+  const normalizedCategorySlugs = categorySlugs.length > 0 ? categorySlugs : [categorySlug];
   const type = str("type");
   const locationSlug = str("regency");
   const area = str("area");
   const packageCode = str("packageCode");
   const errors: ValidationError[] = [];
+  if (!categorySlug || normalizedCategorySlugs.some((slug) => !slug)) errors.push({ field: "category", code: "CATEGORY_INVALID" });
   if (title.length < TITLE_MIN || title.length > TITLE_MAX) errors.push({ field: "title", code: "TITLE_LENGTH" });
   // Optional additional roles for the SAME posting (migration 025). Over-long or
   // over-count lists are rejected — never silently truncated — so the poster
@@ -74,7 +77,7 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
   if (errors.length) return { errors };
   return {
     data: {
-      title, companyName, description: richDesc.ok ? richDesc.html : "", categorySlug, type, locationSlug, area,
+      title, companyName, description: richDesc.ok ? richDesc.html : "", categorySlug, categorySlugs: normalizedCategorySlugs, type, locationSlug, area,
       packageCode: packageCode || undefined,
       salaryMin, salaryMax, salaryVisible: body.salaryVisible !== false,
       experience: str("experience") || null, education: str("education") || null,
@@ -92,18 +95,21 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
 
 export interface ResolvedTaxonomies {
   category: JobCategory;
+  categories: JobCategory[];
   jobType: JobType;
   location: JobLocation;
 }
 
 export async function resolveTaxonomies(input: JobInput) {
-  const [category, jobType, location] = await Promise.all([
-    getCategoryBySlug(input.categorySlug), getJobTypeByName(input.type), getLocationBySlug(input.locationSlug),
+  const categorySlugs = [...new Set(input.categorySlugs?.length ? input.categorySlugs : [input.categorySlug])];
+  const [categories, jobType, location] = await Promise.all([
+    getCategoriesBySlugs(categorySlugs), getJobTypeByName(input.type), getLocationBySlug(input.locationSlug),
   ]);
-  if (!category) return { error: { field: "category", code: "CATEGORY_INVALID" } };
+  const category = categories.find((item) => item.slug === categorySlugs[0]);
+  if (!category || categories.length !== categorySlugs.length) return { error: { field: "category", code: "CATEGORY_INVALID" } };
   if (!jobType) return { error: { field: "type", code: "TYPE_INVALID" } };
   if (!location) return { error: { field: "location", code: "LOCATION_INVALID" } };
   if (input.area && !location.areas.includes(input.area)) return { error: { field: "area", code: "AREA_INVALID" } };
-  return { resolved: { category, jobType, location } };
+  return { resolved: { category, categories, jobType, location } };
 }
 

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 export default function CategoriesView({ categories, jobs }: { categories: Category[]; jobs: Job[] }) {
   const { t } = useLang();
-  const count = (slug: string) => jobs.filter((j) => j.categorySlug === slug).length;
+  const count = (slug: string) => jobs.filter((j) => (j.categorySlugs ?? [j.categorySlug]).includes(slug)).length;
 
   return (
     <>

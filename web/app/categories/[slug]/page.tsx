@@ -32,7 +32,7 @@ export default async function CategoryPage({ params }: PageProps) {
   const category = categories.find((item) => item.slug === slug);
   if (!category) notFound();
 
-  const activeCount = jobs.filter((j) => j.categorySlug === category.slug).length;
+  const activeCount = jobs.filter((j) => (j.categorySlugs ?? [j.categorySlug]).includes(category.slug)).length;
   const seo = {
     title: "Lowongan Kerja " + category.name + " di Bali",
     paragraphs: [

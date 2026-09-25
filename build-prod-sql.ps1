@@ -54,7 +54,7 @@ foreach ($f in @(
   '007_midtrans_transaction_refs', '008_closed_jobs', '009_companies_public_read',
   '010_announcement_banners', '011_web_apply_cv', '012_apply_contact_optional',
   '013_package_promo', '014_settings_rls', '015_legal_pages_seed', '016_announcement_colors',
-  '017_banners_public_read', '022_job_posters', '023_events', '024_event_maps_url', '025_job_extra_titles')) {
+  '017_banners_public_read', '022_job_posters', '023_events', '024_event_maps_url', '025_job_extra_titles', '026_job_multiple_categories')) {
   Add-Content -Path $out -Value $("`n/* ========================== migrations/$f.sql ========================== */") -Encoding UTF8
   Get-Content (Join-Path $root "migrations\$f.sql") | Add-Content -Path $out -Encoding UTF8
 }

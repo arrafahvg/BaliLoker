@@ -256,7 +256,7 @@ export const getLocationBySlug = (slug: string): Location | undefined => locatio
 export const getPackageById = (id: string): Package | undefined => packages.find((p) => p.id === id);
 
 export function jobsByCategory(slug: string): Job[] {
-  return jobs.filter((j) => j.categorySlug === slug);
+  return jobs.filter((j) => (j.categorySlugs ?? [j.categorySlug]).includes(slug));
 }
 
 export function jobsByLocation(slug: string): Job[] {
