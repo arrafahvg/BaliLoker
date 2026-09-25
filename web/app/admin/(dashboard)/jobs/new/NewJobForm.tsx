@@ -26,7 +26,7 @@ interface NewJobFormProps {
 }
 
 const lines = (v: string) =>
-  v.split("\n").map((s) => s.trim().replace(/^[-ΓÇó*]\s*/, "")).filter(Boolean);
+  v.split("\n").map((s) => s.trim().replace(/^[-•*]\s*/, "")).filter(Boolean);
 
 const WORK_MODES = ["onsite", "hybrid", "remote"];
 
@@ -53,7 +53,7 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
 
   const payload = {
     title: f.title,
-    // Optional extra roles for the same posting (migration 025) ΓÇö cleaned here so
+    // Optional extra roles for the same posting (migration 025) — cleaned here so
     // the server always receives a de-duplicated, capped list.
     extraTitles: parseExtraTitles(f.extraTitles, f.title).titles,
     company: f.company,
@@ -93,9 +93,9 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
 
   return (
     <>
-      <PageHeader title="Create New Job" subtitle="Post immediately ΓÇö bypasses payment & moderation (admin only)">
+      <PageHeader title="Create New Job" subtitle="Post immediately — bypasses payment & moderation (admin only)">
         <Link href="/admin/jobs" className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary">
-          ΓåÉ Back to Jobs
+          ← Back to Jobs
         </Link>
       </PageHeader>
 
@@ -113,7 +113,7 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
                   View published job <ExternalLink className="h-3.5 w-3.5" />
                 </Link>
               )}
-              {" ┬╖ "}<Link href="/admin/jobs" className="underline">Go to job management</Link>
+              {" · "}<Link href="/admin/jobs" className="underline">Go to job management</Link>
             </p>
           </div>
         )}
@@ -121,12 +121,12 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
         <Card>
           <CardContent className="pt-6">
             <form action={action} className="space-y-5">
-              {/* The payload is the whole serialized job ΓÇö the server action is the
+              {/* The payload is the whole serialized job — the server action is the
                   only thing that validates/inserts it, and it requires an admin session. */}
               <input type="hidden" name="payload" value={JSON.stringify(payload)} readOnly />
 
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Job title (3ΓÇô120 characters)" required>
+                <Field label="Job title (3–120 characters)" required>
                   <Input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Frontend Developer" />
                 </Field>
                 <Field label="Company name" required>
@@ -144,7 +144,7 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
                 placeholder="e.g. Waitress"
                 addLabel="Add another role"
                 removeLabel="Remove role"
-                invalidText="Each role must be 3ΓÇô120 characters (max 5 roles)."
+                invalidText="Each role must be 3–120 characters (max 5 roles)."
               />
 
               <div className="grid gap-5 sm:grid-cols-3">
@@ -220,20 +220,20 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
               </div>
 
               <div className="grid gap-5 sm:grid-cols-3">
-                <Field label="Apply ΓÇö WhatsApp">
+                <Field label="Apply — WhatsApp">
                   <Input value={f.applyWhatsapp} onChange={(e) => set("applyWhatsapp", e.target.value)} placeholder="+62812..." />
                 </Field>
-                <Field label="Apply ΓÇö Email">
+                <Field label="Apply — Email">
                   <Input type="email" value={f.applyEmail} onChange={(e) => set("applyEmail", e.target.value)} placeholder="hr@company.com" />
                 </Field>
-                <Field label="Apply ΓÇö URL">
+                <Field label="Apply — URL">
                   <Input value={f.applyUrl} onChange={(e) => set("applyUrl", e.target.value)} placeholder="https://..." />
                 </Field>
               </div>
               <p className="text-xs text-muted-foreground">At least one apply method (WhatsApp / email / URL) is required.</p>
 
-              {/* Optional images ΓÇö same upload pipeline/buckets as the public
-                  post-job wizard (`/api/upload`: logos Γëñ1 MB, posters Γëñ5 MB). */}
+              {/* Optional images — same upload pipeline/buckets as the public
+                  post-job wizard (`/api/upload`: logos ≤1 MB, posters ≤5 MB). */}
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field label="Company logo (optional)">
                   <ImageUpload
@@ -242,7 +242,7 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
                     onChange={(url) => set("companyLogoUrl", url)}
                     maxMb={1}
                     successText="Logo uploaded."
-                    hint="JPG, PNG, WebP, SVG or ICO ┬╖ max 1 MB. Shown on the listing card and job page."
+                    hint="JPG, PNG, WebP, SVG or ICO · max 1 MB. Shown on the listing card and job page."
                     removeLabel="Remove logo"
                   />
                 </Field>
@@ -253,7 +253,7 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
                     onChange={(url) => set("posterUrl", url)}
                     maxMb={5}
                     successText="Poster uploaded."
-                    hint="JPG, PNG or WebP ┬╖ max 5 MB. Shown on the job page; seekers can tap it to view it full size."
+                    hint="JPG, PNG or WebP · max 5 MB. Shown on the job page; seekers can tap it to view it full size."
                     previewClassName="h-12 w-9 rounded border border-border object-cover"
                     removeLabel="Remove poster"
                   />
@@ -264,7 +264,7 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
                 <Sel value={f.packageCode} onChange={(v) => set("packageCode", v)} placeholder="Select posting package">
                   {packages.map((p) => (
                     <option key={p.code} value={p.code}>
-                      {p.code} ΓÇö Rp {p.price.toLocaleString("id-ID")} ({p.durationDays} days{p.featuredDays > 0 ? `, ${p.featuredDays}d featured` : ""})
+                      {p.code} — Rp {p.price.toLocaleString("id-ID")} ({p.durationDays} days{p.featuredDays > 0 ? `, ${p.featuredDays}d featured` : ""})
                     </option>
                   ))}
                 </Sel>
@@ -281,7 +281,7 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
                 <Button type="button" variant="outline" onClick={resetAll}>Reset</Button>
                 <Button type="submit" disabled={pending}>
                   {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                  {pending ? "PublishingΓÇª" : "Publish job"}
+                  {pending ? "Publishing…" : "Publish job"}
                 </Button>
               </div>
             </form>

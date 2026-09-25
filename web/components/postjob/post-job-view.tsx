@@ -19,7 +19,7 @@ import PreviewStep from "./preview-step";
 export interface PostForm {
   title: string;
   /**
-   * Additional role titles for the same posting (optional, max 5). Raw rows ΓÇö
+   * Additional role titles for the same posting (optional, max 5). Raw rows —
    * cleaned with parseExtraTitles() before submit.
    */
   extraTitles: string[];
@@ -100,10 +100,10 @@ const emptyForm: PostForm = {
 };
 
 const lines = (v: string) =>
-  v.split("\n").map((s) => s.trim().replace(/^[-ΓÇó*]\s*/, "")).filter(Boolean);
+  v.split("\n").map((s) => s.trim().replace(/^[-•*]\s*/, "")).filter(Boolean);
 
 /**
- * Server error code ΓåÆ translation key. The API returns bare codes like
+ * Server error code → translation key. The API returns bare codes like
  * TITLE_LENGTH; we show a friendly bilingual message instead, falling back
  * to the raw code for anything unmapped (t() returns the key as-is).
  */
@@ -137,7 +137,7 @@ const SERVER_ERROR_KEY: Record<string, string> = {
 
 type PaymentOutcome =
   | { mode: "redirect"; url: string }
-  /** No gateway configured (dev) ΓÇö job saved, no payment needed. */
+  /** No gateway configured (dev) — job saved, no payment needed. */
   | { mode: "pending" }
   | { mode: "error"; message: string };
 
@@ -169,7 +169,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
   const [showErrors, setShowErrors] = useState(false);
   const [result, setResult] = useState<{ managementToken: string; submissionId: string } | null>(null);
   const [copied, setCopied] = useState<null | "short" | "full">(null);
-  // Interstitial while the browser navigates to the Midtrans payment page ΓÇö
+  // Interstitial while the browser navigates to the Midtrans payment page —
   // on slow connections the navigation can take a while (or stall), so the
   // user must see that they are being redirected plus a manual fallback.
   const [pendingRedirect, setPendingRedirect] = useState<{
@@ -209,7 +209,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
     const salaryMaxNum = form.salaryMax ? Number(form.salaryMax) : null;
     const salaryOk = !(salaryMinNum !== null && salaryMaxNum !== null && salaryMaxNum < salaryMinNum);
     const titleLen = form.title.trim().length;
-    // Optional extra roles for the SAME posting ΓÇö every filled row must be usable.
+    // Optional extra roles for the SAME posting — every filled row must be usable.
     const extra = parseExtraTitles(form.extraTitles, form.title);
     if (step === 0)
       return salaryOk && titleLen >= TITLE_MIN && titleLen <= TITLE_MAX && !extra.invalid &&
@@ -251,7 +251,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
     setSubmitting(true);
     setSubmitError("");
     try {
-      // Get a fresh token right before submitting ΓÇö Turnstile tokens expire
+      // Get a fresh token right before submitting — Turnstile tokens expire
       // after ~5 minutes, so one solved on page load is stale by now.
       setVerifyingTurnstile(true);
       const turnstileToken = await turnstile.getToken();
@@ -314,7 +314,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
         setVerifyingTurnstile(true);
         const retryToken = await turnstile.getToken();
         setVerifyingTurnstile(false);
-        turnstile.reset(); // single-use ΓÇö never reuse the retry token either
+        turnstile.reset(); // single-use — never reuse the retry token either
         const retryRes = await send(retryToken);
         data = await retryRes.json();
         if (retryRes.ok) {
@@ -481,7 +481,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
     <>
       <PageHeader
         title={t("post_title")}
-        subtitle={`${t("step")} ${step + 1} ${t("of")} ${steps.length} ΓÇö ${steps[step].label}`}
+        subtitle={`${t("step")} ${step + 1} ${t("of")} ${steps.length} — ${steps[step].label}`}
       />
 
       <div className="border-b border-border bg-card">

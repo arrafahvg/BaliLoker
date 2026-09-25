@@ -1,5 +1,8 @@
 # BaliKerja Build Tracker
 
+- **UTF-8 mojibake cleanup in admin job editing surfaces (2026-09-25)**: repaired corrupted punctuation and symbols (`ΓÇö`, `ΓÇª`, `ΓÇ£`, etc.) in the admin jobs list/editor, admin new-job form, public post-job form, and i18n context. Re-scan found no remaining mojibake patterns. **Validation**: `npx tsc --noEmit` PASS; targeted ESLint PASS; `npm run build` PASS.
+
+
 - **Admin job editing + opt-in additional positions (2026-09-25)**: `/admin/jobs` now exposes an Edit action for every job status via the existing validated job editor. The server action preserves non-draft status/publication metadata while revalidating `/`, `/jobs`, and the public job page after edits; only drafts can publish. The shared `ExtraTitlesField` now hides the optional role input until the add button is clicked, supports repeatable roles up to the existing cap, and initializes new public/admin forms with no extra rows. **Validation**: `npx tsc --noEmit` PASS; targeted eslint PASS; `npm run build` PASS.
 
 

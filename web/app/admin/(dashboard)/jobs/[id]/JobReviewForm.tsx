@@ -69,10 +69,10 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const lines = (v: string) =>
-  v.split("\n").map((s) => s.trim().replace(/^[-ΓÇó*]\s*/, "")).filter(Boolean);
+  v.split("\n").map((s) => s.trim().replace(/^[-•*]\s*/, "")).filter(Boolean);
 
 const formatDate = (value: string | null) =>
-  value ? new Date(value).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "ΓÇö";
+  value ? new Date(value).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
 /**
  * Review + edit + publish form for one imported DRAFT job (`/admin/jobs/[id]`).
@@ -123,10 +123,10 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
   const currentLocation = locations.find((l) => l.slug === f.regency);
   const selectedPkg = packages.find((p) => p.code === f.packageCode);
 
-  // Live "what still blocks publishing" list ΓÇö mirrors the server's required
+  // Live "what still blocks publishing" list — mirrors the server's required
   // fields so the admin can see exactly what an imported row is missing.
   const missing: string[] = [];
-  if (f.title.trim().length < TITLE_MIN) missing.push("Title (3ΓÇô120 characters)");
+  if (f.title.trim().length < TITLE_MIN) missing.push("Title (3–120 characters)");
   if (!f.company.trim()) missing.push("Company name");
   if (f.description.replace(/<[^>]*>/g, "").trim().length < 30) missing.push("Description (at least 30 characters)");
   if (!f.categorySlug) missing.push("Category");
@@ -192,7 +192,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
             href="/admin/jobs?status=DRAFT"
             className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
           >
-            ΓåÉ Back to drafts
+            ← Back to drafts
           </Link>
           <Link
             href="/admin/jobs"
@@ -225,7 +225,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
 
         {!editable && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-            This job is {STATUS_LABELS[job.status] ?? job.status} ΓÇö reviewing and publishing from this page only
+            This job is {STATUS_LABELS[job.status] ?? job.status} — reviewing and publishing from this page only
             applies to drafts, so the form below is read-only.
           </div>
         )}
@@ -256,7 +256,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
                   View on the public site
                 </Link>
               )}
-              {" ┬╖ "}
+              {" · "}
               <Link href="/admin/jobs" className="underline">
                 Back to job management
               </Link>
@@ -275,7 +275,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
             >
               <fieldset disabled={!editable || busy !== null} className="space-y-5">
                 <div className="grid gap-5 sm:grid-cols-2">
-                  <Field label="Job title (3ΓÇô120 characters)" required>
+                  <Field label="Job title (3–120 characters)" required>
                     <Input value={f.title} onChange={(e) => set("title", e.target.value)} />
                   </Field>
                   <Field label="Company name" required>
@@ -291,7 +291,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
                   placeholder="e.g. Waitress"
                   addLabel="Add another role"
                   removeLabel="Remove role"
-                  invalidText="Each role must be 3ΓÇô120 characters (max 5 roles)."
+                  invalidText="Each role must be 3–120 characters (max 5 roles)."
                 />
 
                 <div className="grid gap-5 sm:grid-cols-3">
@@ -408,7 +408,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
                     <Sel value={f.packageCode} onChange={(v) => set("packageCode", v)} placeholder="Select posting package">
                       {packages.map((p) => (
                         <option key={p.code} value={p.code}>
-                          {p.code} ΓÇö Rp {p.price.toLocaleString("id-ID")} ({p.durationDays} days
+                          {p.code} — Rp {p.price.toLocaleString("id-ID")} ({p.durationDays} days
                           {p.featuredDays > 0 ? `, ${p.featuredDays}d featured` : ""})
                         </option>
                       ))}
@@ -463,13 +463,13 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
                 </div>
 
                 <div className="grid gap-5 sm:grid-cols-3">
-                  <Field label="Apply ΓÇö WhatsApp">
+                  <Field label="Apply — WhatsApp">
                     <Input value={f.applyWhatsapp} onChange={(e) => set("applyWhatsapp", e.target.value)} />
                   </Field>
-                  <Field label="Apply ΓÇö Email">
+                  <Field label="Apply — Email">
                     <Input type="email" value={f.applyEmail} onChange={(e) => set("applyEmail", e.target.value)} />
                   </Field>
-                  <Field label="Apply ΓÇö URL">
+                  <Field label="Apply — URL">
                     <Input value={f.applyUrl} onChange={(e) => set("applyUrl", e.target.value)} placeholder="https://..." />
                   </Field>
                 </div>
@@ -496,7 +496,7 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
                       ) : (
                         <Rocket className="h-4 w-4" />
                       )}
-                      {busy === "publish" ? "PublishingΓÇª" : "Save & publish"}
+                      {busy === "publish" ? "Publishing…" : "Save & publish"}
                     </Button>
                   </>
                 ) : (

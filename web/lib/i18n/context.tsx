@@ -7,7 +7,7 @@ import { translations, type Dict } from "./translations";
 interface LanguageContextValue {
   lang: Lang;
   setLang: (l: Lang) => void;
-  /** Translate a key â€” DB overrides (public_content translations) win, then static dict. */
+  /** Translate a key — DB overrides (public_content translations) win, then static dict. */
   t: (key: string) => string;
 }
 
@@ -17,7 +17,7 @@ const LanguageContext = createContext<LanguageContextValue>({ lang: "id", setLan
  * The language cookie is the single source of truth and is shared with the
  * server: `web/app/layout.tsx` reads it via `next/headers` and passes it back
  * as `initialLang`, so the first client render always matches the server HTML
- * (no hydration mismatch). `overrides` carries admin-edited translations (Â§38)
+ * (no hydration mismatch). `overrides` carries admin-edited translations (§38)
  * from the server (via Providers) and is also identical on server+client RSC.
  */
 function readLangCookie(): Lang | null {
