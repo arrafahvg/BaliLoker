@@ -1,5 +1,8 @@
 # BaliKerja Build Tracker
 
+- **Admin job editing: poster and company logo (2026-09-25)**: `/admin/jobs/[id]` now loads existing `company_logo_url` and `poster_url`, shows the shared file-upload controls, supports replacing/removing either image, and `saveAdminJobAction` persists both through the existing bucket URL validation. **Validation**: `npx tsc --noEmit`, targeted ESLint, and `npm run build` PASS.
+
+
 - **UTF-8 mojibake cleanup in admin job editing surfaces (2026-09-25)**: repaired corrupted punctuation and symbols (`ΓÇö`, `ΓÇª`, `ΓÇ£`, etc.) in the admin jobs list/editor, admin new-job form, public post-job form, and i18n context. Re-scan found no remaining mojibake patterns. **Validation**: `npx tsc --noEmit` PASS; targeted ESLint PASS; `npm run build` PASS.
 
 

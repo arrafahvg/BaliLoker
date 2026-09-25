@@ -11,6 +11,7 @@ import RichTextEditor from "@/components/ui/rich-text-editor";
 import PageHeader from "@/components/layout/page-header";
 import { Field, Sel, CheckToggle } from "@/components/postjob/form-fields";
 import { ExtraTitlesField } from "@/components/postjob/extra-titles-field";
+import { ImageUpload } from "@/components/postjob/image-upload";
 import { parseExtraTitles, TITLE_MIN } from "@/lib/job-titles";
 import { saveAdminJobAction } from "../../actions";
 
@@ -22,6 +23,8 @@ export interface ReviewJob {
   /** Additional role titles for the same posting (migration 025). */
   extraTitles: string[];
   company: string;
+  companyLogoUrl: string;
+  posterUrl: string;
   description: string;
   categorySlug: string;
   type: string;
@@ -90,6 +93,8 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
     title: job.title,
     extraTitles: job.extraTitles ?? [],
     company: job.company,
+    companyLogoUrl: job.companyLogoUrl,
+    posterUrl: job.posterUrl,
     categorySlug: job.categorySlug,
     type: job.type,
     regency: job.regency,
@@ -146,6 +151,8 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
         title: f.title,
         extraTitles: parseExtraTitles(f.extraTitles, f.title).titles,
         company: f.company,
+        companyLogoUrl: f.companyLogoUrl,
+        posterUrl: f.posterUrl,
         description: f.description,
         categorySlug: f.categorySlug,
         type: f.type,
@@ -280,6 +287,32 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
                   </Field>
                   <Field label="Company name" required>
                     <Input value={f.company} onChange={(e) => set("company", e.target.value)} />
+                  </Field>
+                </div>
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Company logo (optional)">
+                    <ImageUpload
+                      bucket="logos"
+                      value={f.companyLogoUrl}
+                      onChange={(url) => set("companyLogoUrl", url)}
+                      maxMb={1}
+                      successText="Logo uploaded."
+                      hint="JPG, PNG, WebP, SVG or ICO · max 1 MB. Shown on the listing card and job page."
+                      removeLabel="Remove logo"
+                    />
+                  </Field>
+                  <Field label="Job poster (optional)">
+                    <ImageUpload
+                      bucket="posters"
+                      value={f.posterUrl}
+                      onChange={(url) => set("posterUrl", url)}
+                      maxMb={5}
+                      successText="Poster uploaded."
+                      hint="JPG, PNG or WebP · max 5 MB. Shown on the job page."
+                      previewClassName="h-12 w-9 rounded border border-border object-cover"
+                      removeLabel="Remove poster"
+                    />
                   </Field>
                 </div>
 

@@ -2809,6 +2809,8 @@ export async function saveAdminJobAction(
       apply_email: d.applyEmail,
       apply_url: d.applyUrl,
       company_name: d.companyName.trim(),
+      company_logo_url: d.companyLogoUrl ?? null,
+      poster_url: d.posterUrl ?? null,
       package_id: pkg.id,
       updated_at: now,
       ...(dates
