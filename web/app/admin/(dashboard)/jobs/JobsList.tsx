@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical, Flag, Plus, Copy, Download, Upload, FileSpreadsheet, Rocket, ClipboardCheck, Loader2, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { Search, Eye, Trash2, ExternalLink, ChevronLeft, ChevronRight, MoreVertical, Flag, Plus, Pencil, Copy, Download, Upload, FileSpreadsheet, Rocket, ClipboardCheck, Loader2, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import PageHeader from "@/components/layout/page-header";
 import { removeJob, extendJobExpiration, publishDraftJob, publishAllDraftJobs, type JobManagementResult } from "../actions";
 import { shortenUrl, copyText } from "@/lib/short-link";
 import { titlesLabel } from "@/lib/job-titles";
-// Type-only import — erased at build time, so the server-only import planner
+// Type-only import ΓÇö erased at build time, so the server-only import planner
 // module never reaches the client bundle.
 import type { JobsImportPreview } from "@/lib/admin/jobs-import";
 
@@ -87,7 +87,7 @@ function importErrorText(json: { error?: string; count?: number; limit?: number 
   const code = (json.error ?? "").split(":")[0] || "UNKNOWN";
   if (code === "TOO_MANY_ROWS") {
     const limit = json.limit ?? 200;
-    return `Too many rows${json.count ? ` (${json.count})` : ""} — the limit is ${limit} rows per file. Split the workbook into smaller files and import in batches.`;
+    return `Too many rows${json.count ? ` (${json.count})` : ""} ΓÇö the limit is ${limit} rows per file. Split the workbook into smaller files and import in batches.`;
   }
   return IMPORT_ERROR_TEXT[code] ?? `Import failed (${code}).`;
 }
@@ -206,7 +206,7 @@ export default function JobsList({
 
   // Place the fixed action menu: measure its real height, then open downward
   // when it fits, upward when there is more room above, and clamp/scroll as a
-  // last resort — so it is always fully on screen and clickable.
+  // last resort ΓÇö so it is always fully on screen and clickable.
   useEffect(() => {
     if (!openDropdown || !menuAnchor) {
       setMenuStyle(null);
@@ -260,7 +260,7 @@ export default function JobsList({
   const [publishAllBusy, setPublishAllBusy] = useState(false);
   const [importResult, setImportResult] = useState<{ created: number; failed: { row: number; error: string }[] } | null>(null);
   // Import preview: the picked file is held here so "Continue" posts the EXACT
-  // workbook that was validated — nothing is written until the admin confirms.
+  // workbook that was validated ΓÇö nothing is written until the admin confirms.
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<JobsImportPreview | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -311,9 +311,9 @@ export default function JobsList({
     }
   };
 
-  /** Step 2: the admin confirmed — import the workbook that was previewed.
+  /** Step 2: the admin confirmed ΓÇö import the workbook that was previewed.
    *
-   * The upload runs in SMALL CHUNKS (each POST is its own server invocation —
+   * The upload runs in SMALL CHUNKS (each POST is its own server invocation ΓÇö
    * the app runs on Cloudflare Workers, where one invocation has a hard
    * subrequest cap, so a single big import would fail partway with
    * "Too many subrequests"). Only the rows the preview validated are sent.
@@ -405,7 +405,7 @@ export default function JobsList({
             className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary disabled:opacity-60"
           >
             <Upload className="h-4 w-4" />
-            {previewBusy ? "Checking file…" : importBusy ? "Importing…" : "Import (.xlsx)"}
+            {previewBusy ? "Checking fileΓÇª" : importBusy ? "ImportingΓÇª" : "Import (.xlsx)"}
           </button>
           <input
             ref={fileRef}
@@ -426,7 +426,7 @@ export default function JobsList({
           </form>
         </div>
       </PageHeader>
-      {/* Draft review banner — imported XLSX jobs are created as DRAFT and stay
+      {/* Draft review banner ΓÇö imported XLSX jobs are created as DRAFT and stay
           hidden until published, so surface them (and the one-click publish). */}
       {draftCount > 0 && (
         <div className="container-page pt-4">
@@ -453,7 +453,7 @@ export default function JobsList({
                 className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
               >
                 {publishAllBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}
-                {publishAllBusy ? "Publishing…" : `Publish all (${draftCount})`}
+                {publishAllBusy ? "PublishingΓÇª" : `Publish all (${draftCount})`}
               </button>
             </div>
           </div>
@@ -471,7 +471,7 @@ export default function JobsList({
                   {importResult.failed.length ? `, ${importResult.failed.length} row${importResult.failed.length === 1 ? "" : "s"} skipped` : ""}.
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Drafts stay hidden until you review and publish them — use the banner above or the “Review &amp; publish”
+                  Drafts stay hidden until you review and publish them ΓÇö use the banner above or the ΓÇ£Review &amp; publishΓÇ¥
                   action on each row.
                 </p>
                 {importResult.failed.length > 0 && (
@@ -516,7 +516,7 @@ export default function JobsList({
                   <tr key={job.id} className="hover:bg-secondary/50">
                     <td className="p-4"><div className="max-w-xs"><p className="font-medium text-sm line-clamp-2">{titlesLabel(job.titles)}</p><p className="text-xs text-muted-foreground truncate">{job.company}</p></div></td>
                     <td className="p-4 text-sm hidden md:table-cell">{job.category}</td>
-                    <td className="p-4 text-sm text-muted-foreground hidden lg:table-cell">{job.location || "—"}</td>
+                    <td className="p-4 text-sm text-muted-foreground hidden lg:table-cell">{job.location || "ΓÇö"}</td>
                     <td className="p-4 text-center">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[job.status] ?? "bg-gray-100 text-gray-800"}`}>{statusLabels[job.status] ?? job.status}</span>
                       {job.riskFlagCount > 0 && (
@@ -529,7 +529,7 @@ export default function JobsList({
                       )}
                     </td>
                     <td className="p-4 text-center hidden sm:table-cell"><Badge variant={job.tier === "premium" ? "default" : job.tier === "featured" ? "secondary" : "outline"}>{job.packageCode}</Badge></td>
-                    <td className="p-4 text-sm text-muted-foreground hidden xl:table-cell">{job.expiresAt ? new Date(job.expiresAt).toLocaleDateString("id-ID") : "—"}</td>
+                    <td className="p-4 text-sm text-muted-foreground hidden xl:table-cell">{job.expiresAt ? new Date(job.expiresAt).toLocaleDateString("id-ID") : "ΓÇö"}</td>
                     <td className="p-4 text-right">
                       <Button
                         variant="ghost"
@@ -574,7 +574,7 @@ export default function JobsList({
         )}
       </main>
 
-      {/* Job action menu — rendered OUTSIDE the list/table scroll container
+      {/* Job action menu ΓÇö rendered OUTSIDE the list/table scroll container
           (`.overflow-x-auto` clips in-cell absolute popups). Fixed overlay,
           anchored to the clicked button's viewport rect; it opens upward when
           there is not enough room below and is clamped to the viewport, so every
@@ -618,6 +618,14 @@ export default function JobsList({
                 Extend 30 Days
               </button>
             )}
+             <Link
+               href={`/admin/jobs/${activeJob.id}`}
+               className="flex items-center px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
+               onClick={closeDropdown}
+             >
+               <Pencil className="h-4 w-4 mr-2" />
+               {activeJob.status === "DRAFT" ? "Edit & publish" : "Edit"}
+             </Link>
             <button onClick={async () => { await copyManageLink(activeJob.managementToken); closeDropdown(); }} className="flex w-full items-center px-3 py-2 text-sm text-foreground hover:bg-secondary">
               <Copy className="h-4 w-4 mr-2" />
               Copy Link
@@ -630,7 +638,7 @@ export default function JobsList({
         </div>
       )}
 
-      {/* Import preview modal — shows exactly what the workbook will create and
+      {/* Import preview modal ΓÇö shows exactly what the workbook will create and
           what is wrong with each row BEFORE anything is written to the database. */}
       <Dialog
         open={preview !== null}
@@ -645,8 +653,8 @@ export default function JobsList({
               <div>
                 <h2 className="font-heading text-lg font-bold text-foreground">Import preview</h2>
                 <p className="text-xs text-muted-foreground">
-                  {pendingFile?.name ? `${pendingFile.name} · ` : ""}
-                  Nothing has been imported yet — review the rows, then continue or cancel.
+                  {pendingFile?.name ? `${pendingFile.name} ┬╖ ` : ""}
+                  Nothing has been imported yet ΓÇö review the rows, then continue or cancel.
                 </p>
               </div>
               <DialogCloseButton onClose={cancelPreview} />
@@ -680,7 +688,7 @@ export default function JobsList({
                   {preview.missingHeaders.join(", ")}
                 </p>
                 <p className="mt-1 text-xs">
-                  Rows cannot be validated without these columns — download the Template (.xlsx), copy your data in, and
+                  Rows cannot be validated without these columns ΓÇö download the Template (.xlsx), copy your data in, and
                   upload it again.
                 </p>
               </div>
@@ -734,10 +742,10 @@ export default function JobsList({
               <p className="text-xs text-muted-foreground sm:mr-auto">
                 {preview.invalidCount > 0
                   ? "Rows with problems are skipped. Cancel, fix the spreadsheet, and upload it again to include them."
-                  : "Every row looks good — continue to create them as drafts."}
+                  : "Every row looks good ΓÇö continue to create them as drafts."}
               </p>
               <Button type="button" variant="outline" onClick={cancelPreview} disabled={importBusy}>
-                Cancel — fix the XLSX
+                Cancel ΓÇö fix the XLSX
               </Button>
               <Button type="button" variant="outline" onClick={pickAnotherFile} disabled={importBusy}>
                 Upload another file
@@ -745,8 +753,8 @@ export default function JobsList({
               <Button type="button" onClick={() => void confirmImport()} disabled={importBusy || preview.validCount === 0}>
                 {importBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                 {importBusy
-                  ? "Importing…"
-                  : `Continue — import ${preview.validCount} job${preview.validCount === 1 ? "" : "s"}`}
+                  ? "ImportingΓÇª"
+                  : `Continue ΓÇö import ${preview.validCount} job${preview.validCount === 1 ? "" : "s"}`}
               </Button>
             </div>
 

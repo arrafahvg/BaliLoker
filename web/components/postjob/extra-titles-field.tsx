@@ -34,7 +34,8 @@ export function ExtraTitlesField({
   /** Shown when a filled row breaks the 3–120 rule or too many rows are used. */
   invalidText: string;
 }) {
-  const rows = values.length ? values : [""];
+  const hasRows = values.length > 0;
+  const rows = hasRows ? values : [];
   const filled = rows.filter((r) => r.trim()).length;
   const invalid = (value: string) => {
     const len = value.trim().length;
@@ -43,7 +44,7 @@ export function ExtraTitlesField({
   const anyInvalid = rows.some(invalid) || filled > MAX_EXTRA_TITLES;
   // Stop offering more rows once the cap is reached, so the form can never be
   // pushed into an "over the limit" state by clicking Add.
-  const canAdd = filled < MAX_EXTRA_TITLES && rows.length <= MAX_EXTRA_TITLES;
+  const canAdd = hasRows && filled < MAX_EXTRA_TITLES && rows.length <= MAX_EXTRA_TITLES;
 
   const update = (index: number, value: string) => {
     const next = [...rows];
@@ -55,7 +56,9 @@ export function ExtraTitlesField({
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium text-foreground">{label}</p>
-      {rows.map((value, index) => (
+      {hasRows ? (
+        <>
+          {rows.map((value, index) => (
         <div key={index} className="flex items-center gap-2">
           <Input
             value={value}
@@ -74,8 +77,18 @@ export function ExtraTitlesField({
               <X className="h-4 w-4" />
             </button>
           )}
-        </div>
-      ))}
+            </div>
+          ))}
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onChange([""])}
+          className="inline-flex items-center gap-1.5 self-start rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden /> {addLabel}
+        </button>
+      )}
       {anyInvalid && <p className="text-xs text-destructive">{invalidText}</p>}
       {canAdd && (
         <button

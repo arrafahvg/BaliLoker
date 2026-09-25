@@ -2762,8 +2762,8 @@ export async function saveAdminJobAction(
     .maybeSingle();
   if (jobError) return { error: "Unable to load this job." };
   if (!job) return { error: "Job not found." };
-  if (job.status !== "DRAFT") {
-    return { error: `This job is ${String(job.status).replace(/_/g, " ").toLowerCase()} — only drafts can be edited here.` };
+  if (publish && job.status !== "DRAFT") {
+    return { error: "Only draft jobs can be published from the edit form." };
   }
 
   const parsed = parseJobBody(payload ?? {});
@@ -2815,8 +2815,7 @@ export async function saveAdminJobAction(
         ? { status: "PUBLISHED", reviewed_by: admin.id, reviewed_at: now, rejection_reason: null, ...dates }
         : {}),
     })
-    .eq("id", id)
-    .eq("status", "DRAFT");
+    .eq("id", id);
   if (updateError) return { error: "Failed to save the job. Please try again." };
 
   await supabaseAdmin.from("audit_logs").insert({
@@ -2824,10 +2823,10 @@ export async function saveAdminJobAction(
     action: publish ? "PUBLISH" : "EDIT_JOB",
     entity: "job",
     entity_id: id,
-    previous_value: { status: "DRAFT" },
-    new_value: publish
-      ? { status: "PUBLISHED", package: pkg.code, via: "draft_review", ...dates }
-      : { status: "DRAFT", package: pkg.code, via: "draft_review" },
+    previous_value: { status: job.status },
+     new_value: publish
+       ? { status: "PUBLISHED", package: pkg.code, via: "draft_review", ...dates }
+       : { status: job.status, package: pkg.code, via: "admin_edit" },
   });
 
   revalidateJobPaths(job.slug);
