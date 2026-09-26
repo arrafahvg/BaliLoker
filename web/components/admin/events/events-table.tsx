@@ -257,7 +257,12 @@ export default function EventsTable({ initialEvents }: EventsTableProps) {
                         </div>
                         <p className="text-xs text-muted-foreground">{ev.organizer}</p>
                         {ev.featured && (
-                          <Badge variant="secondary" className="mt-1 text-[10px] bg-amber-500/10 text-amber-600 border-amber-500/20">
+                          // WCAG AA (a11y): was `text-amber-600` (2.95:1 on the
+                          // amber tint, 2.89:1 on hover). `#855b00` = 5.56:1 / 5.46:1.
+                          <Badge
+                            variant="secondary"
+                            className="mt-1 border-amber-500/20 bg-amber-500/10 text-[10px] text-[#855b00]"
+                          >
                             Featured
                           </Badge>
                         )}

@@ -86,7 +86,10 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
             {event.category || t("event_category_fallback")}
           </span>
           {event.featured && (
-            <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
+            // WCAG AA (a11y): was `text-amber-600`, which measured 2.95:1 on the
+            // amber tint and 2.89:1 on the badge's hover surface. `#855b00`
+            // measures 5.56:1 / 5.46:1. Matches the event card's featured badge.
+            <Badge variant="secondary" className="border-amber-500/20 bg-amber-500/10 text-[#855b00]">
               {t("featured_badge")}
             </Badge>
           )}

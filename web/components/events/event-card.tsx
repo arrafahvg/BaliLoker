@@ -92,8 +92,17 @@ export default function EventCard({ event, compact = false }: EventCardProps) {
             <Tag className="h-3 w-3 text-muted-foreground" />
             {event.category || t("event_category_fallback")}
           </span>
+          {/* WCAG AA (a11y): the "Unggulan" badge below previously read
+              `text-amber-600 dark:text-amber-400`, which failed contrast.
+              On the light card, `amber-600` measured 2.95:1; and because
+              Tailwind v4 maps `dark:` to `prefers-color-scheme: dark` while
+              this app ships no dark theme (`--card` stays white), the `dark:`
+              branch rendered `amber-400` on white at 1.54:1 — the reported
+              1.59:1. `#855b00` measures 5.56:1 on the `bg-amber-500/10`
+              composite (#fef5e7) and 6.01:1 on the white card, in both
+              color-scheme branches, so a single fixed color is correct. */}
           {event.featured && (
-            <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+            <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-[#855b00]">
               {t("featured_badge")}
             </span>
           )}
