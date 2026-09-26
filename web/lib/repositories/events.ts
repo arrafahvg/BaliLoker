@@ -2,92 +2,36 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { getBaliTodayString } from "@/lib/events/format";
 import type { EventRow, PublicEvent } from "@/types/database";
 
-export type EventCollection = {
-  upcoming: PublicEvent[];
-  past: PublicEvent[];
-};
-
 /**
- * Fetches all published events and separates them into upcoming and past.
- * Upcoming events are sorted chronologically (ascending).
- * Past events are sorted reverse-chronologically (descending).
- */
-export async function getPublishedEvents(): Promise<EventCollection> {
-  const supabase = await createClient();
-  const today = getBaliTodayString();
-
-  const { data, error } = await supabase
-    .from("events")
-    .select("*")
-    .eq("status", "PUBLISHED")
-    .order("event_date", { ascending: true });
-
-  // Graceful degradation if table doesn't exist yet
-  if (error || !data) {
-    return { upcoming: [], past: [] };
-  }
-
-  const rows = data as EventRow[];
-  const upcoming: PublicEvent[] = [];
-  const past: PublicEvent[] = [];
-
-  for (const row of rows) {
-    if (row.event_date >= today) {
-      upcoming.push(row);
-    } else {
-      past.push(row);
-    }
-  }
-
-  // Past events: newest past events first
-  past.sort((a, b) => b.event_date.localeCompare(a.event_date));
-
-  return { upcoming, past };
-}
-
-/**
- * Fetches upcoming events for display on the home page.
- * Returns empty array if none found or if table isn't migrated yet.
- */
-export async function getUpcomingEvents(limit = 4): Promise<PublicEvent[]> {
-  const supabase = await createClient();
-  const today = getBaliTodayString();
-
-  const { data, error } = await supabase
-    .from("events")
-    .select("*")
-    .eq("status", "PUBLISHED")
-    .gte("event_date", today)
-    .order("event_date", { ascending: true })
-    .limit(limit);
-
-  if (error || !data) return [];
-  return data as PublicEvent[];
-}
-
-/**
- * Fetches the most recent PAST events for the home page, newest first.
+ * Fetches published events as ONE date-agnostic list — no upcoming/past split.
  *
- * Mirrors `getUpcomingEvents` but uses `.lt(today)` instead of `.gte(today)`.
- * The strict `<` keeps the two queries mutually exclusive: an event happening
- * *today* is upcoming (see `getPublishedEvents`, which splits on `>= today`),
- * so it can never appear in both slices of the home page section.
+ * The public site no longer segregates events by date: the home page row and the
+ * `/events` page both render a single stream and mark each card with a status
+ * indicator instead (see `isEventPast`). This query therefore does not filter on
+ * `event_date` at all — past and future events are returned together, ordered
+ * nearest-date-first so the most relevant event leads the row.
+ *
+ * Still restricted to `status = 'PUBLISHED'`, which is the real visibility rule
+ * (DRAFT/ARCHIVED rows must never reach the public site).
  */
-export async function getPastEvents(limit = 4): Promise<PublicEvent[]> {
+export async function getEventsForDisplay(limit?: number): Promise<PublicEvent[]> {
   const supabase = await createClient();
-  const today = getBaliTodayString();
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("events")
     .select("*")
     .eq("status", "PUBLISHED")
-    .lt("event_date", today)
-    .order("event_date", { ascending: false })
-    .limit(limit);
+    // Descending so the soonest upcoming date leads, and the most recent past
+    // event follows it — one ordering that reads correctly for both.
+    .order("event_date", { ascending: false });
 
+  if (typeof limit === "number") query = query.limit(limit);
+
+  const { data, error } = await query;
+
+  // Graceful degradation if the table doesn't exist yet
   if (error || !data) return [];
   return data as PublicEvent[];
 }

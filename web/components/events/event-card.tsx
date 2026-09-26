@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Calendar, MapPin, Building, ArrowRight, Tag } from "lucide-react";
-import { formatEventDate } from "@/lib/events/format";
+import { Calendar, MapPin, Building, ArrowRight, Tag, Check, Clock } from "lucide-react";
+import { formatEventDate, isEventPast } from "@/lib/events/format";
+import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n/context";
 import type { PublicEvent } from "@/types/database";
 
 interface EventCardProps {
   event: PublicEvent;
   compact?: boolean;
+  /** Extra classes — the home page row uses this to equalise card heights. */
+  className?: string;
 }
 
 const MONTHS: Record<"id" | "en", string[]> = {
@@ -16,10 +19,11 @@ const MONTHS: Record<"id" | "en", string[]> = {
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
 };
 
-export default function EventCard({ event, compact = false }: EventCardProps) {
+export default function EventCard({ event, compact = false, className }: EventCardProps) {
   const { t, lang } = useLang();
   const dateFormatted = formatEventDate(event.event_date, lang);
   const isFree = event.price_type === "free" || Number(event.price_amount) === 0;
+  const isPast = isEventPast(event.event_date);
 
   // Split date into day and month for date badge
   let day = "";
@@ -36,7 +40,7 @@ export default function EventCard({ event, compact = false }: EventCardProps) {
   }
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
+    <article className={`group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg ${className ?? ""}`}>
       {/* Poster / Thumbnail Area */}
       <Link
         href={`/events/${event.slug}`}
@@ -106,6 +110,22 @@ export default function EventCard({ event, compact = false }: EventCardProps) {
               {t("featured_badge")}
             </span>
           )}
+          {/* Per-card status indicator. The public listings are one continuous
+              stream now, so "upcoming" vs "already held" is shown here rather
+              than by splitting the list into two sections.
+              Colors are not `text-muted-foreground`: that is 3.69:1 on
+              `bg-secondary` (oklch 0.5 0.02 210 on oklch 0.96 0.01 220), below
+              the 4.5:1 AA bar for this 11px label. `slate-700` on `slate-100`
+              measures 9.45:1, and emerald-700 on emerald-500/10 measures 4.99:1. */}
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold",
+              isPast ? "bg-slate-100 text-slate-700" : "bg-emerald-500/10 text-emerald-700"
+            )}
+          >
+            {isPast ? <Check className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+            {isPast ? t("event_status_past") : t("event_status_upcoming")}
+          </span>
         </div>
 
         <h3

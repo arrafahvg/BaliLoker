@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Calendar, ChevronRight, Sparkles, MessageCircle, Mail, Clock } from "lucide-react";
+import { Calendar, ChevronRight, Sparkles, MessageCircle, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import EventCard from "@/components/events/event-card";
 import FreeEventCta from "@/components/events/free-event-cta";
 import JsonLd from "@/components/seo/jsonld";
-import { getPublishedEvents } from "@/lib/repositories/events";
+import { getEventsForDisplay } from "@/lib/repositories/events";
 import { SITE_NAME, absoluteUrl, siteUrl } from "@/lib/seo";
 import { translations } from "@/lib/i18n/translations";
 import type { Lang } from "@/types";
@@ -47,8 +47,10 @@ export const dynamic = "force-dynamic";
 export default async function EventsPage() {
   const lang = await getLang();
   const dict = translations[lang] ?? translations.id;
-  const { upcoming, past } = await getPublishedEvents();
-  const hasEvents = upcoming.length > 0 || past.length > 0;
+  // One continuous date-agnostic stream: past and future events are listed
+  // together and each card carries its own "Upcoming" / "Ended" indicator.
+  const events = await getEventsForDisplay();
+  const hasEvents = events.length > 0;
 
   const breadcrumbsJsonLd = {
     "@context": "https://schema.org",
@@ -148,42 +150,20 @@ export default async function EventsPage() {
         </div>
       )}
 
-      {/* Upcoming Events Section */}
-      {upcoming.length > 0 && (
+      {/* All events — one continuous list. Upcoming vs already-held is shown
+          per card by EventCard's status badge, not by splitting the page. */}
+      {hasEvents && (
         <section className="space-y-6">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h2 className="font-heading text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2">
               <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              {`${dict["events_upcoming"]} (${upcoming.length})`}
+              {`${dict["events_upcoming"]} & ${dict["events_past"]} (${events.length})`}
             </h2>
           </div>
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {upcoming.map((ev) => (
+            {events.map((ev) => (
               <EventCard key={ev.id} event={ev} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Past Events Archive */}
-      {past.length > 0 && (
-        <section className="space-y-6 pt-6 border-t border-border/60">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-heading text-lg sm:text-xl font-bold text-foreground flex items-center gap-2">
-                <Clock className="h-4 w-4 text-muted-foreground" />
-                {`${dict["events_past"]} (${past.length})`}
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {dict["events_past_sub"]}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 opacity-90">
-            {past.map((ev) => (
-              <EventCard key={ev.id} event={ev} compact />
             ))}
           </div>
         </section>

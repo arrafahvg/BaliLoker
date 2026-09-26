@@ -12,7 +12,7 @@ import HomeEventsSection from "@/components/home/upcoming-events";
 import JsonLd from "@/components/seo/jsonld";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
 import { getPublicBanners, getPublicSettings, settingString } from "@/lib/repositories/public-content";
-import { getUpcomingEvents, getPastEvents } from "@/lib/repositories/events";
+import { getEventsForDisplay } from "@/lib/repositories/events";
 import { Skeleton } from "@/components/ui/label";
 import { JobGridSkeleton } from "@/components/jobs/job-card-skeleton";
 import { SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
@@ -67,16 +67,15 @@ function HomeSkeleton() {
  * route's own render, so statuses stay correct while the skeleton still shows.
  */
 async function HomeContent() {
-  const [jobs, locations, categories, banners, settings, upcomingEvents, pastEvents] = await Promise.all([
+  const [jobs, locations, categories, banners, settings, events] = await Promise.all([
     getPublishedJobs(),
     getPublicLocations(),
     getPublicCategories(),
     getPublicBanners(),
     getPublicSettings(),
-    // 3 upcoming + 3 past = the 6-card combined section. The section itself
-    // reveals the past half on demand, so the page only ever paints the first 3.
-    getUpcomingEvents(3),
-    getPastEvents(3),
+    // One date-agnostic stream, capped at 5. The section renders a 6th
+    // "Lihat Semua Acara" card as the last slide of the row.
+    getEventsForDisplay(5),
   ]);
 
   const logo = settingString(settings, "site_logo_url", "");
@@ -131,9 +130,9 @@ async function HomeContent() {
       <FeaturedJobs jobs={jobs} />
       <LatestJobs jobs={jobs} />
       <BannerSlot placement="home_middle" banners={banners} />
-      {/* Community Events: upcoming first, past events revealed on demand.
-          Automatically hidden when 0 events exist. */}
-      <HomeEventsSection upcoming={upcomingEvents} past={pastEvents} />
+      {/* Community Events: one horizontal swipeable row, automatically hidden
+          when 0 events exist. */}
+      <HomeEventsSection events={events} />
       <HowItWorksSection />
       <EmployerCTA />
       <TrustSection />

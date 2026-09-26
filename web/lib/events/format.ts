@@ -25,6 +25,20 @@ export function getBaliTodayString(): string {
 }
 
 /**
+ * True when an event's date is strictly before today in Bali time.
+ *
+ * The public listings no longer split events into "upcoming" vs "past" lists —
+ * every published event renders in one stream and uses this only to pick the
+ * per-card status indicator ("Upcoming" / "Past"). Kept next to the other pure
+ * event helpers so Client Components can call it without pulling in the
+ * `server-only` repository module.
+ */
+export function isEventPast(dateStr: string, today?: string): boolean {
+  const reference = today ?? getBaliTodayString();
+  return String(dateStr ?? "") < reference;
+}
+
+/**
  * Converts stored rich HTML into plain text for places where markup would leak
  * or be ignored: `<meta name="description">`, Open Graph and JSON-LD payloads.
  * Optionally truncates on a word boundary.

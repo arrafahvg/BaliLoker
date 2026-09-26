@@ -1,51 +1,93 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Calendar, ArrowRight, History } from "lucide-react";
+import { Calendar, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import EventCard from "@/components/events/event-card";
-import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n/context";
+import { cn } from "@/lib/utils";
 import type { PublicEvent } from "@/types/database";
 
 interface HomeEventsSectionProps {
-  /** Upcoming events, soonest first. */
-  upcoming: PublicEvent[];
-  /** Most recent past events, newest first. */
-  past: PublicEvent[];
+  /**
+   * Published events in one date-agnostic stream — no upcoming/past split.
+   * The caller caps this (5 on the home page); the row simply scrolls.
+   */
+  events: PublicEvent[];
 }
 
-/**
- * Homepage events section: upcoming events first, then recently-held ones.
- *
- * Why progressive disclosure instead of a carousel: the combined list tops out
- * at six cards, i.e. a single "next" step. The full WAI-ARIA carousel pattern
- * (slide pickers, `aria-roledescription`, rotation pause/stop) is heavy for that
- * and adds real WCAG risk — auto-rotating slides break non-pointer interaction
- * unless every focus/hover/rotation rule is implemented. Revealing the rest with
- * an explicit button keeps every card in the DOM, is keyboard- and
- * screen-reader-friendly for free, and needs no `aria-live` announcements.
- */
-export default function HomeEventsSection({ upcoming, past }: HomeEventsSectionProps) {
-  const { t } = useLang();
-  const [showPast, setShowPast] = useState(false);
+/** Card basis per breakpoint, so ~3 fit per view on desktop and 1 on mobile. */
+const CARD_BASIS = "w-[86%] sm:w-[60%] md:w-[44%] lg:w-[31%] xl:w-[27%]";
 
-  const hasUpcoming = upcoming.length > 0;
-  const hasPast = past.length > 0;
+/**
+ * Homepage events section: a single horizontally scrollable row of event cards,
+ * swipeable on touch, with a "Lihat Semua Acara" card pinned as the last slide.
+ *
+ * Why a native scroll-snap row rather than a JS carousel: the browser already
+ * gives us momentum swiping, trackpad scrolling, keyboard arrow-key scrolling
+ * and snap alignment for free, and every card stays in the DOM and in the tab
+ * order. A scripted carousel would have to reimplement all of that and would
+ * need the full WAI-ARIA carousel pattern (slide pickers, `aria-roledescription`,
+ * rotation pause/stop) to stay accessible — real WCAG 2.2.2 risk for no gain.
+ * The only state here is which dot is active, derived from `scrollLeft`.
+ */
+export default function HomeEventsSection({ events }: HomeEventsSectionProps) {
+  const { t } = useLang();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [canScrollBack, setCanScrollBack] = useState(false);
+  const [canScrollFwd, setCanScrollFwd] = useState(false);
+
+  // +1 for the trailing "view all" card.
+  const slideCount = events.length + 1;
+
+  /** Distance to one card, matching the `gap-6` (24px) in the track below. */
+  const stepPx = useCallback(() => {
+    const el = trackRef.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    return first ? first.offsetWidth + 24 : 1;
+  }, []);
+
+  /** Recompute dot + arrow state from the live scroll position. */
+  const syncScrollState = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCanScrollBack(el.scrollLeft > 4);
+    setCanScrollFwd(el.scrollLeft < maxScroll - 4);
+
+    // Derive the active slide from the nearest snap point, so a partially
+    // scrolled track still highlights the card the user is closest to.
+    const step = stepPx();
+    setActiveIndex(Math.max(0, Math.min(slideCount - 1, Math.round(el.scrollLeft / step))));
+  }, [slideCount, stepPx]);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    syncScrollState();
+    el.addEventListener("scroll", syncScrollState, { passive: true });
+    window.addEventListener("resize", syncScrollState);
+    return () => {
+      el.removeEventListener("scroll", syncScrollState);
+      window.removeEventListener("resize", syncScrollState);
+    };
+  }, [syncScrollState]);
+
+  /** Scroll one card left/right, or jump to a slide via its dot. */
+  const scrollTo = (target: number) => {
+    trackRef.current?.scrollTo({ left: target * stepPx(), behavior: "smooth" });
+  };
 
   // Hide the whole section when there is nothing to show.
-  if (!hasUpcoming && !hasPast) return null;
-
-  // Upcoming first; past events only join the grid once the user asks for them.
-  // When there are no upcoming events the past ones are already the main content.
-  const visible = hasUpcoming ? upcoming : past;
-  const extra = hasUpcoming && !showPast ? past : [];
+  if (events.length === 0) return null;
 
   return (
     <section className="border-t border-border/60 bg-secondary/20 py-12 sm:py-16">
       <div className="container-page">
         {/* Section Header */}
-        <div className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
               <Calendar className="h-3.5 w-3.5" />
@@ -57,31 +99,63 @@ export default function HomeEventsSection({ upcoming, past }: HomeEventsSectionP
             <p className="text-sm text-muted-foreground max-w-xl">{t("home_events_sub")}</p>
           </div>
 
-          <Link
-            href="/events"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline group self-start sm:self-auto"
-          >
-            {t("events_view_all")}
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </Link>
-        </div>
-
-        {/* Cards Grid */}
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((event) => (
-            <EventCard key={event.id} event={event} />
-          ))}
-
-          {extra.map((event) => (
-            <EventCard key={event.id} event={event} compact />
-          ))}
-
-          {/* Trailing "view all" tile. Rendered once everything is revealed so it
-              always reads as the last stop instead of competing with the cards. */}
-          {(!hasUpcoming || showPast) && (
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            {/* Arrow controls: a desktop convenience only — the row is fully
+                usable without them (native swipe, trackpad, arrow keys). */}
+            <button
+              type="button"
+              onClick={() => scrollTo(activeIndex - 1)}
+              disabled={!canScrollBack}
+              aria-label={t("events_prev")}
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-40 disabled:hover:border-border disabled:hover:text-foreground sm:inline-flex"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTo(activeIndex + 1)}
+              disabled={!canScrollFwd}
+              aria-label={t("events_next")}
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-40 disabled:hover:border-border disabled:hover:text-foreground sm:inline-flex"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
             <Link
               href="/events"
-              className="group flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-6 text-center transition-colors hover:border-primary hover:bg-primary/10"
+              className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+            >
+              {t("events_view_all")}
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Horizontal scroll-snap track.
+            `tabIndex={0}` makes the overflow region keyboard-reachable, which is
+            otherwise a WCAG 2.1.1 failure for anyone not using a pointer. */}
+        <div
+          ref={trackRef}
+          role="group"
+          aria-label={t("home_events_title")}
+          tabIndex={0}
+          className={cn(
+            "-mx-4 flex snap-x snap-mandatory gap-6 overflow-x-auto px-4 pb-2",
+            "scroll-smooth rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          )}
+        >
+          {events.map((event) => (
+            <div key={event.id} className={cn("shrink-0 snap-start", CARD_BASIS)}>
+              <EventCard event={event} className="h-full" />
+            </div>
+          ))}
+
+          {/* Trailing "view all" card — always the last slide, per the design
+              reference. Stretched to the row height so it lines up. */}
+          <div className={cn("shrink-0 snap-start", CARD_BASIS)}>
+            <Link
+              href="/events"
+              className="group flex h-full min-h-[320px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-6 text-center transition-colors hover:border-primary hover:bg-primary/10"
             >
               <Calendar className="h-8 w-8 text-primary" />
               <span className="font-heading text-base font-bold text-foreground">
@@ -93,27 +167,25 @@ export default function HomeEventsSection({ upcoming, past }: HomeEventsSectionP
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </span>
             </Link>
-          )}
+          </div>
         </div>
 
-        {/* Progressive-disclosure control revealing the past-events archive. */}
-        {hasUpcoming && hasPast && (
-          <div className="mt-7 flex flex-col items-center">
-            {showPast ? (
-              <Button asChild variant="outline">
-                <Link href="/events" className="inline-flex items-center gap-2">
-                  <History className="h-4 w-4" />
-                  {t("events_view_all")}
-                </Link>
-              </Button>
-            ) : (
-              <Button variant="outline" onClick={() => setShowPast(true)}>
-                <History className="h-4 w-4" />
-                {t("home_events_show_past")}
-              </Button>
-            )}
-          </div>
-        )}
+        {/* Dot indicators */}
+        <div className="mt-5 flex items-center justify-center gap-2">
+          {Array.from({ length: slideCount }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => scrollTo(i)}
+              aria-label={t("events_goto_slide").replace("{n}", String(i + 1))}
+              aria-current={i === activeIndex}
+              className={cn(
+                "h-2 rounded-full transition-all",
+                i === activeIndex ? "w-6 bg-primary" : "w-2 bg-border hover:bg-primary/50"
+              )}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
