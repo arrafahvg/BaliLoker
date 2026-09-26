@@ -39,7 +39,9 @@ export default function HomeEventsSection({ events }: HomeEventsSectionProps) {
   const [canScrollFwd, setCanScrollFwd] = useState(false);
 
   // +1 for the trailing "view all" card.
-  const slideCount = events.length + 1;
+  const cardCount = events.length + 1;
+  const [pageCount, setPageCount] = useState(1);
+  const [perView, setPerView] = useState(1);
 
   /** Distance to one card, matching the `gap-6` (24px) in the track below. */
   const stepPx = useCallback(() => {
@@ -48,7 +50,14 @@ export default function HomeEventsSection({ events }: HomeEventsSectionProps) {
     return first ? first.offsetWidth + 24 : 1;
   }, []);
 
-  /** Recompute dot + arrow state from the live scroll position. */
+  /**
+   * Recompute dot + arrow state from the live scroll position.
+   *
+   * The dots count SWIPE STOPS, not cards: one stop shows `perView` cards at
+   * once, so a 6-card row at 3-up is 2 dots, not 6. Both values are measured
+   * from the DOM because the per-view count changes with the responsive card
+   * width (`CARD_BASIS`), and again on every resize.
+   */
   const syncScrollState = useCallback(() => {
     const el = trackRef.current;
     if (!el) return;
@@ -57,11 +66,16 @@ export default function HomeEventsSection({ events }: HomeEventsSectionProps) {
     setCanScrollBack(el.scrollLeft > 4);
     setCanScrollFwd(el.scrollLeft < maxScroll - 4);
 
-    // Derive the active slide from the nearest snap point, so a partially
-    // scrolled track still highlights the card the user is closest to.
     const step = stepPx();
-    setActiveIndex(Math.max(0, Math.min(slideCount - 1, Math.round(el.scrollLeft / step))));
-  }, [slideCount, stepPx]);
+    const visible = Math.max(1, Math.round(el.clientWidth / step));
+    setPerView(visible);
+    setPageCount(Math.max(1, Math.ceil(cardCount / visible)));
+
+    // Map the scroll offset onto a card index, then onto the page holding it.
+    const cardIndex = Math.round(el.scrollLeft / step);
+    const page = Math.floor(cardIndex / visible);
+    setActiveIndex(Math.max(0, Math.min(Math.ceil(cardCount / visible) - 1, page)));
+  }, [cardCount, stepPx]);
 
   useEffect(() => {
     const el = trackRef.current;
@@ -75,9 +89,11 @@ export default function HomeEventsSection({ events }: HomeEventsSectionProps) {
     };
   }, [syncScrollState]);
 
-  /** Scroll one card left/right, or jump to a slide via its dot. */
-  const scrollTo = (target: number) => {
-    trackRef.current?.scrollTo({ left: target * stepPx(), behavior: "smooth" });
+  /** Jump to a page (one dot) or step one page left/right from the arrows. */
+  const scrollToPage = (page: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollTo({ left: page * perView * stepPx(), behavior: "smooth" });
   };
 
   // Hide the whole section when there is nothing to show.
@@ -104,7 +120,7 @@ export default function HomeEventsSection({ events }: HomeEventsSectionProps) {
                 usable without them (native swipe, trackpad, arrow keys). */}
             <button
               type="button"
-              onClick={() => scrollTo(activeIndex - 1)}
+              onClick={() => scrollToPage(activeIndex - 1)}
               disabled={!canScrollBack}
               aria-label={t("events_prev")}
               className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-40 disabled:hover:border-border disabled:hover:text-foreground sm:inline-flex"
@@ -113,7 +129,7 @@ export default function HomeEventsSection({ events }: HomeEventsSectionProps) {
             </button>
             <button
               type="button"
-              onClick={() => scrollTo(activeIndex + 1)}
+              onClick={() => scrollToPage(activeIndex + 1)}
               disabled={!canScrollFwd}
               aria-label={t("events_next")}
               className="hidden h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-40 disabled:hover:border-border disabled:hover:text-foreground sm:inline-flex"
@@ -170,22 +186,26 @@ export default function HomeEventsSection({ events }: HomeEventsSectionProps) {
           </div>
         </div>
 
-        {/* Dot indicators */}
-        <div className="mt-5 flex items-center justify-center gap-2">
-          {Array.from({ length: slideCount }, (_, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => scrollTo(i)}
-              aria-label={t("events_goto_slide").replace("{n}", String(i + 1))}
-              aria-current={i === activeIndex}
-              className={cn(
-                "h-2 rounded-full transition-all",
-                i === activeIndex ? "w-6 bg-primary" : "w-2 bg-border hover:bg-primary/50"
-              )}
-            />
-          ))}
-        </div>
+        {/* Page dots — one per swipe stop, not per card. Hidden when the whole
+            row already fits (no scrolling possible), since a single dot that
+            can never change would just be noise. */}
+        {pageCount > 1 && (
+          <div className="mt-5 flex items-center justify-center gap-2">
+            {Array.from({ length: pageCount }, (_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => scrollToPage(i)}
+                aria-label={t("events_goto_slide").replace("{n}", String(i + 1))}
+                aria-current={i === activeIndex}
+                className={cn(
+                  "h-2 rounded-full transition-all",
+                  i === activeIndex ? "w-6 bg-primary" : "w-2 bg-border hover:bg-primary/50"
+                )}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
