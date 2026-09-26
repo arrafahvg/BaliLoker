@@ -8,11 +8,11 @@ import TrustSection from "@/components/home/trust-section";
 import HowItWorksSection from "@/components/home/how-it-works";
 import BannerSlot from "@/components/home/banner-slot";
 import SeoContentSection from "@/components/home/seo-content-section";
-import UpcomingEventsSection from "@/components/home/upcoming-events";
+import HomeEventsSection from "@/components/home/upcoming-events";
 import JsonLd from "@/components/seo/jsonld";
 import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
 import { getPublicBanners, getPublicSettings, settingString } from "@/lib/repositories/public-content";
-import { getUpcomingEvents } from "@/lib/repositories/events";
+import { getUpcomingEvents, getPastEvents } from "@/lib/repositories/events";
 import { Skeleton } from "@/components/ui/label";
 import { JobGridSkeleton } from "@/components/jobs/job-card-skeleton";
 import { SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
@@ -67,13 +67,16 @@ function HomeSkeleton() {
  * route's own render, so statuses stay correct while the skeleton still shows.
  */
 async function HomeContent() {
-  const [jobs, locations, categories, banners, settings, events] = await Promise.all([
+  const [jobs, locations, categories, banners, settings, upcomingEvents, pastEvents] = await Promise.all([
     getPublishedJobs(),
     getPublicLocations(),
     getPublicCategories(),
     getPublicBanners(),
     getPublicSettings(),
-    getUpcomingEvents(6),
+    // 3 upcoming + 3 past = the 6-card combined section. The section itself
+    // reveals the past half on demand, so the page only ever paints the first 3.
+    getUpcomingEvents(3),
+    getPastEvents(3),
   ]);
 
   const logo = settingString(settings, "site_logo_url", "");
@@ -128,8 +131,9 @@ async function HomeContent() {
       <FeaturedJobs jobs={jobs} />
       <LatestJobs jobs={jobs} />
       <BannerSlot placement="home_middle" banners={banners} />
-      {/* Community Events: automatically hidden when 0 events exist */}
-      <UpcomingEventsSection events={events} />
+      {/* Community Events: upcoming first, past events revealed on demand.
+          Automatically hidden when 0 events exist. */}
+      <HomeEventsSection upcoming={upcomingEvents} past={pastEvents} />
       <HowItWorksSection />
       <EmployerCTA />
       <TrustSection />

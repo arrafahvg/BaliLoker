@@ -69,6 +69,30 @@ export async function getUpcomingEvents(limit = 4): Promise<PublicEvent[]> {
 }
 
 /**
+ * Fetches the most recent PAST events for the home page, newest first.
+ *
+ * Mirrors `getUpcomingEvents` but uses `.lt(today)` instead of `.gte(today)`.
+ * The strict `<` keeps the two queries mutually exclusive: an event happening
+ * *today* is upcoming (see `getPublishedEvents`, which splits on `>= today`),
+ * so it can never appear in both slices of the home page section.
+ */
+export async function getPastEvents(limit = 4): Promise<PublicEvent[]> {
+  const supabase = await createClient();
+  const today = getBaliTodayString();
+
+  const { data, error } = await supabase
+    .from("events")
+    .select("*")
+    .eq("status", "PUBLISHED")
+    .lt("event_date", today)
+    .order("event_date", { ascending: false })
+    .limit(limit);
+
+  if (error || !data) return [];
+  return data as PublicEvent[];
+}
+
+/**
  * Fetches a single published event by its unique slug.
  */
 export async function getEventBySlug(slug: string): Promise<PublicEvent | null> {
