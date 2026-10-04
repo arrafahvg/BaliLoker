@@ -51,7 +51,9 @@ export const getActivePackages = unstable_cache(
     return data.map(toUiPackage);
   },
   ["active-packages-v1"],
-  { revalidate: 600, tags: ["packages"] }
+  // No `tags`: nothing calls `revalidateTag`, and declaring tags makes OpenNext
+  // run 2 extra Workers KV tag-cache reads per call that can never match.
+  { revalidate: 600 }
 );
 
 export async function getPackageByCode(code: string): Promise<JobPackage | null> {

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { useLang } from "@/lib/i18n/context";
 import type { Lang } from "@/types";
 
 export default function NotFoundView({ lang }: { lang: Lang }) {

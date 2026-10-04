@@ -41,5 +41,7 @@ export const getLegalContent = unstable_cache(
   },
   // "doc" arg becomes part of the cache key, so each legal page gets its own entry.
   ["legal-content"],
-  { revalidate: 600, tags: ["cms"] }
+  // No `tags`: nothing calls `revalidateTag`, and declaring tags makes OpenNext
+  // run 2 extra Workers KV tag-cache reads per call that can never match.
+  { revalidate: 600 }
 );

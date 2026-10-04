@@ -4,11 +4,17 @@ import type { Lang } from "@/types";
 import "./globals.css";
 import Providers from "@/components/providers";
 import AnnouncementMarquee from "@/components/home/announcement-marquee";
-import { getPublicSettings, getPublicTranslations } from "@/lib/repositories/public-content";
-import { getPublicAnnouncements } from "@/lib/repositories/announcement-banners";
+import { getPublicLayoutData, getPublicSettings } from "@/lib/repositories/public-content";
 
+/**
+ * Favicon is admin-manageable via /admin/settings → Branding (cms_settings.favicon_url).
+ *
+ * Uses `getPublicSettings` (a separate cache entry). This runs in the same
+ * request as the layout's `getPublicLayoutData`, so it is 1 extra KV read on
+ * top of that one — it is NOT shared, and is the remaining KV op for a page
+ * that has no other cached reads.
+ */
 export async function generateMetadata(): Promise<Metadata> {
-  // Favicon is admin-manageable via /admin/settings → Branding (cms_settings.favicon_url).
   const settings = await getPublicSettings();
   let favicon = typeof settings.favicon_url === "string" ? settings.favicon_url : "";
   // JSONB strings may come back wrapped in double-quotes — strip them.
@@ -57,11 +63,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // site-wide contact info via /admin/cms/settings + /admin/settings (§54/§81).
   // Both are fetched once server-side and passed through Providers so the same
   // payload reaches server + client RSC → no hydration mismatch.
-  const [translationOverrides, settings, announcements] = await Promise.all([
-    getPublicTranslations(),
-    getPublicSettings(),
-    getPublicAnnouncements(lang),
-  ]);
+  //
+  // ONE combined cache read instead of three. The layout runs on every page
+  // (including /admin), and the Workers Free plan only allows 1 KV operation
+  // per invocation, so three separate cached calls put every render over budget.
+  const { translations: translationOverrides, settings, announcements } =
+    await getPublicLayoutData(lang);
   return (
     <html lang={lang}>
       <body className="antialiased">

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Building2, Search, Edit, Check, AlertCircle, ShieldBan, ShieldCheck,
-  ChevronLeft, ChevronRight, Globe, AtSign, Mail, Phone, ExternalLink,
+  ChevronLeft, ChevronRight, Globe, AtSign, Mail, Phone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

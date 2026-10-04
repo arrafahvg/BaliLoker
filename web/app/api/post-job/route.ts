@@ -157,7 +157,7 @@ export async function POST(request: NextRequest) {
       applyUrl: applyUrl || null,
       applyWeb,
       companyName,
-      companyWebsite: str("companyWebsite"),
+      companyWebsite,
       companyInstagram: str("companyInstagram"),
       companyDescription: str("companyDescription"),
       companyLogoUrl: companyLogoUrl || null,

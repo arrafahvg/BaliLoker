@@ -1,8 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { getActivePackages } from "@/lib/repositories/posting";
 import { getPendingPayment } from "@/lib/payment/service";
 import { pickPrimaryPayment } from "@/lib/payment/reconcile";
-import type { JobCategory, JobLocation, JobType, JobPackage } from "@/types/database";
+import type { JobCategory, JobLocation, JobType } from "@/types/database";
 import type { Lang } from "@/types";
 import { translations } from "@/lib/i18n/translations";
 import { allTitles, titlesLabel } from "@/lib/job-titles";
@@ -107,11 +106,10 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
     );
   }
 
-  const [{ data: categories }, { data: types }, { data: locations }, packagesRaw] = await Promise.all([
+  const [{ data: categories }, { data: types }, { data: locations }] = await Promise.all([
     supabaseAdmin.from("job_categories").select("id,slug,name").eq("is_active", true).order("sort_order"),
     supabaseAdmin.from("job_types").select("id,name").eq("is_active", true).order("sort_order"),
     supabaseAdmin.from("job_locations").select("id,slug,name,areas").eq("is_active", true).order("sort_order"),
-    getActivePackages().catch(() => [] as JobPackage[]),
   ]);
 
   const jobData = {

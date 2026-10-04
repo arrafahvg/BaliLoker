@@ -1,0 +1,6 @@
+# Static asset caching for the Cloudflare Worker (Workers Assets binding).
+# Required by OpenNext: hashed build output must never be re-fetched from the
+# Worker. Without this, every JS/CSS chunk a visitor loads re-enters the Worker,
+# consuming an invocation (and its KV operations) that the CDN could have served.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
