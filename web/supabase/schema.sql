@@ -519,6 +519,8 @@ create table if not exists public.events (
   organizer           text not null,
   category            text not null default 'Umum',
   event_date          date not null,
+  -- Multi-day events (migration 028). NULL = single-day event (legacy rows).
+  end_date            date,
   start_time          text not null default '',
   end_time            text not null default '',
   location            text not null,
@@ -537,6 +539,12 @@ create table if not exists public.events (
   updated_at          timestamptz not null default now()
 );
 create index if not exists idx_events_status_date on public.events(status, event_date);
+-- Multi-day support (migration 028): an end date can never precede the start.
+alter table public.events drop constraint if exists events_end_date_after_start;
+alter table public.events
+  add constraint events_end_date_after_start
+  check (end_date is null or end_date >= event_date);
+create index if not exists idx_events_status_end_date on public.events(status, end_date);
 
 -- ===========================================================================
 -- ROW LEVEL SECURITY (§44, §45 — server-side enforcement, not route hiding)
@@ -746,15 +754,15 @@ insert into public.job_categories (slug, name, icon, sort_order) values
 on conflict (slug) do nothing;
 
 insert into public.job_locations (slug, name, areas, sort_order) values
-  ('badung','Badung',array['Canggu','Seminyak','Kuta','Legian','Jimbaran','Nusa Dua','Uluwatu','Kerobokan','Berawa','Pecatu'],1),
-  ('denpasar','Denpasar',array['Sanur','Renon','Kuta','Sumerta'],2),
-  ('gianyar','Gianyar',array['Ubud','Sukawati','Tegallalang'],3),
-  ('tabanan','Tabanan',array['Tanah Lot','Soka'],4),
-  ('buleleng','Buleleng',array['Singaraja','Lovina'],5),
-  ('bangli','Bangli',array['Kintamani'],6),
-  ('jembrana','Jembrana',array['Negara','Medewi'],7),
-  ('karangasem','Karangasem',array['Amed','Candidasa'],8),
-  ('klungkung','Klungkung',array['Nusa Penida','Nusa Lembongan'],9)
+  ('badung','Badung',array['Canggu','Seminyak','Kuta','Kuta Utara','Legian','Jimbaran','Nusa Dua','Uluwatu','Kerobokan','Berawa','Pecatu','Benoa','Bukit','Umalas','Dalem','Tumbak Bayuh','Mengwi'],1),
+  ('denpasar','Denpasar',array['Sanur','Renon','Kuta','Sumerta','Denpasar Barat','Denpasar Timur','Denpasar Selatan','Denpasar Utara','Pemecut','Ketewel'],2),
+  ('gianyar','Gianyar',array['Ubud','Sukawati','Tegallalang','Payangan','Tampaksiring','Tenganan','Batuan','Blahbatuh','Kedewatan'],3),
+  ('tabanan','Tabanan',array['Tanah Lot','Soka','Jatiluwih','Sayan','Selat','Perancak'],4),
+  ('buleleng','Buleleng',array['Singaraja','Lovina','Seririt','Pemuteran','Tejakula','Sawan','Gitgit'],5),
+  ('bangli','Bangli',array['Kintamani','Bedugul','Bangli','Sukawana'],6),
+  ('jembrana','Jembrana',array['Negara','Medewi','Loloat','Pengambengan','Gilimanuk','Banyuwedang'],7),
+  ('karangasem','Karangasem',array['Amed','Candidasa','Padangbai','Mangkun','Tulamben','Seraya'],8),
+  ('klungkung','Klungkung',array['Nusa Penida','Nusa Lembongan','Nusa Ceningan','Klungkung','Kusamba','Gelgel','Tangkas'],9)
 on conflict (slug) do nothing;
 
 insert into public.system_settings (key, value) values

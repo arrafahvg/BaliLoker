@@ -77,6 +77,11 @@ export default async function SingleEventPage({ params }: EventPageProps) {
     name: event.title,
     description: event.summary || stripHtml(event.content, 200),
     startDate: event.event_date,
+    // Multi-day events (migration 028). `endDate` is only emitted when it is
+    // strictly later than `startDate`, so Google never sees a zero-length event.
+    ...(event.end_date && event.end_date !== event.event_date
+      ? { endDate: event.end_date }
+      : {}),
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: event.location.toLowerCase().includes("online")
       ? "https://schema.org/OnlineEventAttendanceMode"

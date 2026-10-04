@@ -6,16 +6,72 @@ import type { Job, Category, Location, Package } from "@/types";
 // fully reviewable without a backend.
 // ---------------------------------------------------------------------------
 
+// Location taxonomy (spec §19): 9 Bali regencies, each with its sub-areas.
+//
+// This list is the frontend fallback / review copy only — production reads the
+// `job_locations` table (see `lib/repositories/public-jobs.ts`). Any edit here
+// must be mirrored in `supabase/schema.sql`, `supabase/production-setup.sql`
+// and a migration, otherwise the two layers drift.
+//
+// Every area name is a place an employer would actually type. Existing entries
+// are never removed: `job_validation.ts` rejects a submission whose area is not
+// in this list (AREA_INVALID), so dropping one would orphan live job rows.
 export const locations: Location[] = [
-  { slug: "badung", name: "Badung", areas: ["Canggu", "Seminyak", "Kuta", "Legian", "Jimbaran", "Nusa Dua", "Uluwatu", "Kerobokan", "Berawa", "Pecatu"] },
-  { slug: "denpasar", name: "Denpasar", areas: ["Sanur", "Renon", "Kuta", "Sumerta"] },
-  { slug: "gianyar", name: "Gianyar", areas: ["Ubud", "Sukawati", "Tegallalang"] },
-  { slug: "tabanan", name: "Tabanan", areas: ["Tanah Lot", "Soka"] },
-  { slug: "buleleng", name: "Buleleng", areas: ["Singaraja", "Lovina"] },
-  { slug: "bangli", name: "Bangli", areas: ["Kintamani"] },
-  { slug: "jembrana", name: "Jembrana", areas: ["Negara", "Medewi"] },
-  { slug: "karangasem", name: "Karangasem", areas: ["Amed", "Candidasa"] },
-  { slug: "klungkung", name: "Klungkung", areas: ["Nusa Penida", "Nusa Lembongan"] },
+  {
+    slug: "badung",
+    name: "Badung",
+    areas: [
+      "Canggu", "Seminyak", "Kuta", "Kuta Utara", "Legian", "Jimbaran", "Nusa Dua",
+      "Uluwatu", "Kerobokan", "Berawa", "Pecatu", "Benoa", "Bukit", "Umalas",
+      "Dalem", "Tumbak Bayuh", "Mengwi",
+    ],
+  },
+  {
+    slug: "denpasar",
+    name: "Denpasar",
+    areas: [
+      "Sanur", "Renon", "Kuta", "Sumerta", "Denpasar Barat", "Denpasar Timur",
+      "Denpasar Selatan", "Denpasar Utara", "Pemecut", "Ketewel",
+    ],
+  },
+  {
+    slug: "gianyar",
+    name: "Gianyar",
+    areas: [
+      "Ubud", "Sukawati", "Tegallalang", "Payangan", "Tampaksiring", "Tenganan",
+      "Batuan", "Blahbatuh", "Kedewatan",
+    ],
+  },
+  {
+    slug: "tabanan",
+    name: "Tabanan",
+    areas: ["Tanah Lot", "Soka", "Jatiluwih", "Sayan", "Selat", "Perancak"],
+  },
+  {
+    slug: "buleleng",
+    name: "Buleleng",
+    areas: ["Singaraja", "Lovina", "Seririt", "Pemuteran", "Tejakula", "Sawan", "Gitgit"],
+  },
+  {
+    slug: "bangli",
+    name: "Bangli",
+    areas: ["Kintamani", "Bedugul", "Bangli", "Sukawana"],
+  },
+  {
+    slug: "jembrana",
+    name: "Jembrana",
+    areas: ["Negara", "Medewi", "Loloat", "Pengambengan", "Gilimanuk", "Banyuwedang"],
+  },
+  {
+    slug: "karangasem",
+    name: "Karangasem",
+    areas: ["Amed", "Candidasa", "Padangbai", "Mangkun", "Tulamben", "Seraya"],
+  },
+  {
+    slug: "klungkung",
+    name: "Klungkung",
+    areas: ["Nusa Penida", "Nusa Lembongan", "Nusa Ceningan", "Klungkung", "Kusamba", "Gelgel", "Tangkas"],
+  },
 ];
 
 export const categories: Category[] = [

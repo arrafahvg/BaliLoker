@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Calendar, MapPin, Building, ArrowRight, Tag, Check, Clock } from "lucide-react";
-import { formatEventDate, isEventPast } from "@/lib/events/format";
+import { formatEventDateRange, isEventPast } from "@/lib/events/format";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n/context";
 import type { PublicEvent } from "@/types/database";
@@ -21,9 +21,14 @@ const MONTHS: Record<"id" | "en", string[]> = {
 
 export default function EventCard({ event, compact = false, className }: EventCardProps) {
   const { t, lang } = useLang();
-  const dateFormatted = formatEventDate(event.event_date, lang);
+  // Multi-day events collapse to "12 – 14 Oktober 2026" (migration 028);
+  // single-day events keep the exact string they always had.
+  const dateRangeFormatted = formatEventDateRange(event.event_date, event.end_date, lang);
   const isFree = event.price_type === "free" || Number(event.price_amount) === 0;
-  const isPast = isEventPast(event.event_date);
+  // Judged by the LAST day of the run, so an event that started yesterday but
+  // finishes tomorrow still reads as "Upcoming".
+  const isPast = isEventPast(event.event_date, event.end_date);
+  const isMultiDay = Boolean(event.end_date && event.end_date !== event.event_date);
 
   // Split date into day and month for date badge
   let day = "";
@@ -37,6 +42,19 @@ export default function EventCard({ event, compact = false, className }: EventCa
     }
   } catch {
     // fallback
+  }
+
+  // For a multi-day event the badge gains a small "s/d" (sampai / until) end
+  // day, so the range is legible from the card image alone. Same month renders
+  // as "12 – 14"; a month change falls back to the full "14 Nov".
+  let endDay = "";
+  if (isMultiDay && event.end_date) {
+    const endParts = event.end_date.split("-");
+    if (endParts.length === 3) {
+      const endMonthNum = Number(endParts[1]);
+      const sameMonth = endMonthNum === Number(event.event_date.split("-")[1]);
+      endDay = sameMonth ? String(Number(endParts[2])) : `${Number(endParts[2])} ${MONTHS[lang][endMonthNum - 1] || ""}`;
+    }
   }
 
   return (
@@ -72,6 +90,13 @@ export default function EventCard({ event, compact = false, className }: EventCa
             <span className="text-lg font-black leading-tight text-foreground">
               {day}
             </span>
+            {/* Multi-day range (migration 028): the closing day sits under the
+                opening one so a 3-day fair does not read as a single date. */}
+            {endDay && (
+              <span className="text-[10px] font-semibold leading-tight text-muted-foreground">
+                {lang === "en" ? "until" : "s/d"} {endDay}
+              </span>
+            )}
           </div>
         )}
 
@@ -157,7 +182,7 @@ export default function EventCard({ event, compact = false, className }: EventCa
           <div className="flex items-center gap-2 truncate">
             <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
             <span>
-              {dateFormatted}
+              {dateRangeFormatted}
               {event.start_time ? ` · ${event.start_time}` : ""}
             </span>
           </div>

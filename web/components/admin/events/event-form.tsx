@@ -55,6 +55,9 @@ export default function EventForm({ initialEvent }: EventFormProps) {
   const [organizer, setOrganizer] = useState(initialEvent?.organizer || "");
   const [category, setCategory] = useState(initialEvent?.category || "Job Fair");
   const [eventDate, setEventDate] = useState(initialEvent?.event_date || "");
+  // Optional multi-day bound (migration 028). Empty = single-day event, so the
+  // form behaves exactly as it did before for the common case.
+  const [eventEndDate, setEventEndDate] = useState(initialEvent?.end_date || "");
   const [startTime, setStartTime] = useState(initialEvent?.start_time || "09:00 WITA");
   const [endTime, setEndTime] = useState(initialEvent?.end_time || "15:00 WITA");
   const [location, setLocation] = useState(initialEvent?.location || "");
@@ -137,6 +140,7 @@ export default function EventForm({ initialEvent }: EventFormProps) {
     setOrganizer("");
     setCategory("Job Fair");
     setEventDate("");
+    setEventEndDate("");
     setStartTime("09:00 WITA");
     setEndTime("15:00 WITA");
     setLocation("");
@@ -173,6 +177,8 @@ export default function EventForm({ initialEvent }: EventFormProps) {
       organizer,
       category,
       eventDate,
+      // Blank means "single-day event"; the action stores NULL for that.
+      eventEndDate: eventEndDate || null,
       startTime,
       endTime,
       location,
@@ -343,10 +349,42 @@ export default function EventForm({ initialEvent }: EventFormProps) {
                   type="date"
                   required
                   value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setEventDate(next);
+                    // Keep the range valid as the admin edits: an end date
+                    // earlier than the new start is impossible, so clear it and
+                    // let them re-pick. (Same rule the action and the DB
+                    // constraint enforce.)
+                    if (eventEndDate && next && eventEndDate < next) setEventEndDate("");
+                  }}
                   className="pl-9"
                 />
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="eventEndDate" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Tanggal Akhir <span className="normal-case font-normal">(opsional)</span>
+              </Label>
+              <div className="relative">
+                <Calendar className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="eventEndDate"
+                  type="date"
+                  // `min` gives the native date picker a floor; the browser also
+                  // blocks picking an earlier day. Not `required` — a single-day
+                  // event simply leaves this empty.
+                  min={eventDate || undefined}
+                  value={eventEndDate}
+                  onChange={(e) => setEventEndDate(e.target.value)}
+                  aria-describedby="eventEndDateHint"
+                  className="pl-9"
+                />
+              </div>
+              <p id="eventEndDateHint" className="text-[11px] leading-snug text-muted-foreground">
+                Isi hanya jika acara berlangsung lebih dari satu hari. Kosongkan untuk acara satu hari.
+              </p>
             </div>
 
             <div className="space-y-1.5">

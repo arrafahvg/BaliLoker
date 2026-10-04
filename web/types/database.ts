@@ -319,6 +319,12 @@ export interface EventRow {
   organizer: string;
   category: string;
   event_date: string;
+  /**
+   * Optional last day of a multi-day event (migration 028).
+   * NULL/empty = single-day event (the only shape that existed before), so
+   * every legacy row stays valid and renders exactly as it used to.
+   */
+  end_date: string | null;
   start_time: string;
   end_time: string;
   location: string;

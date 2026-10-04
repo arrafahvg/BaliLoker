@@ -2847,6 +2847,12 @@ export interface EventPayload {
   organizer: string;
   category?: string;
   eventDate: string;
+  /**
+   * Optional last day of a multi-day event (migration 028).
+   * Empty/null = single-day event. When set it must be >= `eventDate`; the same
+   * rule is enforced by a DB check constraint as a second line of defence.
+   */
+  eventEndDate?: string | null;
   startTime?: string;
   endTime?: string;
   location: string;
@@ -2874,6 +2880,9 @@ export async function saveEventAction(
   const title = (payload.title || "").trim();
   const organizer = (payload.organizer || "").trim();
   const eventDate = (payload.eventDate || "").trim();
+  // Optional multi-day end date (migration 028). Blank = single-day event,
+  // which is exactly how every event created before the migration reads.
+  const eventEndDateRaw = (payload.eventEndDate || "").trim();
   const location = (payload.location || "").trim();
   // Optional Maps link: accept http(s) URLs only; anything else is stored as
   // empty (no button) rather than a broken/harmful link.
@@ -2893,6 +2902,17 @@ export async function saveEventAction(
   if (!title) return { error: "Judul acara wajib diisi." };
   if (!organizer) return { error: "Penyelenggara acara wajib diisi." };
   if (!eventDate) return { error: "Tanggal acara wajib diisi." };
+  // Only accept a syntactically valid YYYY-MM-DD; anything else is dropped so a
+  // malformed value can never reach Postgres and abort the whole insert with a
+  // raw driver error instead of a readable message.
+  const isIsoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+  const eventEndDate = eventEndDateRaw && isIsoDate(eventEndDateRaw) ? eventEndDateRaw : null;
+  if (eventEndDateRaw && !eventEndDate) {
+    return { error: "Tanggal akhir acara tidak valid." };
+  }
+  if (eventEndDate && eventEndDate < eventDate) {
+    return { error: "Tanggal akhir acara tidak boleh lebih awal dari tanggal mulai." };
+  }
   if (!location) return { error: "Lokasi acara wajib diisi." };
   if (!rich.ok) {
     return {
@@ -2928,6 +2948,8 @@ export async function saveEventAction(
         organizer,
         category: (payload.category || "Umum").trim(),
         event_date: eventDate,
+        // Multi-day bound; NULL for a single-day event (migration 028).
+        end_date: eventEndDate,
         start_time: (payload.startTime || "").trim(),
         end_time: (payload.endTime || "").trim(),
         location,
@@ -2944,24 +2966,27 @@ export async function saveEventAction(
         created_at: now,
         updated_at: now,
       };
-      // Pre-migration fallback: retry without maps_url when the column does
-      // not exist yet (migration 024 not applied on that DB).
+      // The two optional columns (`maps_url`, migration 024 and `end_date`,
+      // migration 028) are added in stages so a database that has not run those
+      // migrations yet can still save an event instead of failing the whole
+      // form. Each retry drops one more optional column.
       let data: { id: string; slug: string } | null = null;
-      let insertError: { message?: string } | null = null;
-      {
-        const first = await supabaseAdmin
-          .from("events")
-          .insert({ ...baseRow, maps_url: mapsUrl })
-          .select("id, slug")
-          .single();
-        data = first.data as { id: string; slug: string } | null;
-        insertError = first.error;
-        if (insertError && /maps_url/i.test(insertError.message || "")) {
-          const retry = await supabaseAdmin.from("events").insert(baseRow).select("id, slug").single();
-          data = retry.data as { id: string; slug: string } | null;
-          insertError = retry.error;
+        let insertError: { message?: string } | null = null;
+        for (const omit of ["", "maps_url", "maps_url|end_date"] as const) {
+          const row: Record<string, unknown> = { ...baseRow };
+          if (omit !== "maps_url") row.maps_url = mapsUrl;
+          if (omit !== "maps_url|end_date") row.end_date = eventEndDate;
+
+          const attempt = await supabaseAdmin.from("events").insert(row).select("id, slug").single();
+          data = attempt.data as { id: string; slug: string } | null;
+          insertError = attempt.error;
+          if (!insertError) break;
+
+          // Only retry when the failure is a missing column; a genuine
+          // constraint/permission error must surface to the admin as-is.
+          const msg = insertError.message || "";
+          if (!/column .*\.(maps_url|end_date)|PGRST204|schema cache/i.test(msg)) break;
         }
-      }
 
       if (insertError || !data) {
         return { error: `Gagal menambahkan acara: ${insertError?.message || "Unknown error"}` };
@@ -3000,6 +3025,8 @@ export async function saveEventAction(
         organizer,
         category: (payload.category || "Umum").trim(),
         event_date: eventDate,
+        // Multi-day bound; NULL for a single-day event (migration 028).
+        end_date: eventEndDate,
         start_time: (payload.startTime || "").trim(),
         end_time: (payload.endTime || "").trim(),
         location,
@@ -3015,19 +3042,19 @@ export async function saveEventAction(
         featured: Boolean(payload.featured),
         updated_at: now,
       };
-      // Pre-migration fallback: retry without maps_url when the column does
-      // not exist yet (migration 024 not applied on that DB).
+      // Same staged optional-column fallback as the insert path above.
       let updateError: { message: string } | null = null;
-      {
-        const first = await supabaseAdmin
-          .from("events")
-          .update({ ...basePatch, maps_url: mapsUrl })
-          .eq("id", id);
-        updateError = first.error;
-        if (updateError && /maps_url/i.test(updateError.message || "")) {
-          const retry = await supabaseAdmin.from("events").update(basePatch).eq("id", id);
-          updateError = retry.error;
-        }
+      for (const omit of ["", "maps_url", "maps_url|end_date"] as const) {
+        const patch: Record<string, unknown> = { ...basePatch };
+        if (omit !== "maps_url") patch.maps_url = mapsUrl;
+        if (omit !== "maps_url|end_date") patch.end_date = eventEndDate;
+
+        const attempt = await supabaseAdmin.from("events").update(patch).eq("id", id);
+        updateError = attempt.error as { message: string } | null;
+        if (!updateError) break;
+
+        const msg = updateError.message || "";
+        if (!/column .*\.(maps_url|end_date)|PGRST204|schema cache/i.test(msg)) break;
       }
 
       if (updateError) {

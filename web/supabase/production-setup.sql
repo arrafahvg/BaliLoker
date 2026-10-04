@@ -23,6 +23,9 @@
 --   web/supabase/migrations/023_events.sql        (community events hub + public read RLS)
 --   web/supabase/migrations/024_event_maps_url.sql (optional Google Maps link per event)
 --   web/supabase/migrations/025_job_extra_titles.sql (multi-role titles + rebuilt search vector)
+--   web/supabase/migrations/026_job_multiple_categories.sql (multiple categories per job)
+--   web/supabase/migrations/027_location_areas_enrichment.sql (enriched regency sub-area lists)
+--   web/supabase/migrations/028_event_end_date.sql  (optional multi-day event end date)
 --
 -- After running, still do the NON-SQL steps:
 --   1) Authentication > Users > Add user (your admin email/password) to create the
@@ -198,6 +201,7 @@ create table if not exists public.jobs (
   -- Job content (§10)
   title             text not null,
   category_id       uuid not null references public.job_categories(id),
+  category_slugs    text[] not null default '{}',
   type_id           uuid not null references public.job_types(id),
   description       text not null,
   responsibilities  text[] not null default '{}',
@@ -554,6 +558,8 @@ create table if not exists public.events (
   organizer           text not null,
   category            text not null default 'Umum',
   event_date          date not null,
+  -- Multi-day events (migration 028). NULL = single-day event (legacy rows).
+  end_date            date,
   start_time          text not null default '',
   end_time            text not null default '',
   location            text not null,
@@ -572,6 +578,12 @@ create table if not exists public.events (
   updated_at          timestamptz not null default now()
 );
 create index if not exists idx_events_status_date on public.events(status, event_date);
+-- Multi-day support (migration 028): an end date can never precede the start.
+alter table public.events drop constraint if exists events_end_date_after_start;
+alter table public.events
+  add constraint events_end_date_after_start
+  check (end_date is null or end_date >= event_date);
+create index if not exists idx_events_status_end_date on public.events(status, end_date);
 
 -- ===========================================================================
 -- ROW LEVEL SECURITY (§44, §45 — server-side enforcement, not route hiding)
@@ -781,15 +793,15 @@ insert into public.job_categories (slug, name, icon, sort_order) values
 on conflict (slug) do nothing;
 
 insert into public.job_locations (slug, name, areas, sort_order) values
-  ('badung','Badung',array['Canggu','Seminyak','Kuta','Legian','Jimbaran','Nusa Dua','Uluwatu','Kerobokan','Berawa','Pecatu'],1),
-  ('denpasar','Denpasar',array['Sanur','Renon','Kuta','Sumerta'],2),
-  ('gianyar','Gianyar',array['Ubud','Sukawati','Tegallalang'],3),
-  ('tabanan','Tabanan',array['Tanah Lot','Soka'],4),
-  ('buleleng','Buleleng',array['Singaraja','Lovina'],5),
-  ('bangli','Bangli',array['Kintamani'],6),
-  ('jembrana','Jembrana',array['Negara','Medewi'],7),
-  ('karangasem','Karangasem',array['Amed','Candidasa'],8),
-  ('klungkung','Klungkung',array['Nusa Penida','Nusa Lembongan'],9)
+  ('badung','Badung',array['Canggu','Seminyak','Kuta','Kuta Utara','Legian','Jimbaran','Nusa Dua','Uluwatu','Kerobokan','Berawa','Pecatu','Benoa','Bukit','Umalas','Dalem','Tumbak Bayuh','Mengwi'],1),
+  ('denpasar','Denpasar',array['Sanur','Renon','Kuta','Sumerta','Denpasar Barat','Denpasar Timur','Denpasar Selatan','Denpasar Utara','Pemecut','Ketewel'],2),
+  ('gianyar','Gianyar',array['Ubud','Sukawati','Tegallalang','Payangan','Tampaksiring','Tenganan','Batuan','Blahbatuh','Kedewatan'],3),
+  ('tabanan','Tabanan',array['Tanah Lot','Soka','Jatiluwih','Sayan','Selat','Perancak'],4),
+  ('buleleng','Buleleng',array['Singaraja','Lovina','Seririt','Pemuteran','Tejakula','Sawan','Gitgit'],5),
+  ('bangli','Bangli',array['Kintamani','Bedugul','Bangli','Sukawana'],6),
+  ('jembrana','Jembrana',array['Negara','Medewi','Loloat','Pengambengan','Gilimanuk','Banyuwedang'],7),
+  ('karangasem','Karangasem',array['Amed','Candidasa','Padangbai','Mangkun','Tulamben','Seraya'],8),
+  ('klungkung','Klungkung',array['Nusa Penida','Nusa Lembongan','Nusa Ceningan','Klungkung','Kusamba','Gelgel','Tangkas'],9)
 on conflict (slug) do nothing;
 
 insert into public.system_settings (key, value) values
@@ -1309,3 +1321,126 @@ alter table public.jobs
   ) stored;
 
 create index if not exists idx_jobs_search on public.jobs using gin(search_vector);
+
+/* ========================== migrations/026_job_multiple_categories.sql ========================== */
+-- ============================================================================
+-- 026: Multiple categories per job. `category_id` remains the primary/legacy
+-- category; `category_slugs` stores the complete selected set.
+-- ============================================================================
+alter table public.jobs
+  add column if not exists category_slugs text[] not null default '{}';
+
+update public.jobs
+set category_slugs = array(
+  select jc.slug
+  from public.job_categories as jc
+  where jc.id = jobs.category_id
+)
+where coalesce(array_length(category_slugs, 1), 0) = 0;
+
+do $$ begin
+  alter table public.jobs
+    add constraint jobs_category_slugs_max check (coalesce(array_length(category_slugs, 1), 0) <= 20);
+exception when duplicate_object then null; end $$;
+
+create index if not exists idx_jobs_category_slugs on public.jobs using gin (category_slugs);
+
+/* ========================== migrations/027_location_areas_enrichment.sql ========================== */
+-- ===========================================================================
+-- 027 — Enrich the Bali location taxonomy (spec §19)
+-- ===========================================================================
+-- The nine regencies shipped with a very thin sub-area list (Badung had 10,
+-- Tabanan only 2), so employers posting for e.g. Benoa, Bukit, Kedewatan or
+-- Nusa Ceningan had no matching option in the cascading select and the job
+-- could only be tagged at regency level.
+--
+-- This migration is a MERGE, not a replace: every existing area is kept and the
+-- new ones appended. Two reasons:
+--   1. `job_validation.ts` rejects a submission whose `area` is not in the
+--      regency's `areas` (AREA_INVALID) — dropping an area would orphan live
+--      job rows and block re-submission from the manage dashboard.
+--   2. Admins edit these lists by hand at /admin/locations; their additions
+--      are data, not seed, and must survive a migration run.
+--
+-- Idempotent: re-running only appends areas that are still missing.
+-- ===========================================================================
+
+-- Append the missing areas to each regency, preserving the original order and
+-- the order of any areas an admin added later.
+with seed (slug, areas) as (
+  values
+    ('badung',      array['Canggu','Seminyak','Kuta','Kuta Utara','Legian','Jimbaran','Nusa Dua','Uluwatu','Kerobokan','Berawa','Pecatu','Benoa','Bukit','Umalas','Dalem','Tumbak Bayuh','Mengwi']),
+    ('denpasar',    array['Sanur','Renon','Kuta','Sumerta','Denpasar Barat','Denpasar Timur','Denpasar Selatan','Denpasar Utara','Pemecut','Ketewel']),
+    ('gianyar',     array['Ubud','Sukawati','Tegallalang','Payangan','Tampaksiring','Tenganan','Batuan','Blahbatuh','Kedewatan']),
+    ('tabanan',     array['Tanah Lot','Soka','Jatiluwih','Sayan','Selat','Perancak']),
+    ('buleleng',    array['Singaraja','Lovina','Seririt','Pemuteran','Tejakula','Sawan','Gitgit']),
+    ('bangli',      array['Kintamani','Bedugul','Bangli','Sukawana']),
+    ('jembrana',    array['Negara','Medewi','Loloat','Pengambengan','Gilimanuk','Banyuwedang']),
+    ('karangasem',  array['Amed','Candidasa','Padangbai','Mangkun','Tulamben','Seraya']),
+    ('klungkung',   array['Nusa Penida','Nusa Lembongan','Nusa Ceningan','Klungkung','Kusamba','Gelgel','Tangkas'])
+)
+update public.job_locations as l
+set areas = merged.areas
+from (
+  select
+    l2.slug,
+    -- existing areas first (in order), then any seed area not already present
+    coalesce(
+      (
+        select array_agg(a order by first_seen)
+        from (
+          select
+            a,
+            min(ord) as first_seen
+          from (
+            select unnest(l2.areas) as a, generate_series(1, coalesce(array_length(l2.areas, 1), 0)) as ord
+            union all
+            select unnest(s2.areas) as a, generate_series(1, coalesce(array_length(s2.areas, 1), 0)) + 10000 as ord
+          ) all_areas
+          group by a
+        ) deduped
+      ),
+      '{}'
+    ) as areas
+  from public.job_locations l2
+  join seed s2 on s2.slug = l2.slug
+) as merged
+where l.slug = merged.slug
+  and l.areas is distinct from merged.areas;
+
+/* ========================== migrations/028_event_end_date.sql ========================== */
+-- ===========================================================================
+-- 028 — Events: optional end date (multi-day events)
+-- ===========================================================================
+-- `events.event_date` is a single `date`, so a three-day job fair could only be
+-- described in the free-text `content`. `end_date` adds the second bound:
+--
+--   end_date IS NULL  -> single-day event (exactly the old behaviour)
+--   end_date = event_date -> also single-day, explicitly stated by the admin
+--   end_date > event_date -> runs over several days
+--
+-- NULL rather than a default so the millions of single-day rows keep working
+-- untouched and the UI has an unambiguous "no end date" state to render.
+--
+-- A check constraint enforces the invariant the form also validates: an end
+-- date can never precede the start date.
+--
+-- Idempotent: safe to re-run; mirrors schema.sql / production-setup.sql.
+-- ===========================================================================
+
+alter table public.events
+  add column if not exists end_date date;
+
+-- Drop and recreate so the constraint is added exactly once even when the
+-- migration is re-run (Postgres has no "add constraint if not exists").
+alter table public.events
+  drop constraint if exists events_end_date_after_start;
+
+alter table public.events
+  add constraint events_end_date_after_start
+  check (end_date is null or end_date >= event_date);
+
+-- The "is this event still running / already past" badge compares against
+-- COALESCE(end_date, event_date); without an index this stays a seq scan on
+-- the (small) events table, but the index keeps it cheap if the table grows.
+create index if not exists idx_events_status_end_date on public.events(status, end_date);

@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { RichHtml } from "@/components/ui/rich-html";
-import { formatEventDate, isRichHtml } from "@/lib/events/format";
+import { formatEventDate, formatEventDateRange, isRichHtml } from "@/lib/events/format";
 import { useLang } from "@/lib/i18n/context";
 import type { PublicEvent } from "@/types/database";
 
@@ -35,6 +35,12 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
   const [copied, setCopied] = useState(false);
 
   const formattedDate = formatEventDate(event.event_date, lang);
+  // Multi-day events read "12 – 14 Oktober 2026" (migration 028); a
+  // single-day event falls back to the plain formatted start date.
+  const isMultiDay = Boolean(event.end_date && event.end_date !== event.event_date);
+  const formattedDateRange = isMultiDay
+    ? formatEventDateRange(event.event_date, event.end_date, lang)
+    : formattedDate;
   const isFree = event.price_type === "free" || Number(event.price_amount) === 0;
 
   const currentUrl = typeof window !== "undefined" ? window.location.href : "";
@@ -54,7 +60,8 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
   const waShareUrl = `https://wa.me/?text=${encodeURIComponent(
     t("event_share_msg")
       .replace("{title}", event.title)
-      .replace("{date}", formattedDate)
+      // The range string, so a multi-day event is shared with both bounds.
+      .replace("{date}", isMultiDay ? formattedDateRange : formattedDate)
       .replace("{location}", event.location)
       .replace("{url}", currentUrl)
   )}`;
@@ -109,7 +116,7 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
           </div>
           <div className="flex items-center gap-1.5">
             <Calendar className="h-4 w-4 text-primary shrink-0" />
-            <span>{formattedDate}</span>
+            <span>{formattedDateRange}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <MapPin className="h-4 w-4 text-primary shrink-0" />
@@ -264,7 +271,14 @@ export default function EventDetailView({ event }: EventDetailViewProps) {
                 <Calendar className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                 <div>
                   <span className="font-semibold text-foreground block">{t("event_date_label")}</span>
-                  <span className="text-muted-foreground">{formattedDate}</span>
+                  <span className="text-muted-foreground">{formattedDateRange}</span>
+                  {/* Multi-day events get an explicit "until" line so the closing
+                      day is unambiguous even though the header shows a range. */}
+                  {isMultiDay && (
+                    <span className="block text-xs text-muted-foreground">
+                      {lang === "en" ? "until" : "sampai"} {formatEventDate(event.end_date!, lang)}
+                    </span>
+                  )}
                 </div>
               </div>
 

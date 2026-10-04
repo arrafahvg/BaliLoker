@@ -23,7 +23,7 @@ import {
   deleteEventAction,
   toggleEventStatusAction,
 } from "@/app/admin/(dashboard)/actions";
-import { formatEventDate, getBaliTodayString } from "@/lib/events/format";
+import { formatEventDateRange, getBaliTodayString } from "@/lib/events/format";
 import type { EventRow, EventStatus } from "@/types/database";
 
 interface EventsTableProps {
@@ -48,10 +48,13 @@ export default function EventsTable({ initialEvents }: EventsTableProps) {
     if (!matchesSearch) return false;
 
     if (statusFilter === "upcoming") {
-      return ev.status === "PUBLISHED" && ev.event_date >= today;
+      // An event counts as upcoming while ANY of its days are still ahead, so a
+      // multi-day run (migration 028) stays in "upcoming" until its LAST day
+      // has passed — `>= today` on the closing date keeps a same-day event here.
+      return ev.status === "PUBLISHED" && (ev.end_date || ev.event_date) >= today;
     }
     if (statusFilter === "past") {
-      return ev.event_date < today;
+      return (ev.end_date || ev.event_date) < today;
     }
     if (statusFilter === "draft") {
       return ev.status === "DRAFT";
@@ -229,7 +232,7 @@ export default function EventsTable({ initialEvents }: EventsTableProps) {
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredEvents.map((ev) => {
-                  const isPast = ev.event_date < today;
+                  const isPast = (ev.end_date || ev.event_date) < today;
                   const isLoading = loadingId === ev.id;
 
                   return (
@@ -279,7 +282,7 @@ export default function EventsTable({ initialEvents }: EventsTableProps) {
                       {/* Date & Time */}
                       <td className="px-4 py-3.5 align-middle whitespace-nowrap">
                         <div className="font-medium text-xs text-foreground">
-                          {formatEventDate(ev.event_date, "id")}
+                          {formatEventDateRange(ev.event_date, ev.end_date, "id")}
                         </div>
                         <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                           <Clock className="h-3 w-3" />
