@@ -586,6 +586,19 @@ export async function removeJob(_: JobManagementResult, formData: FormData): Pro
   return { success: "Job removed." };
 }
 
+/**
+ * Job statuses that extendJobExpiration may act on.
+ *
+ * PUBLISHED - ordinary extension: the window grows from its current end.
+ * EXPIRED  - revival: the listing is past publication_end, so extending it in
+ *            place would still yield a past date and the public RLS policy
+ *            would keep it hidden. The action therefore restarts the window at
+ *            now + days and flips the status back to PUBLISHED.
+ * REMOVED is deliberately excluded: an archived job is a historical record and
+ * reviving it would resurrect a listing the owner already retired.
+ */
+const REVIVABLE_STATUSES = ["PUBLISHED", "EXPIRED"];
+
 export async function extendJobExpiration(_: JobManagementResult, formData: FormData): Promise<JobManagementResult> {
   const admin = await requireAdmin("jobs");
   const jobId = String(formData.get("jobId") ?? "").trim();
@@ -595,15 +608,20 @@ export async function extendJobExpiration(_: JobManagementResult, formData: Form
 
   const { data: job, error: jobError } = await supabaseAdmin
     .from("jobs")
-    .select("id, status, publication_end, featured_end")
+    .select("id, status, slug, publication_start, publication_end, featured_end")
     .eq("id", jobId)
-    .eq("status", "PUBLISHED")
+    .in("status", REVIVABLE_STATUSES)
     .maybeSingle();
   if (jobError) return { error: "Unable to load this job." };
-  if (!job) return { error: "Only published jobs can be extended." };
+  if (!job) {
+    return {
+      error:
+        "Only published or expired jobs can be extended. A removed job cannot be brought back - create it again instead.",
+    };
+  }
 
   const currentEnd = job.publication_end ? new Date(job.publication_end) : new Date();
-  const newEnd = new Date(currentEnd);
+  let newEnd = new Date(currentEnd);
   newEnd.setUTCDate(newEnd.getUTCDate() + days);
 
   // Featured window. When the window is still open we extend it from where it
@@ -616,15 +634,36 @@ export async function extendJobExpiration(_: JobManagementResult, formData: Form
   if (job.featured_end) {
     const now = new Date();
     const currentFeaturedEnd = new Date(job.featured_end);
-    const base = currentFeaturedEnd > now ? currentFeaturedEnd : now;
-    const extendedFeatured = new Date(base);
+    const featuredBase = currentFeaturedEnd > now ? currentFeaturedEnd : now;
+    const extendedFeatured = new Date(featuredBase);
     extendedFeatured.setUTCDate(extendedFeatured.getUTCDate() + days);
     newFeaturedEnd = extendedFeatured.toISOString();
   }
 
+  // An EXPIRED job is REVIVED rather than merely extended: its publication_end is
+  // already in the past, so extending from it would still yield a past date and
+  // the public RLS policy (status = PUBLISHED and publication_end > now()) would
+  // keep it hidden. So for a non-PUBLISHED job the window restarts at now + days
+  // and the status flips back to PUBLISHED. A PUBLISHED job keeps the existing
+  // extend-from-current-end behaviour.
+  //
+  // A revival also re-bases publication_start to now. That is deliberate: the public
+  // listing orders by publication_start DESC, so without it a revived job would
+  // reappear buried at the bottom of /jobs and its "posted N days ago" label
+  // would still read 90+. created_at is untouched, so the original submission
+  // record is preserved, and the previous publication_start is written to the
+  // audit log below.
+  const reviving = job.status !== "PUBLISHED";
+  const base = reviving ? new Date() : currentEnd;
+  const revivedEnd = new Date(base);
+  revivedEnd.setUTCDate(revivedEnd.getUTCDate() + days);
+  newEnd = revivedEnd;
+
   const { error: updateError } = await supabaseAdmin
     .from("jobs")
     .update({
+      status: "PUBLISHED",
+      publication_start: reviving ? new Date().toISOString() : undefined,
       publication_end: newEnd.toISOString(),
       featured_end: newFeaturedEnd,
       updated_at: new Date().toISOString(),
@@ -637,13 +676,27 @@ export async function extendJobExpiration(_: JobManagementResult, formData: Form
     action: "EXTEND",
     entity: "job",
     entity_id: jobId,
-    previous_value: { publication_end: job.publication_end, featured_end: job.featured_end },
-    new_value: { publication_end: newEnd.toISOString(), featured_end: newFeaturedEnd },
+    previous_value: {
+      status: job.status,
+      publication_start: job.publication_start,
+      publication_end: job.publication_end,
+      featured_end: job.featured_end,
+    },
+    new_value: {
+      status: "PUBLISHED",
+      publication_end: newEnd.toISOString(),
+      featured_end: newFeaturedEnd,
+    },
   });
   revalidatePath("/");
   revalidatePath("/jobs");
+  if (job.slug) revalidatePath(`/jobs/${job.slug}`);
   revalidatePath("/admin/jobs");
-  return { success: `Job extended by ${days} days.` };
+  return {
+    success: reviving
+      ? `Job revived and republished for ${days} days.`
+      : `Job extended by ${days} days.`,
+  };
 }
 
 /* ──────────────────────────────────────────────────────────────

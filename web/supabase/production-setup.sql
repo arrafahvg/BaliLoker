@@ -28,6 +28,7 @@
 --   web/supabase/migrations/028_event_end_date.sql  (optional multi-day event end date)
 --   web/supabase/migrations/029_categories_enrichment.sql (bilingual names, 12 new Bali categories, drop internship + remote)
 --   web/supabase/migrations/030_package_duration_90.sql   (packages run 90 days + grandfather live jobs)
+--   web/supabase/migrations/031_faq_duration_copy.sql     (fix stale 30-day FAQ copy)
 --
 -- After running, still do the NON-SQL steps:
 --   1) Authentication > Users > Add user (your admin email/password) to create the
@@ -839,8 +840,8 @@ values
    '[{"title":"1. Data We Collect","body":["From employers: company name, job description, salary range, contact name/email/phone, company website/Instagram, and optional logo.","From job seekers: no personal data is required — no registration, no account. Applications go directly to the employer (WhatsApp/email) and never pass through our servers.","Limited technical data: IP address (for spam rate-limiting) and any job reports you submit."]},{"title":"2. Payments","body":["Payments are processed by Midtrans (a third-party payment provider). We never store your card numbers or payment credentials — only the transaction status and order ID."]},{"title":"3. How Data Is Used","body":["Employer contact details are shown on the listing so job seekers can apply, and are used by administrators to verify listings.","We do not sell or share personal data with third parties for marketing."]},{"title":"4. Storage & Retention","body":["Closed listings remain visible on the public site for 90 days, then are archived. Transaction data is retained for bookkeeping and payment reconciliation.","You may request deletion of company contact data by contacting us."]},{"title":"5. Security","body":["Admin access is protected by authentication and role restrictions. All connections are encrypted (HTTPS). Job management links use unguessable random tokens."]},{"title":"6. Your Rights & Contact","body":["You may request access to, correction of, or deletion of your personal data by contacting us via the Contact page."]}]',
    true),
   ('faq', 'Pertanyaan Umum', 'FAQ',
-   '[{"title":"Apakah BaliKerja gratis?","body":["Ya, 100% gratis untuk pencari kerja — tanpa registrasi, tanpa akun. Anda langsung melamar ke pemberi kerja via WhatsApp atau email."]},{"title":"Berapa biaya pasang lowongan?","body":["Paket dimulai dari Rp5.000 dengan masa tayang 30 hari. Ada juga paket unggulan untuk visibilitas lebih. Lihat semua paket di halaman Pasang Lowongan."]},{"title":"Berapa lama lowongan tayang?","body":["Setelah disetujui admin, lowongan tayang sesuai durasi paket (umumnya 30 hari). Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan tetap dapat dilihat di halaman detailnya hingga 90 hari."]},{"title":"Apakah dana dikembalikan jika lowongan ditolak?","body":["Ya. Jika admin menolak lowongan Anda, pembayaran dikembalikan penuh secara otomatis ke metode pembayaran asli. Jika lowongan disetujui dan tayang, biaya tidak dapat dikembalikan."]},{"title":"Kapan lowongan saya ditayangkan?","body":["Admin meninjau setiap lowongan yang dibayar, umumnya dalam hitungan jam setelah pembayaran. Anda bisa memantau statusnya kapan pun lewat tautan pengelolaan yang Anda terima setelah memasang lowongan."]},{"title":"Bagaimana saya tahu lowongan ini asli?","body":["Semua lowongan ditinjau admin sebelum tayang, dan lowongan yang melanggar aturan ditolak. Tetap gunakan kehati-hatian: pemberi kerja sungguhan tidak akan meminta Anda membayar untuk melamar. Gunakan tombol \"Lapor\" jika menemukan lowongan mencurigakan."]},{"title":"Saya kehilangan tautan pengelolaan, bagaimana?","body":["Hubungi kami melalui halaman Kontak dengan menyertakan email dan nomor telepon yang Anda gunakan saat memasang lowongan, serta judul lowongannya."]}]',
-   '[{"title":"Is BaliKerja free?","body":["Yes, 100% free for job seekers — no registration, no account. You apply directly to the employer via WhatsApp or email."]},{"title":"How much does it cost to post a job?","body":["Packages start from IDR 5,000 with a 30-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page."]},{"title":"How long is a job listed?","body":["After admin approval, the listing runs for the package duration (usually 30 days). When the window ends, the listing is marked \"Closed\" and stays viewable on its detail page for 90 days."]},{"title":"Do I get a refund if my job is rejected?","body":["Yes. If an administrator rejects your listing, the payment is automatically refunded in full to the original payment method. Once approved and published, the fee is non-refundable."]},{"title":"When will my job go live?","body":["Admins review every paid listing, usually within hours of payment. You can track the status any time via the management link you received when posting."]},{"title":"How do I know a job is legitimate?","body":["Every listing is reviewed by an administrator before it goes live, and rule-breaking listings are rejected. Still, be careful: a real employer will never ask you to pay to apply. Use the \"Report\" button if a listing looks suspicious."]},{"title":"I lost my management link — what now?","body":["Contact us via the Contact page with the email and phone number you used when posting, plus the job title."]}]',
+   '[{"title":"Apakah BaliKerja gratis?","body":["Ya, 100% gratis untuk pencari kerja — tanpa registrasi, tanpa akun. Anda langsung melamar ke pemberi kerja via WhatsApp atau email."]},{"title":"Berapa biaya pasang lowongan?","body":["Paket dimulai dari Rp5.000 dengan masa tayang 90 hari. Ada juga paket unggulan untuk visibilitas lebih. Lihat semua paket di halaman Pasang Lowongan."]},{"title":"Berapa lama lowongan tayang?","body":["Setelah disetujui admin, lowongan tayang sesuai durasi paket (umumnya 90 hari). Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan tetap dapat dilihat di halaman detailnya hingga 90 hari."]},{"title":"Apakah dana dikembalikan jika lowongan ditolak?","body":["Ya. Jika admin menolak lowongan Anda, pembayaran dikembalikan penuh secara otomatis ke metode pembayaran asli. Jika lowongan disetujui dan tayang, biaya tidak dapat dikembalikan."]},{"title":"Kapan lowongan saya ditayangkan?","body":["Admin meninjau setiap lowongan yang dibayar, umumnya dalam hitungan jam setelah pembayaran. Anda bisa memantau statusnya kapan pun lewat tautan pengelolaan yang Anda terima setelah memasang lowongan."]},{"title":"Bagaimana saya tahu lowongan ini asli?","body":["Semua lowongan ditinjau admin sebelum tayang, dan lowongan yang melanggar aturan ditolak. Tetap gunakan kehati-hatian: pemberi kerja sungguhan tidak akan meminta Anda membayar untuk melamar. Gunakan tombol \"Lapor\" jika menemukan lowongan mencurigakan."]},{"title":"Saya kehilangan tautan pengelolaan, bagaimana?","body":["Hubungi kami melalui halaman Kontak dengan menyertakan email dan nomor telepon yang Anda gunakan saat memasang lowongan, serta judul lowongannya."]}]',
+   '[{"title":"Is BaliKerja free?","body":["Yes, 100% free for job seekers — no registration, no account. You apply directly to the employer via WhatsApp or email."]},{"title":"How much does it cost to post a job?","body":["Packages start from IDR 5,000 with a 30-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page."]},{"title":"How long is a job listed?","body":["After admin approval, the listing runs for the package duration (usually 90 days). When the window ends, the listing is marked \"Closed\" and stays viewable on its detail page for 90 days."]},{"title":"Do I get a refund if my job is rejected?","body":["Yes. If an administrator rejects your listing, the payment is automatically refunded in full to the original payment method. Once approved and published, the fee is non-refundable."]},{"title":"When will my job go live?","body":["Admins review every paid listing, usually within hours of payment. You can track the status any time via the management link you received when posting."]},{"title":"How do I know a job is legitimate?","body":["Every listing is reviewed by an administrator before it goes live, and rule-breaking listings are rejected. Still, be careful: a real employer will never ask you to pay to apply. Use the \"Report\" button if a listing looks suspicious."]},{"title":"I lost my management link — what now?","body":["Contact us via the Contact page with the email and phone number you used when posting, plus the job title."]}]',
    true)
 on conflict (slug) do nothing;
 
@@ -1687,3 +1688,49 @@ where status = 'PUBLISHED'
   and publication_start is not null
   and publication_end is not null
   and publication_end <= publication_start + interval '31 days';
+
+/* ========================== migrations/031_faq_duration_copy.sql ========================== */
+-- ===========================================================================
+-- 031 - Correct the listing duration in the published FAQ
+-- ===========================================================================
+-- Migration 030 moved every package from 30 to 90 days, which left three places
+-- still promising employers 30:
+--
+--   1. The Midtrans payment description (midtrans_description_paragraph.txt,
+--      updated in the repo) - the text Midtrans shows a buyer at checkout.
+--   2. The built-in fallback FAQ (components/legal/legal-view.tsx, updated in
+--      the repo) - only rendered when the cms_pages row is missing.
+--   3. The LIVE cms_pages row for the faq page, which is what /faq actually
+--      renders. This one cannot be fixed by editing a seed: the legal seed uses
+--      on-conflict-do-nothing precisely so admin-edited content is never
+--      overwritten, so re-seeding would have left the stale 30-day copy live.
+--      Hence this targeted update of just the duration sentences.
+--
+-- Only those exact sentences are rewritten. If an admin edited the FAQ around
+-- them, the surrounding text is preserved; if they replaced those exact
+-- sentences with something else the row is left untouched (replace is a no-op).
+-- body_en is corrected the same way.
+--
+-- Idempotent: after the first run both patterns already say 90 days, so a
+-- re-run matches nothing.
+-- ===========================================================================
+
+update public.cms_pages
+set body_id = replace(body_id,
+      'Paket dimulai dari Rp5.000 dengan masa tayang 30 hari.',
+      'Paket dimulai dari Rp5.000 dengan masa tayang 90 hari.'),
+    body_id = replace(body_id,
+      'lowongan tayang sesuai durasi paket (umumnya 30 hari).',
+      'lowongan tayang sesuai durasi paket (umumnya 90 hari).'),
+    body_en = replace(body_en,
+      'Packages are available at a cheap price with a 30-day listing window.',
+      'Packages are available at a cheap price with a 90-day listing window.'),
+    body_en = replace(body_en,
+      'the listing runs for the package duration (usually 30 days).',
+      'the listing runs for the package duration (usually 90 days).'),
+    updated_at = now()
+where slug = 'faq'
+  and (body_id like '%tayang 30 hari%'
+       or body_en like '%30-day listing window%'
+       or body_id like '%umumnya 30 hari%'
+       or body_en like '%usually 30 days%');

@@ -272,13 +272,13 @@ export const FAQ_ID: Section[] = [
   {
     title: "Berapa biaya pasang lowongan?",
     body: [
-      "Paket tersedia dengan harga murah dan masa tayang 30 hari. Ada juga paket unggulan untuk visibilitas lebih. Lihat semua paket di halaman Pasang Lowongan.",
+      "Paket tersedia dengan harga murah dan masa tayang 90 hari. Ada juga paket unggulan untuk visibilitas lebih. Lihat semua paket di halaman Pasang Lowongan.",
     ],
   },
   {
     title: "Berapa lama lowongan tayang?",
     body: [
-      "Setelah disetujui admin, lowongan tayang sesuai durasi paket (umumnya 30 hari). Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan tetap dapat dilihat di halaman detailnya hingga 90 hari.",
+      "Setelah disetujui admin, lowongan tayang sesuai durasi paket (umumnya 90 hari). Setelah masa tayang berakhir, lowongan ditandai \"Ditutup\" dan tetap dapat dilihat di halaman detailnya hingga 90 hari.",
     ],
   },
   {
@@ -317,13 +317,13 @@ export const FAQ_EN: Section[] = [
   {
     title: "How much does it cost to post a job?",
     body: [
-      "Packages are available at a cheap price with a 30-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page.",
+      "Packages are available at a cheap price with a 90-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page.",
     ],
   },
   {
     title: "How long is a job listed?",
     body: [
-      "After admin approval, the listing runs for the package duration (usually 30 days). When the window ends, the listing is marked \"Closed\" and stays viewable on its detail page for 90 days.",
+      "After admin approval, the listing runs for the package duration (usually 90 days). When the window ends, the listing is marked \"Closed\" and stays viewable on its detail page for 90 days.",
     ],
   },
   {

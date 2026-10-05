@@ -636,10 +636,14 @@ export default function JobsList({
                 </button>
               </>
             )}
-            {activeJob.status === "PUBLISHED" && (
+            {/* EXPIRED jobs get a revival rather than a hidden no-op: the action
+                restarts the window at now + 30 days and flips the status back to
+                PUBLISHED so the listing re-enters the site. REMOVED rows are
+                excluded - an archived record stays archived. */}
+            {(activeJob.status === "PUBLISHED" || activeJob.status === "EXPIRED") && (
               <button onClick={() => { handleExtend(activeJob.id); closeDropdown(); }} className="flex w-full items-center px-3 py-2 text-sm text-foreground hover:bg-secondary">
                 <ExternalLink className="h-4 w-4 mr-2" />
-                Extend 30 Days
+                {activeJob.status === "EXPIRED" ? "Revive for 30 Days" : "Extend 30 Days"}
               </button>
             )}
              <Link
