@@ -719,9 +719,9 @@ create policy "admin write logos" on storage.objects
 -- SEED DATA (§3 packages, §19 locations, §20 categories, §10 job types)
 -- ===========================================================================
 insert into public.job_packages (code, price_idr, duration_days, featured_days, tier, sort_order, tagline, features) values
-  ('BASIC',    5000,  30, 0, 'normal',   1, 'Standard listing', array['Standard listing','Search visibility','Job detail page','30 days live']),
-  ('FEATURED', 15000, 30, 7, 'featured', 2, '7 days featured', array['Featured badge','Priority placement','Homepage featured section','7 days featured, then standard']),
-  ('PREMIUM',  35000, 30, 30, 'premium', 3, '30 days featured', array['Priority placement','Featured badge','Highlighted card','Homepage premium section','30 days featured'])
+  ('BASIC',    5000,  90, 0, 'normal',   1, 'Standard listing', array['Standard listing','Search visibility','Job detail page','90 days live']),
+  ('FEATURED', 15000, 90, 7, 'featured', 2, '7 days featured', array['Featured badge','Priority placement','Homepage featured section','7 days featured, then standard']),
+  ('PREMIUM',  35000, 90, 30, 'premium', 3, '30 days featured', array['Priority placement','Featured badge','Highlighted card','Homepage premium section','30 days featured'])
 on conflict (code) do nothing;
 
 insert into public.job_types (name, sort_order) values

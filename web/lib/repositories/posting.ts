@@ -14,8 +14,8 @@ import type { Package } from "@/types";
 // ---------------------------------------------------------------------------
 
 const FALLBACK_FEATURES: Record<string, string[]> = {
-  BASIC: ["Standard listing", "Search visibility", "Job detail page", "30 days live"],
-  FEATURED: ["Featured badge", "Priority placement", "Homepage featured section", "7 days featured, then standard"],
+  BASIC: ["Standard listing", "Search visibility", "Job detail page", "90 days live"],
+  FEATURED: ["Featured badge", "Priority placement", "Homepage featured section", "7 days featured, then standard for the rest of the 90 days"],
   PREMIUM: ["Priority placement", "Featured badge", "Highlighted card", "Homepage premium section", "30 days featured"],
 };
 

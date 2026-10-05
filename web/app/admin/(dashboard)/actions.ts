@@ -606,14 +606,20 @@ export async function extendJobExpiration(_: JobManagementResult, formData: Form
   const newEnd = new Date(currentEnd);
   newEnd.setUTCDate(newEnd.getUTCDate() + days);
 
+  // Featured window. When the window is still open we extend it from where it
+  // already ends. When it has ALREADY lapsed we re-anchor it to now + days, so
+  // extending a job restores its featured/premium prominence instead of
+  // silently doing nothing: the public tier is derived from featured_end > now
+  // (public-jobs.ts), so a stale date leaves the job a plain, unpinned card
+  // forever no matter how often an admin extends it.
   let newFeaturedEnd = job.featured_end;
   if (job.featured_end) {
+    const now = new Date();
     const currentFeaturedEnd = new Date(job.featured_end);
-    if (currentFeaturedEnd > new Date()) {
-      const extendedFeatured = new Date(currentFeaturedEnd);
-      extendedFeatured.setUTCDate(extendedFeatured.getUTCDate() + days);
-      newFeaturedEnd = extendedFeatured.toISOString();
-    }
+    const base = currentFeaturedEnd > now ? currentFeaturedEnd : now;
+    const extendedFeatured = new Date(base);
+    extendedFeatured.setUTCDate(extendedFeatured.getUTCDate() + days);
+    newFeaturedEnd = extendedFeatured.toISOString();
   }
 
   const { error: updateError } = await supabaseAdmin

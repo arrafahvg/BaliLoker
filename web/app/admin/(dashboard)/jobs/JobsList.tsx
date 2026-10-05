@@ -92,6 +92,30 @@ function importErrorText(json: { error?: string; count?: number; limit?: number 
   return IMPORT_ERROR_TEXT[code] ?? `Import failed (${code}).`;
 }
 
+/**
+ * True when a job bought a featured/premium package but its paid featured
+ * window has already elapsed.
+ *
+ * Such a job is displayed as a plain card: the public tier is derived from
+ * `featured_end > now` (public-jobs.ts), so it is no longer badged, pinned or
+ * on the homepage even though the package column still reads FEATURED/PREMIUM.
+ * Surfacing it here lets an admin spot that and re-grant with Extend.
+ */
+function featuredEnded(job: Job): boolean {
+  if (job.tier === "normal") return false;
+  if (!job.featuredEnd) return false;
+  return Date.parse(job.featuredEnd) < Date.now();
+}
+
+/** Tooltip explaining the marker, with the date the window closed. */
+function featuredEndDetail(job: Job): string {
+  if (!job.featuredEnd) return "";
+  const ended = new Date(job.featuredEnd).toLocaleDateString("id-ID");
+  return (
+    "Paket " + job.packageCode + " berakhir " + ended +
+    ". Lowongan tidak lagi ditampilkan sebagai unggulan. Gunakan Extend untuk menambah kembali."
+  );
+}
 export default function JobsList({
   jobs,
   totalCount,
@@ -528,7 +552,7 @@ export default function JobsList({
                         </span>
                       )}
                     </td>
-                    <td className="p-4 text-center hidden sm:table-cell"><Badge variant={job.tier === "premium" ? "default" : job.tier === "featured" ? "secondary" : "outline"}>{job.packageCode}</Badge></td>
+                    <td className="p-4 text-center hidden sm:table-cell"><Badge variant={job.tier === "premium" ? "default" : job.tier === "featured" ? "secondary" : "outline"}>{job.packageCode}</Badge>{featuredEnded(job) && (  <Badge    variant="outline"    className="mt-1 block border-amber-500/40 bg-amber-500/10 text-[10px] font-semibold text-[#855b00]"    title={featuredEndDetail(job)}  >    Fitur berakhir  </Badge>)}</td>
                     <td className="p-4 text-sm text-muted-foreground hidden xl:table-cell">{job.expiresAt ? new Date(job.expiresAt).toLocaleDateString("id-ID") : "—"}</td>
                     <td className="p-4 text-right">
                       <Button

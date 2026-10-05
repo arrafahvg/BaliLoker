@@ -26,6 +26,8 @@ type PublicJobRow = {
   poster_url: string | null;
   extra_titles: string[] | null;
   category_slugs: string[] | null;
+  /** Last day of the paid featured window. NULL = never featured (BASIC package). */
+  featured_end: string | null;
   job_categories: Relation<{ slug: string; name: string }>;
   job_types: Relation<{ name: string }>;
   job_locations: Relation<{ slug: string; name: string; areas: string[] }>;
@@ -38,7 +40,7 @@ type PublicJobRow = {
 // For list pages (home, /jobs, /categories, /locations) use jobCardSelect instead.
 const jobSelect = `id, slug, status, title, description, responsibilities, requirements, benefits, skills, languages,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
-  apply_whatsapp, apply_email, apply_url, apply_web, company_name, company_logo_url, poster_url, extra_titles, publication_start, created_at, category_slugs,
+  apply_whatsapp, apply_email, apply_url, apply_web, company_name, company_logo_url, poster_url, extra_titles, publication_start, created_at, category_slugs, featured_end,
   job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
   companies(description, logo_url, website, instagram)`;
 
@@ -50,7 +52,7 @@ const jobSelect = `id, slug, status, title, description, responsibilities, requi
 // (getPublishedJobBySlug, getCompanyPublicPage) keep the full select above.
 const jobCardSelect = `id, slug, status, title,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
-  apply_whatsapp, apply_web, company_name, company_logo_url, poster_url, extra_titles, publication_start, created_at, category_slugs,
+  apply_whatsapp, apply_web, company_name, company_logo_url, poster_url, extra_titles, publication_start, created_at, category_slugs, featured_end,
   job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
   companies(logo_url, website, instagram)`;
 
@@ -63,6 +65,32 @@ function one<T>(value: Relation<T>): T | null {
   return Array.isArray(value) ? value[0] ?? null : value;
 }
 
+/**
+ * The tier a job is DISPLAYED with, which is not always the tier it was BOUGHT
+ * with.
+ *
+ * `job_packages.tier` records the purchase and stays forever, but a paid
+ * featured window is finite: FEATURED buys 7-14 days of pinning, PREMIUM 30,
+ * inside a (now 90-day) publication window. Reading the package tier directly
+ * kept expired-featured jobs badged, pinned and on the homepage for the whole
+ * 90 days - 5 published jobs were over-featured in production when this was
+ * found. So prominence is derived from `featured_end > now` instead.
+ *
+ * A NULL `featured_end` means the package never included featuring (BASIC), so
+ * it resolves to normal rather than being treated as "featured forever".
+ * Verified against production first: no PUBLISHED non-normal row has a NULL
+ * featured_end, so this never silently demotes a live listing.
+ *
+ * Comparing ISO timestamps is UTC, which is exactly what the timestamptz column
+ * stores - equivalent to Bali time and free of timezone drift.
+ */
+function effectiveTier(purchasedTier: Job["tier"] | null | undefined, featuredEnd: string | null): Job["tier"] {
+  if (!purchasedTier || purchasedTier === "normal") return "normal";
+  if (!featuredEnd) return "normal";
+  const end = Date.parse(featuredEnd);
+  if (Number.isNaN(end)) return "normal";
+  return end > Date.now() ? purchasedTier : "normal";
+}
 export function toPublicJob(row: PublicJobRow): Job {
   const category = one(row.job_categories);
   const type = one(row.job_types);
@@ -80,7 +108,7 @@ export function toPublicJob(row: PublicJobRow): Job {
     category: category?.name ?? "", type: type?.name ?? "", regency: location?.name ?? "", area: row.area,
     salaryMin: row.salary_min ?? 0, salaryMax: row.salary_max ?? 0, salaryVisible: row.salary_visible,
     experience: row.experience ?? "", education: row.education ?? "", positions: row.positions,
-    workMode: row.work_mode, tier: pkg?.tier ?? "normal", publishedAt: row.publication_start ?? row.created_at, publishedDaysAgo, deadline: row.deadline ?? "",
+    workMode: row.work_mode, tier: effectiveTier(pkg?.tier, row.featured_end), publishedAt: row.publication_start ?? row.created_at, publishedDaysAgo, deadline: row.deadline ?? "",
     description: row.description ?? "", responsibilities: row.responsibilities ?? [], requirements: row.requirements ?? [],
     benefits: row.benefits ?? [], skills: row.skills ?? [], languages: row.languages ?? [],
     applyMethods: { whatsapp: row.apply_whatsapp ?? "", email: row.apply_email ?? "", url: row.apply_url ?? "", web: row.apply_web ?? false },
