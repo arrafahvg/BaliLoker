@@ -2,6 +2,7 @@
 
 import { Dispatch, SetStateAction } from "react";
 import { useLang } from "@/lib/i18n/context";
+import { categoryLabel } from "@/lib/category-label";
 import { experienceLevels, educationLevels, workModes } from "@/data/seed";
 import type { Category, Location } from "@/types";
 
@@ -84,7 +85,7 @@ export function FilterContent({
   categories: Category[];
   jobTypes: string[];
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const selectedLocation = locations.find((l) => l.slug === filters.locations[0]);
   const set = (key: keyof JobFiltersState) => (val: unknown) =>
     setFilters((f) => ({ ...f, [key]: val }) as JobFiltersState);
@@ -152,7 +153,7 @@ export function FilterContent({
           {categories.map((c) => (
             <CheckRow
               key={c.slug}
-              label={c.name}
+              label={categoryLabel(c, lang)}
               checked={filters.categories.includes(c.slug)}
               onChange={() =>
                 setFilters((f) => ({

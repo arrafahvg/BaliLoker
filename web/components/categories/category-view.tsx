@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, Frown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
+import { categoryLabel } from "@/lib/category-label";
 import type { Category, Job } from "@/types";
 import JobCard from "@/components/jobs/job-card";
 import PageHeader from "@/components/layout/page-header";
@@ -16,7 +17,7 @@ export interface SeoContent {
 }
 
 export default function CategoryView({ category: cat, jobs, seo }: { category: Category; jobs: Job[]; seo?: SeoContent }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const list = jobs.filter((job) => (job.categorySlugs ?? [job.categorySlug]).includes(cat.slug));
 
   // Featured (tier === "featured") and Premium (tier === "premium") jobs are
@@ -26,7 +27,7 @@ export default function CategoryView({ category: cat, jobs, seo }: { category: C
 
   return (
     <>
-      <PageHeader title={cat.name} subtitle={list.length + " " + t("jobs_count")}>
+      <PageHeader title={categoryLabel(cat, lang)} subtitle={list.length + " " + t("jobs_count")}>
         <Link href="/categories" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary">
           <ArrowLeft className="h-4 w-4" /> {t("nav_categories")}
         </Link>

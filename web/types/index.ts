@@ -10,7 +10,15 @@ export interface Location {
 
 export interface Category {
   slug: string;
+  /** Indonesian label (job_categories.name). */
   name: string;
+  /**
+   * English label (job_categories.name_en). Populated by migration 029 — before
+   * that every row was an empty string, so English visitors saw Indonesian
+   * names. Optional so partial/seed objects stay valid: read it through
+   * categoryLabel() instead of touching it directly.
+   */
+  name_en?: string;
   icon: string;
 }
 

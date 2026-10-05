@@ -178,7 +178,7 @@ export async function getPublishedJobBySlug(
 
 export async function getPublicCategories(): Promise<Category[]> {
   const supabase = await publicClient();
-  const { data, error } = await supabase.from("job_categories").select("slug, name, icon").order("sort_order");
+  const { data, error } = await supabase.from("job_categories").select("slug, name, name_en, icon").order("sort_order");
   if (error) throw new Error(`PUBLIC_CATEGORIES_FAILED: ${error.message}`);
   return (data ?? []) as Category[];
 }

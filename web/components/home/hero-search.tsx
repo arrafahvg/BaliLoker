@@ -4,12 +4,13 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, MapPin, Tag, Sparkles, ShieldCheck } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
+import { categoryLabel } from "@/lib/category-label";
 import type { Category, Location } from "@/types";
 import { Button } from "@/components/ui/button";
 import { setRouteLoading } from "@/components/layout/route-loading-overlay";
 
 export default function HeroSearch({ locations, categories }: { locations: Location[]; categories: Category[] }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const params = useSearchParams();
   const [keyword, setKeyword] = useState(params.get("q") || "");
@@ -90,7 +91,7 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
                   <option value="">{t("hero_category")}</option>
                   {categories.map((c) => (
                     <option key={c.slug} value={c.slug}>
-                      {c.name}
+                      {categoryLabel(c, lang)}
                     </option>
                   ))}
                 </select>

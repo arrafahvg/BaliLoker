@@ -80,11 +80,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(j.publishedAt ? { lastModified: new Date(j.publishedAt) } : {}),
   }));
 
-  const categoryRoutes: MetadataRoute.Sitemap = categories.map((c) => ({
-    url: loc(base, `/categories/${c.slug}`),
-    changeFrequency: "weekly",
-    priority: 0.5,
-  }));
+  // Only list category pages that actually have a published job.
+  // /categories/[slug] 404s for an empty category (see that page), so listing
+  // it here would advertise a sitemap URL that returns 404 - the twelve
+  // categories added in migration 029 start empty and fill up as jobs arrive.
+  const categoryRoutes: MetadataRoute.Sitemap = categories
+    .filter((c) => jobs.some((j) => (j.categorySlugs ?? [j.categorySlug]).includes(c.slug)))
+    .map((c) => ({
+      url: loc(base, `/categories/${c.slug}`),
+      changeFrequency: "weekly",
+      priority: 0.5,
+    }));
 
   const locationRoutes: MetadataRoute.Sitemap = locations.map((l) => ({
     url: loc(base, `/locations/${l.slug}`),

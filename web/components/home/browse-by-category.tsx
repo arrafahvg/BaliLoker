@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useLang } from "@/lib/i18n/context";
 import type { Category, Job } from "@/types";
 import { categoryIcon } from "@/lib/category-icons";
+import { categoryLabel } from "@/lib/category-label";
 
 export default function BrowseByCategory({ categories, jobs }: { categories: Category[]; jobs: Job[] }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const count = (slug: string) => jobs.filter((j) => (j.categorySlugs ?? [j.categorySlug]).includes(slug)).length;
 
   return (
@@ -26,7 +27,7 @@ export default function BrowseByCategory({ categories, jobs }: { categories: Cat
                   <Icon className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">{cat.name}</p>
+                  <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">{categoryLabel(cat, lang)}</p>
                   <p className="text-xs text-muted-foreground">
                     {count(cat.slug)} {t("jobs_count")}
                   </p>
