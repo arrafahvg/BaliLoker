@@ -1,6 +1,6 @@
 # BaliKerja Build Tracker
 
-- **Expired featured windows no longer pin or badge a job, extend restores prominence, and packages now run 90 days (2026-10-05)**
+- **Expired featured windows no longer pin or badge a job, extend restores prominence, and packages now run 90 days (2026-10-05)** - implementation commit c55bdc0
 
   **Bug found in production by the owner**: featured cards on `/jobs` were still pinned 22 days after posting. Root cause: `featured_end` is written correctly by `moderationDates()` (actions.ts:31) but **never read anywhere public**. Every "is this featured?" decision went through `job.tier`, a static copy of `job_packages.tier` that never expires — so a FEATURED job kept its badge, card border, homepage slot and top-of-list pin for the whole 30-day `duration_days`, despite selling only 7-14 days of featuring. **5 published jobs were over-featured at the time of the fix** (Breakfast Chef, Housekeeping, Villa Supervisor, Senior Bartender — 15 days over; Sales Representative — 10 days over), each with a 7-day window that predates the package being retuned to 14. PREMIUM was unaffected only by coincidence: `featured_days` (30) happened to equal `duration_days` (30), so the latent bug would surface the moment those differ.
 
