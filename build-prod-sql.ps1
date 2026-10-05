@@ -35,6 +35,7 @@ $header = @'
 --   web/supabase/migrations/029_categories_enrichment.sql (bilingual names, 12 new Bali categories, drop internship + remote)
 --   web/supabase/migrations/030_package_duration_90.sql   (packages run 90 days + grandfather live jobs)
 --   web/supabase/migrations/031_faq_duration_copy.sql     (fix stale 30-day FAQ copy)
+--   web/supabase/migrations/032_faq_duration_copy_en.sql  (English FAQ sentence 031 missed)
 --
 -- After running, still do the NON-SQL steps:
 --   1) Authentication > Users > Add user (your admin email/password) to create the
@@ -60,7 +61,7 @@ foreach ($f in @(
   '007_midtrans_transaction_refs', '008_closed_jobs', '009_companies_public_read',
   '010_announcement_banners', '011_web_apply_cv', '012_apply_contact_optional',
   '013_package_promo', '014_settings_rls', '015_legal_pages_seed', '016_announcement_colors',
-  '017_banners_public_read', '022_job_posters', '023_events', '024_event_maps_url', '025_job_extra_titles', '026_job_multiple_categories', '027_location_areas_enrichment', '028_event_end_date', '029_categories_enrichment', '030_package_duration_90', '031_faq_duration_copy')) {
+  '017_banners_public_read', '022_job_posters', '023_events', '024_event_maps_url', '025_job_extra_titles', '026_job_multiple_categories', '027_location_areas_enrichment', '028_event_end_date', '029_categories_enrichment', '030_package_duration_90', '031_faq_duration_copy', '032_faq_duration_copy_en')) {
   Add-Content -Path $out -Value $("`n/* ========================== migrations/$f.sql ========================== */") -Encoding UTF8
   Get-Content (Join-Path $root "migrations\$f.sql") | Add-Content -Path $out -Encoding UTF8
 }

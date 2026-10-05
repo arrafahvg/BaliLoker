@@ -29,6 +29,7 @@
 --   web/supabase/migrations/029_categories_enrichment.sql (bilingual names, 12 new Bali categories, drop internship + remote)
 --   web/supabase/migrations/030_package_duration_90.sql   (packages run 90 days + grandfather live jobs)
 --   web/supabase/migrations/031_faq_duration_copy.sql     (fix stale 30-day FAQ copy)
+--   web/supabase/migrations/032_faq_duration_copy_en.sql  (English FAQ sentence 031 missed)
 --
 -- After running, still do the NON-SQL steps:
 --   1) Authentication > Users > Add user (your admin email/password) to create the
@@ -1743,3 +1744,36 @@ where slug = 'faq'
        or body_en like '%30-day listing window%'
        or body_id like '%umumnya 30 hari%'
        or body_en like '%usually 30 days%');
+
+/* ========================== migrations/032_faq_duration_copy_en.sql ========================== */
+-- ===========================================================================
+-- 031b - Fix the remaining English FAQ sentence missed by 031
+-- ===========================================================================
+-- 031 chained two replacements per column and ran cleanly, but one English
+-- pattern never matched, so one stale "30-day" sentence survived in body_en.
+--
+-- Root cause: the live English FAQ does not use the wording 031 searched for.
+-- 031 looked for:
+--     'Packages are available at a cheap price with a 30-day listing window.'
+-- but the live row actually says:
+--     'Packages start from IDR 5,000 with a 30-day listing window.'
+-- That sentence comes from an admin translation (it names the exact price in
+-- IDR, unlike the Indonesian original which says "Rp5.000"), so the fallback
+-- copy in components/legal/legal-view.tsx is not a faithful source for it.
+--
+-- This statement targets that exact sentence only. The Indonesian side and the
+-- second English sentence ("usually 30 days") were already fixed by 031 and
+-- are deliberately NOT touched here.
+--
+-- Idempotent: after the first run the pattern no longer matches.
+-- ===========================================================================
+
+update public.cms_pages
+set body_en = replace(
+              body_en,
+              'Packages start from IDR 5,000 with a 30-day listing window.',
+              'Packages start from IDR 5,000 with a 90-day listing window.'
+            ),
+    updated_at = now()
+where slug = 'faq'
+  and body_en like '%Packages start from IDR 5,000 with a 30-day listing window.%';

@@ -317,7 +317,7 @@ export const FAQ_EN: Section[] = [
   {
     title: "How much does it cost to post a job?",
     body: [
-      "Packages are available at a cheap price with a 90-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page.",
+      "Packages start from IDR 5,000 with a 90-day listing window. Featured packages are available for extra visibility. See all packages on the Post a Job page.",
     ],
   },
   {
