@@ -625,6 +625,10 @@ report_error: "Gagal mengirim laporan. Silakan coba lagi.",
   instagram_cta_drag_hint: "Geser untuk memindahkan posisi widget",
   instagram_cta_drag_instruction: "Gunakan tombol panah untuk memindahkan widget ke tepi layar",
   instagram_cta_docked_announcement: "Widget dipindahkan ke {position}",
+  hero_cv_cta_badge: "Bikin CV Gratis",
+  hero_cv_cta_title: "Pastikan memiliki CV terbaru sebelum melamar kerja",
+  hero_cv_cta_desc: "Tingkatkan peluang lolos seleksi dengan CV ATS-friendly. Buat sekarang secara online di sini!",
+  hero_cv_cta_btn: "Buat CV Sekarang",
 };
 export const en: Dict = {
   tagline: "Jobs in Bali",
@@ -1248,6 +1252,10 @@ report_error: "Failed to send report. Please try again.",
   instagram_cta_drag_hint: "Drag to reposition widget",
   instagram_cta_drag_instruction: "Use arrow keys to dock widget to screen edges",
   instagram_cta_docked_announcement: "Widget docked to {position}",
+  hero_cv_cta_badge: "Free CV Builder",
+  hero_cv_cta_title: "Make sure you have an updated CV before applying",
+  hero_cv_cta_desc: "Boost your interview chances with an ATS-friendly CV. Create yours online now!",
+  hero_cv_cta_btn: "Create CV Now",
 };
 
 export const translations: Record<Lang, Dict> = { id, en };

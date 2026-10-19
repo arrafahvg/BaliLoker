@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, MapPin, Tag, Sparkles, ShieldCheck } from "lucide-react";
+import { Search, MapPin, Tag, Sparkles, ShieldCheck, FileText, ArrowRight } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { categoryLabel } from "@/lib/category-label";
 import type { Category, Location } from "@/types";
@@ -102,6 +103,39 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
             </Button>
           </div>
         </form>
+
+        {/* CV Call To Action Banner */}
+        <div className="mx-auto mt-6 max-w-3xl">
+          <div className="group relative overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/[0.08] via-accent/[0.08] to-primary/[0.03] p-3.5 sm:px-5 sm:py-4 shadow-sm transition-all hover:border-primary/40 hover:shadow-md">
+            <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+                      {t("hero_cv_cta_badge")}
+                    </span>
+                  </div>
+                  <h2 className="mt-0.5 text-xs sm:text-sm font-bold text-foreground">
+                    {t("hero_cv_cta_title")}
+                  </h2>
+                  <p className="mt-0.5 text-[11px] sm:text-xs text-muted-foreground">
+                    {t("hero_cv_cta_desc")}
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/cv"
+                className="inline-flex items-center justify-center gap-1.5 self-start sm:self-center shrink-0 rounded-full bg-primary px-4 py-2 text-xs sm:text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:gap-2 active:scale-95"
+              >
+                <span>{t("hero_cv_cta_btn")}</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
 
         <div className="mx-auto mt-6 flex max-w-3xl flex-col items-center justify-center gap-3 text-sm text-muted-foreground sm:flex-row sm:gap-6">
           <span className="inline-flex items-center gap-1.5">

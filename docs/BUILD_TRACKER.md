@@ -1,5 +1,17 @@
 # BaliKerja Build Tracker
 
+- **Main page Hero Section CV CTA banner (2026-10-19)** — status: **DONE**.
+
+  **Objective & Implementation**:
+  - Added an awareness and action CTA banner to the main page Hero section (`web/components/home/hero-search.tsx`) to ensure job seekers know BaliKerja provides a free online CV maker and understand the importance of having an up-to-date CV before applying.
+  - Copy: "Pastikan memiliki CV terbaru sebelum melamar kerja" (EN: "Make sure you have an updated CV before applying") with supporting copy and direct button to `/cv`.
+  - Bilingual support with translation keys `hero_cv_cta_badge`, `hero_cv_cta_title`, `hero_cv_cta_desc`, and `hero_cv_cta_btn` in `web/lib/i18n/translations.ts`.
+  - Responsive, accessible design with glassmorphic border accent, file icon glyph, and seamless mobile/desktop layout.
+  - **Validation**:
+    - `npx tsc --noEmit` in `web/`: PASS (exit 0).
+    - `npx eslint components/home/hero-search.tsx lib/i18n/translations.ts`: PASS (exit 0).
+    - `npm run build` in `web/`: PASS (45/45 routes compiled successfully in 22.4s).
+
 - **Draggable, edge-docked floating Instagram CTA widget for BaliKerja (2026-10-19)** — status: **DONE**.
 
   **Objective & Implementation**:
