@@ -1,5 +1,22 @@
 # BaliKerja Build Tracker
 
+- **Draggable, edge-docked floating Instagram CTA widget for BaliKerja (2026-10-19)** — status: **DONE**.
+
+  **Objective & Implementation**:
+  - Implemented reusable floating CTA widget (`web/components/ui/floating-cta.tsx`) and preconfigured BaliKerja Instagram component (`web/components/layout/floating-instagram-cta.tsx`).
+  - Promotes BaliKerja's Instagram account: `@bali_kerja`, `https://www.instagram.com/bali_kerja/`, with brand glyph, headline, description, and "Follow us" CTA.
+  - Mounted site-wide in `web/components/providers.tsx` for all public views; excluded on `/admin` routes.
+  - **Dragging & Snapping**: Supports mouse and touch dragging via unified Pointer Events (`onPointerDown`, `onPointerMove`, `onPointerUp`, `onPointerCancel`) with pointer capture. Upon release, snaps smoothly to the nearest edge (left, right, top, bottom) or corner (top-left, top-right, bottom-left, bottom-right) while maintaining the user's relative position along that edge.
+  - **Drag vs Click Differentiation**: Drag threshold detection (>5px) with `didDragRef` suppression prevents accidental navigation to Instagram when dragging.
+  - **Persistence**: Remembers docked edge and relative offset across page refreshes via `localStorage` key `balikerja:floating-instagram-cta:position`. Coordinates are recalculated dynamically on mount and window resize/orientation changes against current viewport boundaries, falling back safely if data is missing or corrupted.
+  - **Dismissal Lifecycle**: Users can dismiss the widget using the accessible `×` button. Dismissal applies only to the active browser session/mounted state (never written to `localStorage` or cookies); a full page refresh restores the widget at its last saved docked position.
+  - **Accessibility & Mobile Layout**: Keyboard operable via Arrow keys (Left, Right, Up, Down) on the drag handle with `aria-live` polite screen reader feedback. Mobile bottom navigation safe clearance (80px bottom margin on mobile) ensures the widget never obscures or collides with the mobile bottom nav bar.
+  - **Validation**:
+    - Automated tests in `web/scripts/verify-floating-cta.mjs` verifying corner snapping (all 4 corners), edge offset retention, mobile safe clearances, persistence serialization/fallback, and Instagram configuration: PASS (exit 0).
+    - `npx tsc --noEmit` in `web/`: PASS (exit 0).
+    - `npx eslint` on all touched and newly created files: PASS (exit 0).
+    - `npm run build` in `web/`: PASS (45/45 routes compiled successfully in 18.8s).
+
 - **Staging 500 (digest `3586517814`) was a paused Supabase project, not a code or deploy failure (2026-10-15)** — owner diagnosis: the Supabase project had auto-paused, owner resumed it, site healthy again. Root-cause chain, confirmed by local reproduction at `f4f1940`: home is `force-dynamic`, so `/` renders per request → layout awaits `getPublicLayoutData()` → `createPublicReadClient()` → `createServerClient(URL!, ANON_KEY!, …)` throws `supabaseKey is required` when the project is unreachable → Next.js 500 with an opaque digest. Reproduced exactly: `next build` passes with env present, `next start` with keys blanked → HTTP 500 on `/` with `supabaseKey is required` in the server log. **Lesson, flagged per owner request: an opaque digest on a `force-dynamic` page with a healthy build almost always means the _data source_ is down, not the code — check Supabase project status first (free-tier projects auto-pause on inactivity) before touching deployments or resetting branches.** Both `staging` force-push resets during this incident were red herrings; `origin/staging` was already correct. Also recorded: Vercel cannot be redeployed from this workspace (no `VERCEL_TOKEN`, CLI unauthenticated, `.vercel/project.json` links to the `web` project, not the staging one) — staging deploys are dashboard-only.
 
 - **Post-migration verification: 030/031/032 all applied, 90-day packages and the featured_end fix confirmed live (2026-10-05)** — implementation commits `c55bdc0` / `fb955fc` / `96b4c64`.
