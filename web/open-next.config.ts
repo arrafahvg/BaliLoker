@@ -1,22 +1,31 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
-import kvIncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/kv-incremental-cache";
-import kvNextTagCache from "@opennextjs/cloudflare/overrides/tag-cache/kv-next-tag-cache";
+import supabaseIncrementalCache from "./lib/cache/supabase-incremental-cache";
+import supabaseTagCache from "./lib/cache/supabase-tag-cache";
 
 /**
- * OpenNext Cloudflare adapter with KV-backed incremental cache + tag cache.
+ * OpenNext Cloudflare adapter — Supabase-backed incremental cache + tag cache.
  *
- * The increment cache stores rendered page snapshots and Next data-cache
- * entries (unstable_cache / "use cache") so ISR and stale-while-revalidate
- * work across isolates. The KV namespaces must exist — created via wrangler:
- *    wrangler kv namespace create NEXT_INC_CACHE_KV
- *    wrangler kv namespace create NEXT_TAG_CACHE_KV
+ * Replaces the stock KV overrides (`kvIncrementalCache` / `kvNextTagCache`):
+ * Workers KV on the free plan caps the account at 1,000 writes/day, and the
+ * ISR incremental cache alone was doing ~1,720 (plus ~140 tag writes from
+ * every `revalidatePath`). Reads AND writes both moved to Postgres
+ * (`next_cache_entries` / `next_cache_tags`, migration 033) via the
+ * service-role key — reads had to move too because a cache whose writes land
+ * in Supabase but whose reads come from KV would serve stale snapshots
+ * forever.
  *
- * R2 incremental cache (recommended for higher throughput, no 60s eventual
- * consistency penalty) is available once R2 is enabled on the account and a
- * bucket is created — replace kvIncrementalCache with r2IncrementalCache and
- * add the R2 bucket binding to wrangler.jsonc.
+ * The implementations in `lib/cache/` mirror the adapter's KV semantics
+ * (same key derivation, same JSON payloads, errors swallowed into cache
+ * misses) so behavior is unchanged apart from the backing store — and
+ * Postgres is strongly consistent, unlike KV's 60s eventual consistency.
+ * Both KV namespace bindings have been removed from wrangler.jsonc.
+ *
+ * In `next dev`, persistence is disabled so dev churn never touches the
+ * shared Supabase project (the old KV setup kept dev writes in local
+ * miniflare KV instead).
  */
 export default defineCloudflareConfig({
-  incrementalCache: kvIncrementalCache,
-  tagCache: kvNextTagCache,
+  incrementalCache: supabaseIncrementalCache,
+  tagCache: supabaseTagCache,
 });
+
