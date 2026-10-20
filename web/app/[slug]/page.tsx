@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { SITE_NAME, absoluteUrl } from "@/lib/seo";
 
@@ -10,19 +11,39 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { slug } = await params;
+/**
+ * A published CMS page, memoised for the lifetime of a single request.
+ *
+ * The page is read twice per request: once in `generateMetadata()` (for the
+ * title/description) and once in the page body. React's `cache()` collapses
+ * that into one query — the mechanism Next.js documents for deduplicating a
+ * data source that is not `fetch`.
+ */
+const getPublishedCmsPage = cache(async (slug: string) => {
   const supabase = await createClient();
-  const { data: page, error } = await supabase
+  const { data, error } = await supabase
     .from("cms_pages")
-    .select("title_id, title_en, body_id, body_en")
+    .select("slug, title_id, title_en, body_id, body_en")
     .eq("slug", slug)
     .eq("is_published", true)
     .single();
 
   // 404 from generateMetadata so the HTTP status is real (the app shell in
   // app/loading.tsx has already been streamed by the time the page body runs).
-  if (error || !page) notFound();
+  if (error || !data) return null;
+  return data as {
+    slug: string;
+    title_id: string;
+    title_en: string | null;
+    body_id: string | null;
+    body_en: string | null;
+  };
+});
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const page = await getPublishedCmsPage(slug);
+  if (!page) notFound();
 
   const locale = slug.startsWith("en/") ? "en" : "id";
   const title = locale === "en" ? page.title_en || page.title_id : page.title_id;
@@ -41,15 +62,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function CmsPage({ params }: PageProps) {
   const { slug } = await params;
 
-  const supabase = await createClient();
-  const { data: page, error } = await supabase
-    .from("cms_pages")
-    .select("slug, title_id, title_en, body_id, body_en, is_published")
-    .eq("slug", slug)
-    .eq("is_published", true)
-    .single();
+  const page = await getPublishedCmsPage(slug);
 
-  if (error || !page) {
+  if (!page) {
     notFound();
   }
 

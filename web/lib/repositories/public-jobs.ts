@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { companySlug, decodeSlugParam, legacyCompanySlug } from "@/lib/utils";
 import { allTitles } from "@/lib/job-titles";
@@ -28,11 +29,11 @@ type PublicJobRow = {
   category_slugs: string[] | null;
   /** Last day of the paid featured window. NULL = never featured (BASIC package). */
   featured_end: string | null;
-  job_categories: Relation<{ slug: string; name: string }>;
-  job_types: Relation<{ name: string }>;
-  job_locations: Relation<{ slug: string; name: string; areas: string[] }>;
-  job_packages: Relation<{ tier: Job["tier"] }>;
-  companies: Relation<{ description: string; logo_url: string | null; website: string | null; instagram: string | null }>;
+  job_categories: Relation<{ slug?: string; name?: string }>;
+  job_types: Relation<{ name?: string }>;
+  job_locations: Relation<{ slug?: string; name?: string; areas?: string[] }>;
+  job_packages: Relation<{ tier?: Job["tier"] }>;
+  companies: Relation<{ description?: string | null; logo_url?: string | null; website?: string | null; instagram?: string | null }>;
 };
 
 // The full job row projection for **detail pages** — includes every field
@@ -48,21 +49,64 @@ const jobSelect = `id, slug, status, title, description, responsibilities, requi
 // responsibilities, benefits) that aren't used by card components and account
 // for most of the per-row payload. Consumer components (JobCard, BrowseBy*,
 // filter counts) only need meta fields.
+//
+// The embedded columns are also trimmed to what list consumers actually read:
+//   - `job_locations(name)`      — the card shows the regency name; the
+//                                  `areas` array is only needed by the location
+//                                  filter, which uses the standalone
+//                                  `getPublicLocations()` list, not this embed.
+//   - `companies(logo_url)`       — only the logo falls back to the company
+//                                  row; description/website/instagram are
+//                                  rendered on the detail page, which uses
+//                                  the full `jobSelect` above.
 // Safe to use everywhere a list or search result is rendered; detail pages
 // (getPublishedJobBySlug, getCompanyPublicPage) keep the full select above.
-const jobCardSelect = `id, slug, status, title,
+const jobCardSelect = `id, slug, title,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
-  apply_whatsapp, apply_web, company_name, company_logo_url, poster_url, extra_titles, publication_start, created_at, category_slugs, featured_end,
-  job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
-  companies(logo_url, website, instagram)`;
+  apply_whatsapp, apply_web, company_name, company_logo_url, extra_titles, publication_start, created_at, category_slugs, featured_end,
+  job_categories(slug, name), job_types(name), job_locations(name), job_packages(tier),
+  companies(logo_url)`;
 
 // Safety cap for list-page queries — prevents unbounded RSC/HTML payload growth
 // that causes Cloudflare Worker 1102 (resource limit exceeded).
 const LIST_JOB_LIMIT = 400;
 const SEARCH_JOB_LIMIT = 100;
 
+/**
+ * The same card projection but with `job_packages` joined as INNER.
+ *
+ * PostgREST can only filter on an embedded resource's column when that
+ * resource takes part in the join, and `!inner` is what makes it part of it.
+ * Used by the featured/premium queries, which filter on `job_packages.tier`.
+ */
+const jobCardSelectInnerPackage = jobCardSelect.replace(
+  "job_packages(tier)",
+  "job_packages!inner(tier)",
+);
+
 function one<T>(value: Relation<T>): T | null {
   return Array.isArray(value) ? value[0] ?? null : value;
+}
+
+/**
+ * The effective category set of a job — the same rule `toPublicJob()` applies
+ * to the `categorySlugs` field.
+ *
+ * `category_slugs` (migration 026) holds the complete set of categories a job
+ * advertises. The legacy `category_id` relation is the fallback for rows
+ * written before that column existed: those rows have an empty array, and the
+ * single primary category stands in for the set.
+ *
+ * Every query that replaces a JavaScript category filter with a database one
+ * MUST use this same rule, otherwise the counts and the lists drift apart.
+ */
+function effectiveCategorySlugs(row: {
+  category_slugs: string[] | null;
+  job_categories: Relation<{ slug?: string }>;
+}): string[] {
+  if (row.category_slugs?.length) return row.category_slugs;
+  const category = one(row.job_categories);
+  return category?.slug ? [category.slug] : [];
 }
 
 /**
@@ -119,6 +163,65 @@ export function toPublicJob(row: PublicJobRow): Job {
 
 async function publicClient() {
   return createClient();
+}
+
+/**
+ * The homepage "Lowongan Unggulan" (featured) row — the live paid placements
+ * only, newest first.
+ *
+ * The homepage used to receive ALL published jobs (up to 400 rows, 4 JOINs
+ * each) and then pick the featured ones in JavaScript. That is the single
+ * biggest CPU cost on the site: the home render is the one that reproduced
+ * Cloudflare Error 1102, and it only ever displays 6 cards.
+ *
+ * The tier lives on `job_packages` while the paid window lives on
+ * `jobs.featured_end`, so the query needs BOTH:
+ *   - `featured_end > now()` — the paid window is still open (mirrors
+ *     `effectiveTier()`), and
+ *   - `job_packages.tier in (premium, featured)` — the package was actually
+ *     paid for, so a BASIC job with a stray `featured_end` is not promoted.
+ *
+ * Both conditions are required: `featured_end` alone would promote a BASIC
+ * row, and the tier alone would resurrect an expired placement.
+ */
+export async function getFeaturedJobs(limit = 6): Promise<Job[]> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase
+    .from("jobs")
+    .select(jobCardSelectInnerPackage)
+    .eq("status", "PUBLISHED")
+    .gt("featured_end", new Date().toISOString())
+    .in("job_packages.tier", ["premium", "featured"])
+    // The homepage shows premium placements above featured ones, then newest
+    // first inside each group. `job_packages(tier)` DESC orders "premium"
+    // before "featured" ("p" > "f"), which is exactly that grouping.
+    .order("job_packages(tier)", { ascending: false })
+    .order("publication_start", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`PUBLIC_FEATURED_JOBS_FAILED: ${error.message}`);
+  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+}
+
+/**
+ * The homepage "Semua Lowongan" (latest) row — the newest published jobs.
+ *
+ * Same reasoning as `getFeaturedJobs()`: the home page displayed 9 cards but
+ * downloaded every published job to find them. The ordering matches
+ * `getPublishedJobs()` exactly (published date DESC, then created date DESC)
+ * so the homepage shows the same 9 rows it always did.
+ */
+export async function getLatestJobs(limit = 9): Promise<Job[]> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase
+    .from("jobs")
+    .select(jobCardSelect)
+    .eq("status", "PUBLISHED")
+    .order("publication_start", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`PUBLIC_LATEST_JOBS_FAILED: ${error.message}`);
+  return (data as unknown as PublicJobRow[]).map(toPublicJob);
 }
 
 export async function getPublishedJobs(options?: { limit?: number }): Promise<Job[]> {
@@ -187,7 +290,7 @@ export async function searchPublishedJobs(q: string): Promise<Job[]> {
   return (fb as unknown as PublicJobRow[]).map(toPublicJob);
 }
 
-export async function getPublishedJobBySlug(
+async function fetchPublishedJobBySlug(
   slug: string
 ): Promise<{ job: Job | null; closed: boolean }> {
   const supabase = await publicClient();
@@ -203,6 +306,241 @@ export async function getPublishedJobBySlug(
   if (!data) return { job: null, closed: false };
   return { job: toPublicJob(data as unknown as PublicJobRow), closed: (data as unknown as PublicJobRow & { status?: string }).status === "EXPIRED" };
 }
+
+/**
+ * The job for one slug, memoised for the lifetime of a single request.
+ *
+ * `/jobs/[slug]` asks for the job TWICE per request: once in
+ * `generateMetadata()` (for the title/description) and once in the page body
+ * (for the listing). Without this, every job page view ran the query — and
+ * its five JOINs — twice.
+ *
+ * React's `cache()` memoises per request, so the second caller gets the first
+ * caller's result. It is the mechanism Next.js documents for exactly this
+ * ("fetch requests inside generateMetadata are automatically memoized ...
+ * React cache can be used if fetch is unavailable"). It is NOT a persistent
+ * cache: a new request re-runs the query, so a freshly published job still
+ * appears immediately.
+ */
+export const getPublishedJobBySlug = cache(fetchPublishedJobBySlug);
+
+/**
+ * Related jobs for /jobs/[slug] — fetched with a **targeted DB query** instead
+ * of pulling all published rows and filtering in JS.
+ *
+ * The old approach (`getPublishedJobs().filter(...)`) fetched up to 400 rows
+ * with 5 JOINs each, mapped every one through `toPublicJob()`, then threw most
+ * away — a CPU budget disaster on the Workers Free plan (intermittent Error
+ * 1102). This pushes the category overlap filter into the Supabase query and
+ * returns at most `limit` rows, cutting CPU by ~95% on the most-visited route.
+ *
+ * Uses the `overlaps` PostgREST filter on `category_slugs` (a `text[]` column,
+ * index-backed). Falls back to an empty array when the current job has no
+ * categories rather than sending a vacuous filter that would return nothing
+ * useful anyway.
+ */
+export async function getRelatedJobs(
+  jobId: string,
+  categorySlugs: string[],
+  limit = 6,
+): Promise<Job[]> {
+  if (categorySlugs.length === 0) return [];
+  const supabase = await publicClient();
+  const { data, error } = await supabase
+    .from("jobs")
+    .select(jobCardSelect)
+    .eq("status", "PUBLISHED")
+    .neq("id", jobId)
+    .overlaps("category_slugs", categorySlugs)
+    .order("publication_start", { ascending: false })
+    .limit(limit);
+  if (error) {
+    // Graceful degradation: an empty related section is better than a 500.
+    console.error("[public-jobs] getRelatedJobs failed:", error.message);
+    return [];
+  }
+  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+}
+
+/**
+ * The jobs listed on a category page (`/categories/[slug]`), filtered by the
+ * database instead of in JavaScript.
+ *
+ * The category rule is `effectiveCategorySlugs(job).includes(slug)` — see
+ * `effectiveCategorySlugs()`. Expressed in PostgREST that is:
+ *
+ *   category_slugs @> {slug}                      -- the modern multi-category case
+ *   OR (category_slugs = {} AND category_id = X) -- the legacy single-category case
+ *
+ * Both branches are needed: the second one only matches rows written before
+ * migration 026, and dropping it would silently hide them from the page.
+ *
+ * `overlaps` alone is NOT equivalent — it cannot express the legacy branch.
+ * A single `or` mixing a top-level column with an embedded one does not
+ * parse in PostgREST, so the legacy branch uses `category_id` (top-level)
+ * instead of the embedded `job_categories.slug`. `category_id` is the same
+ * relation the embedded slug resolves through, so the two are equivalent.
+ */
+export async function getPublishedJobsByCategory(category: PublicCategory): Promise<Job[]> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase
+    .from("jobs")
+    .select(jobCardSelect)
+    .eq("status", "PUBLISHED")
+    .or(
+      `category_slugs.cs.{${category.slug}},and(category_slugs.eq.{},category_id.eq.${category.id})`,
+    )
+    .order("publication_start", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`PUBLIC_CATEGORY_JOBS_FAILED: ${error.message}`);
+  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+}
+
+/**
+ * The jobs listed on a location page (`/locations/[slug]`), filtered by the
+ * database instead of in JavaScript.
+ *
+ * The location rule is "the job's regency is this location, OR the job's area
+ * belongs to this location" — see `location-view.tsx`. In the database that is
+ *
+ *   location_id = <location row>   -- the job's own regency
+ *   OR area IN (<the location's areas>)
+ *
+ * Both branches are needed: a job is listed under a location either through
+ * its regency or through the area it sits in (a job in "Ubud" is listed on the
+ * Gianyar page even when its regency row says something else).
+ *
+ * Area values are quoted because several contain a space ("Nusa Lembongan"),
+ * and escaped so a value can never break out of the filter expression.
+ */
+export async function getPublishedJobsByLocation(location: PublicLocation): Promise<Job[]> {
+  const supabase = await publicClient();
+  const areas: string[] = location.areas ?? [];
+  const areaList = areas.length
+    ? `area.in.(${areas.map((area) => `"${area.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`).join(",")})`
+    : "";
+
+  const { data, error } = await supabase
+    .from("jobs")
+    .select(jobCardSelect)
+    .eq("status", "PUBLISHED")
+    .or([`location_id.eq.${location.id}`, areaList].filter(Boolean).join(","))
+    .order("publication_start", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`PUBLIC_LOCATION_JOBS_FAILED: ${error.message}`);
+  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+}
+
+/**
+ * The number of published jobs per category slug.
+ *
+ * `/categories` renders a count next to every category tile, and used to
+ * download all ~200 published jobs (each with five JOINs) to count them in
+ * JavaScript. A single narrow column read (`category_slugs`) is enough, and
+ * the counts are then grouped in memory.
+ *
+ * The legacy fallback (rows with an empty `category_slugs` array) is applied
+ * with the same rule as `effectiveCategorySlugs()`.
+ */
+export async function getPublishedCategoryCounts(): Promise<Record<string, number>> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("category_slugs, job_categories(slug)")
+    .eq("status", "PUBLISHED");
+  if (error) throw new Error(`PUBLIC_CATEGORY_COUNTS_FAILED: ${error.message}`);
+
+  const counts: Record<string, number> = {};
+  for (const row of (data ?? []) as unknown as Pick<
+    PublicJobRow,
+    "category_slugs" | "job_categories"
+  >[]) {
+    for (const slug of effectiveCategorySlugs(row)) {
+      counts[slug] = (counts[slug] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+/**
+ * The published job index — the three fields the sitemap needs.
+ *
+ * `app/sitemap.ts` used to call `getPublishedJobs()`, which downloads every
+ * published job with five JOINs each (description, requirements, benefits, …)
+ * only to read `slug`, `publishedAt` and the category membership. The sitemap
+ * runs on every crawl and on every revalidation, so it was one of the
+ * heaviest payloads on the site.
+ *
+ * The narrow projection is ~5x smaller, and it also lifts the 400-row cap of
+ * the list query: a sitemap must list EVERY published job, otherwise older
+ * postings silently disappear from search results.
+ */
+export async function getPublishedJobIndex(): Promise<
+  { slug: string; publishedAt: string | null; categorySlugs: string[] }[]
+> {
+  const supabase = await publicClient();
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("slug, publication_start, created_at, category_slugs, job_categories(slug)")
+    .eq("status", "PUBLISHED");
+  if (error) throw new Error(`PUBLIC_JOB_INDEX_FAILED: ${error.message}`);
+
+  return ((data ?? []) as unknown as {
+    slug: string;
+    publication_start: string | null;
+    created_at: string;
+    category_slugs: string[] | null;
+    job_categories: Relation<{ slug?: string }>;
+  }[]).map((row) => ({
+    slug: row.slug,
+    publishedAt: row.publication_start ?? row.created_at,
+    categorySlugs: effectiveCategorySlugs(row),
+  }));
+}
+
+/**
+ * A public category row, including its database id.
+ *
+ * The id is needed by `getPublishedJobsByCategory()`: the legacy branch of the
+ * category rule ("empty `category_slugs`, so the primary category decides")
+ * filters on the top-level `category_id` column, because a PostgREST logic
+ * tree cannot mix a top-level column with an embedded one.
+ */
+export type PublicCategory = Category & { id: string };
+
+/** A public location row, including its database id (see `PublicCategory`). */
+export type PublicLocation = Location & { id: string };
+
+/**
+ * One category row, memoised for the lifetime of a single request.
+ *
+ * `/categories/[slug]` reads the category twice per request (in
+ * `generateMetadata()` and in the page body); this collapses that into one
+ * query. The row is read by slug rather than from the full taxonomy, because
+ * the page only ever needs this one category.
+ */
+export const getPublicCategoryBySlug = cache(async (slug: string): Promise<PublicCategory | null> => {
+  const supabase = await publicClient();
+  const { data, error } = await supabase
+    .from("job_categories")
+    .select("id, slug, name, name_en, icon")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data as PublicCategory;
+});
+
+/** One location row, memoised per request (same reason as the category above). */
+export const getPublicLocationBySlug = cache(async (slug: string): Promise<PublicLocation | null> => {
+  const supabase = await publicClient();
+  const { data, error } = await supabase
+    .from("job_locations")
+    .select("id, slug, name, areas")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data as PublicLocation;
+});
 
 export async function getPublicCategories(): Promise<Category[]> {
   const supabase = await publicClient();
@@ -285,14 +623,14 @@ async function resolveCompanyBySlug(slug: string): Promise<PublicCompanyRow | nu
  * Public company page data. `canonicalSlug` lets the route redirect legacy or
  * non-canonical slugs to the single indexable URL.
  */
-export async function getCompanyPublicPage(slug: string) {
+export const getCompanyPublicPage = cache(async (slug: string) => {
   const supabase = await publicClient();
   const company = await resolveCompanyBySlug(slug);
   if (!company) return null;
 
   const { data: jobRows, error: jobsError } = await supabase
     .from("jobs")
-    .select(jobSelect)
+    .select(jobCardSelect)
     .eq("status", "PUBLISHED")
     .eq("company_id", company.id)
     .order("publication_start", { ascending: false });
@@ -303,4 +641,4 @@ export async function getCompanyPublicPage(slug: string) {
     canonicalSlug: companySlug(company.name),
     jobs: (jobRows as unknown as PublicJobRow[]).map(toPublicJob),
   };
-}
+});

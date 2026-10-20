@@ -3,7 +3,7 @@ import {
   getPublicCategories,
   getPublicCompanySlugs,
   getPublicLocations,
-  getPublishedJobs,
+  getPublishedJobIndex,
 } from "@/lib/repositories/public-jobs";
 import { createClient } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/seo";
@@ -51,7 +51,7 @@ const RESERVED_CMS_SLUGS = new Set([
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
   const [jobs, categories, locations, companies] = await Promise.all([
-    getPublishedJobs(),
+    getPublishedJobIndex(),
     getPublicCategories(),
     getPublicLocations(),
     getPublicCompanySlugs(),
@@ -85,7 +85,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // it here would advertise a sitemap URL that returns 404 - the twelve
   // categories added in migration 029 start empty and fill up as jobs arrive.
   const categoryRoutes: MetadataRoute.Sitemap = categories
-    .filter((c) => jobs.some((j) => (j.categorySlugs ?? [j.categorySlug]).includes(c.slug)))
+    .filter((c) => jobs.some((j) => j.categorySlugs.includes(c.slug)))
     .map((c) => ({
       url: loc(base, `/categories/${c.slug}`),
       changeFrequency: "weekly",

@@ -1,5 +1,40 @@
 # BaliKerja Build Tracker
 
+- **Public-list CPU cut — filtering moved from JavaScript into the database (2026-10-20)** — status: **IN PROGRESS** (implemented + verified against production data; pending commit + deploy + live check).
+
+  **Objective & Implementation**:
+  - The 1102 fix (R2 incremental cache, `6ec5a08`) stopped the *cache* from thrashing, but the tracker already noted the underlying risk: "the home render rides close to the free plan's CPU budget". The render itself still downloaded **every published job with five JOINs** (189 rows / ~210 kB today) and then filtered in the browser, on every page that listed jobs. This change removes that waste: each public route now asks the database for exactly the rows it renders.
+  - **Homepage** (`app/page.tsx`): was `getPublishedJobs()` (all 189 rows, 5 JOINs) → now `getFeaturedJobs(6)` + `getLatestJobs(9)`. The featured query filters `featured_end > now()` **and** `job_packages.tier in (premium, featured)` — both are required, because `effectiveTier()` derives prominence from the *live* paid window, so `featured_end` alone would promote a BASIC row and the tier alone would resurrect an expired placement. Ordering is `job_packages(tier) DESC, publication_start DESC, created_at DESC`, which reproduces the old "premium first, then newest" grouping exactly.
+  - **Job detail** (`app/jobs/[slug]/page.tsx`): related jobs were `getPublishedJobs().filter(...)` (all 189 rows, mapped through `toPublicJob()`, then mostly discarded) → now `getRelatedJobs()`: a `category_slugs` overlap filter pushed into the query, capped at 6 rows.
+  - **Category pages**: `/categories` fetched every published job only to *count* them per tile → now `getPublishedCategoryCounts()` reads a single narrow column. `/categories/[slug]` fetched every published job to filter one category → now `getPublishedJobsByCategory(slug)`.
+  - **Location pages**: `/locations/[slug]` fetched every published job to filter one regency → now `getPublishedJobsByLocation(slug)`.
+  - **Sitemap** (`app/sitemap.ts`): was `getPublishedJobs()` (full rows, 5 JOINs) → now `getPublishedJobIndex()` (slug + date + category membership; ~149 kB → ~41 kB). This also **lifts the 400-row cap**: a sitemap must list *every* published job, so older postings no longer silently drop out of search results as the site grows.
+  - **Request-scoped de-duplication** via React `cache()`: every detail page reads its data **twice** per request — once in `generateMetadata()` (title/description/social card) and once in the page body. `/jobs/[slug]` ran the job query + its 5 JOINs twice; `/categories/[slug]` and `/locations/[slug]` fetched the whole taxonomy twice; `/companies/[slug]`, `/events/[slug]` and the CMS pages did the same. `cache()` is the mechanism Next.js documents for this ("fetch requests inside generateMetadata are automatically memoized … React cache can be used if fetch is unavailable"). It is per-request, not a persistent cache, so a newly published job still appears immediately.
+  - **Projection trim**: the list projection (`jobCardSelect`) no longer selects the columns only detail pages read (`poster_url`, `companies.website/instagram/description`, `job_locations.slug/areas`, `status`).
+
+  **Parity with the old behaviour (verified against the live production database, 189 published jobs)**:
+  - Homepage featured set: **identical** (same 6 job ids, same order) — the DB query reproduces the old "filter → premium-first stable sort → slice(0,6)" exactly.
+  - Homepage latest set: **identical** (same 9 job ids).
+  - Category pages: **0 mismatches across all 32 categories** — each category's row set is exactly what the old JavaScript filter returned.
+  - Category counts: **identical** for every category (the same effective-category rule, including the legacy `category_id` fallback for rows written before migration 026).
+  - Location pages: **0 mismatches across all 9 locations** (regency match *or* area-in-regency, which is what the old filter did).
+  - Sitemap index: same 189 slugs, ~3.7x smaller payload.
+
+  **Query-count measurement** (instrumented dev server, one request per route, counting the queries this module issues):
+  | Route | before | after |
+  |---|---|---|
+  | `/jobs/[slug]` | 3 (job ×2 + all-jobs for related) | **2** (job ×1 + related) |
+  | `/categories/[slug]` | 3 (taxonomy ×2 + all-jobs) | **2** (category row ×1 + category query) |
+  | `/locations/[slug]` | 3 (taxonomy ×2 + all-jobs) | **2** (location row ×1 + location query) |
+  | `/` | 3 (one 189-row/5-JOIN query + 2 taxonomies) | **4** (2 tiny queries of 6 + 9 rows + 2 taxonomies) |
+  | `/categories` | 2 (one 189-row/5-JOIN query + taxonomy) | **2** (narrow count query + taxonomy) |
+  | `/sitemap.xml` | 4 (one 189-row/5-JOIN query + 3) | **4** (narrow index query + 3) |
+  The homepage trades one query for two, but the two are index-backed and return 15 rows instead of 189 with five JOINs each.
+
+  **Rendered-output check** (dev server, against the live database): `/categories/restaurant-fnb` renders **65** job links, `/locations/badung` **105**, `/locations/gianyar` **33** — exactly the row counts the old JavaScript filters produced; the homepage renders **15** cards (6 featured: 4 premium + 2 featured, and 9 latest) with the same tier mix; `/categories` renders the same per-category counts (e.g. hospitality-tourism 36, hotel-villa 33, administration 18).
+
+  **Validation**: `npx tsc --noEmit` PASS (exit 0); `npx eslint app lib components --max-warnings=0` PASS (exit 0); `npm run build` PASS (exit 0, "Compiled successfully"). Production-parity probes run against the live Supabase project with the six checks above, plus a check that PostgREST's `eq.{}` on a `text[]` really means "equals the empty array" (the legacy branch of the category rule) — verified on a column that does hold empty arrays. All temporary instrumentation was removed before commit. Remaining: commit, deploy, and re-run the live `wrangler tail` burst to confirm the reduced payload lowers the cold-render CPU.
+
 - **Error 1102 (Worker CPU) diagnosed — incremental cache moved from Supabase to R2 (2026-10-20)** — status: **DONE** (deployed as `6ec5a08`, verified live — zero `exceededCpu` across 122 invocations incl. the reproducing burst).
 
   **Objective & Implementation**:

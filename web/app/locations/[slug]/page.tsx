@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
+import { getPublicLocationBySlug, getPublishedJobsByLocation } from "@/lib/repositories/public-jobs";
 import LocationView from "@/components/locations/location-view";
 import JsonLd from "@/components/seo/jsonld";
 import { SITE_NAME, absoluteUrl, siteUrl } from "@/lib/seo";
@@ -11,7 +11,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const loc = (await getPublicLocations()).find((item) => item.slug === slug);
+  const loc = await getPublicLocationBySlug(slug);
   // 404 from generateMetadata so the HTTP status is real (the app shell in
   // app/loading.tsx has already been streamed by the time the page body runs).
   if (!loc) notFound();
@@ -28,11 +28,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function LocationPage({ params }: PageProps) {
   const { slug } = await params;
-  const [locations, jobs] = await Promise.all([getPublicLocations(), getPublishedJobs()]);
-  const location = locations.find((item) => item.slug === slug);
+  const location = await getPublicLocationBySlug(slug);
   if (!location) notFound();
+  const jobs = await getPublishedJobsByLocation(location);
 
-  const activeCount = jobs.filter((j) => j.regency === location.name || location.areas.includes(j.area)).length;
+  // The query already returns only this location's jobs, so its length IS the
+  // count (the old line recounted them from the full published list).
+  const activeCount = jobs.length;
   const areasLabel = location.areas.length > 0 ? location.areas.slice(0, 5).join(", ") : location.name;
   const seo = {
     title: "Lowongan Kerja di " + location.name + ", Bali",
