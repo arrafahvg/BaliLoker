@@ -50,11 +50,12 @@
   "observability": {
     "enabled": true
   }
-  // KV incremental + tag caches were removed (migration 033): KV free tier
-  // caps writes at 1,000/day and the ISR cache alone exceeded that. The
-  // OpenNext overrides in web/lib/cache/ now read+write Supabase
-  // (next_cache_entries / next_cache_tags) via SUPABASE_SERVICE_ROLE_KEY.
-  // The old namespaces (97c3033759024103aac11a46936359e2,
+  // KV incremental + tag caches were removed (migration 033, then the R2
+  // cutover): KV free tier caps writes at 1,000/day and the ISR cache alone
+  // exceeded that. The incremental cache now lives in R2
+  // (NEXT_INC_CACHE_R2_BUCKET, binding above); only the tag cache reads+writes
+  // Supabase (next_cache_tags) via SUPABASE_SERVICE_ROLE_KEY.
+  // The old KV namespaces (97c3033759024103aac11a46936359e2,
   // 5b4240d90d474e4f81698485efbf4aaa) can be deleted from the Cloudflare
   // dashboard once this deploy is verified.
 }
