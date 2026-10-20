@@ -14,6 +14,20 @@
   "images": {
     "binding": "IMAGES"
   },
+  // ISR/data-cache store. Was Workers KV (NEXT_INC_CACHE_KV, free tier capped
+  // at 1,000 writes/day and the ISR cache exceeded it), then briefly Supabase
+  // (migration 033) — but every cache read over HTTP added CPU to page renders
+  // that were already borderline on the free plan's CPU limit (intermittent
+  // Error 1102). R2 is a binding: I/O is off the CPU budget, same key format
+  // as the KV era, strong consistency, free tier (10 GB / 1M writes / 10M
+  // reads per month). Reads+writes of the tag cache stay on Supabase
+  // (next_cache_tags, migration 033) — tiny rows, not a CPU factor.
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "balikerja-inc-cache"
+    }
+  ],
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",

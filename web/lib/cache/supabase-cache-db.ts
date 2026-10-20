@@ -1,22 +1,17 @@
-import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * Shared plumbing for the Supabase-backed OpenNext cache overrides
- * (`supabase-incremental-cache.ts` + `supabase-tag-cache.ts`).
+ * Shared plumbing for the Supabase-backed OpenNext tag cache
+ * (`supabase-tag-cache.ts`). The incremental cache moved to R2
+ * (`r2IncrementalCache` in open-next.config.ts); `next_cache_entries` from
+ * migration 033 is no longer written and only lingers as rollback safety
+ * (the daily purge cleans it).
  *
- * These replace the adapter's stock KV overrides (`kvIncrementalCache` /
- * `kvNextTagCache`): Workers KV on the free tier caps the account at 1,000
- * writes/day and the ISR incremental cache alone was doing ~1,720. The tables
- * (`next_cache_entries` / `next_cache_tags`) are created by
- * `web/supabase/migrations/033_next_cache_supabase.sql`.
+ * Tables are created by `web/supabase/migrations/033_next_cache_supabase.sql`.
  */
 
-/** Same fallback the adapter's KV overrides use when the build id is unknown. */
+/** Same fallback the adapter uses when the build id is unknown. */
 export const FALLBACK_BUILD_ID = "no-build-id";
-
-/** Key prefix for incremental-cache entries — mirrors the adapter's default. */
-export const DEFAULT_PREFIX = "incremental-cache";
 
 let cachedClient: SupabaseClient | null = null;
 
@@ -69,24 +64,3 @@ export function getOpenNextBuildId(): string {
   return process.env.OPEN_NEXT_BUILD_ID ?? FALLBACK_BUILD_ID;
 }
 
-/**
- * Computes the same key the adapter's KV overrides stored under:
- * `incremental-cache/<buildId>/<sha256(key)>.<cacheType>` —
- * mirrors `computeCacheKey()` in `@opennextjs/cloudflare/overrides/internal`.
- */
-export function computeIncrementalCacheKey(
-  key: string,
-  cacheType: string,
-  buildId: string = getOpenNextBuildId(),
-): string {
-  const hash = createHash("sha256").update(key).digest("hex");
-  return `${DEFAULT_PREFIX}/${buildId}/${hash}.${cacheType}`.replace(/\/+/g, "/");
-}
-
-/** Build timestamp injected by the adapter at bundle time (`compile-init.js`). */
-export function getBuildTimestampMs(): number {
-  return (
-    (globalThis as { __BUILD_TIMESTAMP_MS__?: number }).__BUILD_TIMESTAMP_MS__ ??
-    Date.now()
-  );
-}

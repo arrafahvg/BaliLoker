@@ -4,13 +4,16 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 /**
  * Purges OpenNext cache rows that have not been touched recently.
  *
- * The cache key format embeds the OpenNext build id, so every deploy starts a
- * fresh key space and rows written under older builds stop being read — but
- * nothing in the cache logic deletes them (Workers KV had the same leak; a
- * database table makes it worth cleaning up). Called from the daily cron
- * maintenance endpoint. A row older than the retention window can only be
- * re-created by the next write, and deleting it merely costs a cache miss
- * (page regenerates), so cleanup can never serve stale content.
+ * Covers both cache tables: `next_cache_tags` (still actively written by the
+ * Supabase tag cache) and `next_cache_entries` (no longer written since the
+ * incremental cache moved to R2 — kept as rollback safety, purged here so the
+ * legacy rows don't linger forever). The cache key format embeds the OpenNext
+ * build id, so every deploy starts a fresh key space and rows written under
+ * older builds stop being read — but nothing in the cache logic deletes them.
+ * Called from the daily cron maintenance endpoint. A row older than the
+ * retention window can only be re-created by the next write, and deleting it
+ * merely costs a cache miss (page regenerates), so cleanup can never serve
+ * stale content.
  */
 const RETENTION_DAYS = 7;
 

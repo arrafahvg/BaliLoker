@@ -1,5 +1,14 @@
 # BaliKerja Build Tracker
 
+- **Error 1102 (Worker CPU) diagnosed — incremental cache moved from Supabase to R2 (2026-10-20)** — status: **IN PROGRESS** (implementation + build validation done; deploy verification pending).
+
+  **Objective & Implementation**:
+  - Owner hit Cloudflare **Error 1102** (~1h after the KV→Supabase cache migration went live). Diagnosis with `wrangler tail`: root chain = owner approved a job at 05:28:41 UTC (`approveJob` → 6 × `revalidatePath`, which **wrote 6 rows to `next_cache_tags` — first live proof of `writeTags` in production**, closing the last matrix cell of the KV migration) → home page cache invalidated → the 05:29:40 visit forced a cold full render → **`outcome: exceededCpu`, exception "Worker exceeded CPU time limit."** Reproduced once under a 6-way parallel burst (1/33 invocations exceeded, all `GET /`; 21 serial + 18 concurrent checks otherwise 200).
+  - **Context**: 1102 is pre-existing (tracker 2026-09-22 "Cloudflare Worker 1102 mitigation" release) — the home render rides close to the free plan's CPU budget. The Supabase migration added a per-read tax (HTTP round-trip + JSON envelope parse ≈ 1–2 ms × 6–8 `unstable_cache` reads per render) plus a one-time cold-cache window at cutover; the migration itself worked (write quota solved, `next_cache_entries` + `next_cache_tags` both verified live).
+  - **Fix**: swap the incremental cache to the adapter's native **`r2IncrementalCache`** — R2 is a binding, so I/O wait is off the CPU budget (KV-era CPU parity) with the same `incremental-cache/<buildId>/<sha256>.<type>` key format, strong consistency, and free tier (10 GB / 1M Class A / 10M Class B per month — usage is orders of magnitude below). Owner enabled R2; bucket `balikerja-inc-cache` created; binding `NEXT_INC_CACHE_R2_BUCKET` added to `wrangler.jsonc`.
+  - **Kept on Supabase**: the tag cache (`lib/cache/supabase-tag-cache.ts` / `next_cache_tags`) — tiny rows, batched + request-memoized reads, proven live. `next_cache_entries` is no longer written; retained as rollback safety and cleaned by the existing daily purge (`lib/cache/purge.ts`, docblock updated). Deleted `lib/cache/supabase-incremental-cache.ts` and its helpers from `supabase-cache-db.ts`.
+  - **Validation**: `npx tsc --noEmit`: PASS (exit 0). Targeted ESLint on `lib/cache` + config + cron route: PASS. `npm run build:cf`: PASS (bundle contains `cf-r2-incremental-cache` + `NEXT_INC_CACHE_R2_BUCKET`, zero `supabase-incremental-cache`/`next_cache_entries` references). `wrangler deploy --dry-run`: PASS (bindings list shows `env.NEXT_INC_CACHE_R2_BUCKET (balikerja-inc-cache) R2 Bucket`). Remaining: deploy watch, cold-render warm-up with tail open for `exceededCpu`, R2 object count check.
+
 - **Workers KV write quota migration — OpenNext ISR cache moved to Supabase (2026-10-20)** — status: **DONE** (implementation commit `f07ab0c`; deployed + verified in production).
 
   **Objective & Implementation**:

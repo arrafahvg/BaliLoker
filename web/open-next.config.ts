@@ -1,31 +1,36 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
-import supabaseIncrementalCache from "./lib/cache/supabase-incremental-cache";
+import r2IncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/r2-incremental-cache";
 import supabaseTagCache from "./lib/cache/supabase-tag-cache";
 
 /**
- * OpenNext Cloudflare adapter — Supabase-backed incremental cache + tag cache.
+ * OpenNext Cloudflare adapter — R2 incremental cache + Supabase tag cache.
  *
- * Replaces the stock KV overrides (`kvIncrementalCache` / `kvNextTagCache`):
- * Workers KV on the free plan caps the account at 1,000 writes/day, and the
- * ISR incremental cache alone was doing ~1,720 (plus ~140 tag writes from
- * every `revalidatePath`). Reads AND writes both moved to Postgres
- * (`next_cache_entries` / `next_cache_tags`, migration 033) via the
- * service-role key — reads had to move too because a cache whose writes land
- * in Supabase but whose reads come from KV would serve stale snapshots
- * forever.
+ * History of the ISR/data-cache store (free-plan constraints drove each step):
+ *   1. Workers KV (`kvIncrementalCache`) — hit the free-tier cap of 1,000
+ *      writes/day (the ISR cache alone did ~1,720) → migrated to Supabase
+ *      (`next_cache_entries`, migration 033).
+ *   2. Supabase — worked, but every cache read is an HTTP round-trip + JSON
+ *      envelope parse, adding CPU to page renders that were already borderline
+ *      on the free plan's CPU budget (intermittent Error 1102, a pre-existing
+ *      condition documented 2026-09-22; reproduced as `exceededCpu` on GET /
+ *      right after an admin edit invalidated the home page).
+ *   3. Now: the adapter's native `r2IncrementalCache` — R2 is a binding, so
+ *      I/O wait is off the CPU budget and reads cost KV-era CPU (≈ zero), with
+ *      the same `incremental-cache/<buildId>/<sha256>.<type>` key format,
+ *      strong consistency (no 60s KV lag) and a generous free tier.
  *
- * The implementations in `lib/cache/` mirror the adapter's KV semantics
- * (same key derivation, same JSON payloads, errors swallowed into cache
- * misses) so behavior is unchanged apart from the backing store — and
- * Postgres is strongly consistent, unlike KV's 60s eventual consistency.
- * Both KV namespace bindings have been removed from wrangler.jsonc.
+ * The tag cache stays on Supabase (`next_cache_tags`): rows are tiny, reads
+ * are batched and request-memoized in `lib/cache/supabase-tag-cache.ts`, and
+ * they only exist for `revalidatePath` bookkeeping. `next_cache_entries`
+ * (migration 033) is no longer written — kept as rollback safety and cleaned
+ * by the daily purge in `lib/cache/purge.ts`.
  *
- * In `next dev`, persistence is disabled so dev churn never touches the
- * shared Supabase project (the old KV setup kept dev writes in local
- * miniflare KV instead).
+ * In `next dev`, tag-cache persistence is disabled so dev churn never touches
+ * the shared Supabase project.
  */
 export default defineCloudflareConfig({
-  incrementalCache: supabaseIncrementalCache,
+  incrementalCache: r2IncrementalCache,
   tagCache: supabaseTagCache,
 });
+
 
