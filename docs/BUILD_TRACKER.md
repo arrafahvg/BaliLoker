@@ -26,7 +26,7 @@
 
   **Recommendation** — move the account to **Workers Paid**. On the Free plan the daily CPU allowance is small enough that one busy day of real traffic (plus a crawler) exhausts it, and from that moment the whole site answers 503 regardless of how well the code is written. The code work reduces the burn; the plan removes the cliff.
 
-- **`/jobs` search UX — filter pills, keyword reset, working "Hapus filter" (2026-10-21)** — status: **DONE** (implementation commit below; verified against a local production build).
+- **`/jobs` search UX — filter pills, keyword reset, working "Hapus filter" (2026-10-21)** — status: **DONE** (implementation commit `acf111a`; verified against a local production build).
 
   **Objective & Implementation** — the server-side search worked, but the controls around it did not:
 
