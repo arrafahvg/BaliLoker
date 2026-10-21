@@ -772,37 +772,37 @@ insert into public.job_types (name, sort_order) values
 on conflict (name) do nothing;
 
 insert into public.job_categories (slug, name, name_en, icon, sort_order) values
-  ('hospitality-tourism','Perhotelan & Pariwisata','Hospitality & Tourism','Palmtree',1)
-  ('hotel-villa','Hotel & Vila','Hotel & Villa','Building2',2)
-  ('restaurant-fnb','Restoran & F&B','Restaurant & F&B','UtensilsCrossed',3)
-  ('retail','Ritel','Retail','ShoppingBag',4)
-  ('sales','Penjualan','Sales','TrendingUp',5)
-  ('marketing','Pemasaran','Marketing','Megaphone',6)
-  ('administration','Administrasi','Administration','FileText',7)
-  ('finance-accounting','Keuangan & Akuntansi','Finance & Accounting','Calculator',8)
-  ('human-resources','Sumber Daya Manusia','Human Resources','Users',9)
-  ('it-technology','TI & Teknologi','IT & Technology','Laptop',10)
-  ('design-creative','Desain & Kreatif','Design & Creative','Palette',11)
-  ('education','Pendidikan','Education','GraduationCap',12)
-  ('healthcare','Kesehatan','Healthcare','HeartPulse',13)
-  ('engineering','Teknik & Rekayasa','Engineering','Wrench',14)
-  ('construction','Konstruksi','Construction','HardHat',15)
-  ('logistics','Logistik','Logistics','Truck',16)
-  ('customer-service','Layanan Pelanggan','Customer Service','Headphones',17)
-  ('security','Keamanan','Security','ShieldCheck',18)
-  ('driver','Pengiriman & Supir','Driving','Car',19)
-  ('freelance','Lepas Bebas','Freelance','Briefcase',20)
-  ('property-maintenance','Properti & Pemeliharaan','Property & Maintenance','Home',21)
-  ('housekeeping','Housekeeping','Housekeeping','Sparkles',22)
-  ('spa-wellness','Spa & Wellness','Spa & Wellness','Flower2',23)
-  ('accounting-tax','Akuntansi & Perpajakan','Accounting & Tax','Receipt',24)
-  ('legal-compliance','Hukum & Kepatuhan','Legal & Compliance','Scale',25)
-  ('procurement','Pengadaan','Procurement','ShoppingCart',26)
-  ('content-social-media','Konten & Media Sosial','Content & Social Media','Camera',27)
-  ('translation','Penerjemahan','Translation','Languages',28)
-  ('teaching','Mengajar','Teaching','BookOpen',29)
-  ('beauty-wellness','Kecantikan','Beauty','Scissors',30)
-  ('fitness-yoga','Fitness & Yoga','Fitness & Yoga','Dumbbell',31)
+  ('hospitality-tourism','Perhotelan & Pariwisata','Hospitality & Tourism','Palmtree',1),
+  ('hotel-villa','Hotel & Vila','Hotel & Villa','Building2',2),
+  ('restaurant-fnb','Restoran & F&B','Restaurant & F&B','UtensilsCrossed',3),
+  ('retail','Ritel','Retail','ShoppingBag',4),
+  ('sales','Penjualan','Sales','TrendingUp',5),
+  ('marketing','Pemasaran','Marketing','Megaphone',6),
+  ('administration','Administrasi','Administration','FileText',7),
+  ('finance-accounting','Keuangan & Akuntansi','Finance & Accounting','Calculator',8),
+  ('human-resources','Sumber Daya Manusia','Human Resources','Users',9),
+  ('it-technology','TI & Teknologi','IT & Technology','Laptop',10),
+  ('design-creative','Desain & Kreatif','Design & Creative','Palette',11),
+  ('education','Pendidikan','Education','GraduationCap',12),
+  ('healthcare','Kesehatan','Healthcare','HeartPulse',13),
+  ('engineering','Teknik & Rekayasa','Engineering','Wrench',14),
+  ('construction','Konstruksi','Construction','HardHat',15),
+  ('logistics','Logistik','Logistics','Truck',16),
+  ('customer-service','Layanan Pelanggan','Customer Service','Headphones',17),
+  ('security','Keamanan','Security','ShieldCheck',18),
+  ('driver','Pengiriman & Supir','Driving','Car',19),
+  ('freelance','Lepas Bebas','Freelance','Briefcase',20),
+  ('property-maintenance','Properti & Pemeliharaan','Property & Maintenance','Home',21),
+  ('housekeeping','Housekeeping','Housekeeping','Sparkles',22),
+  ('spa-wellness','Spa & Wellness','Spa & Wellness','Flower2',23),
+  ('accounting-tax','Akuntansi & Perpajakan','Accounting & Tax','Receipt',24),
+  ('legal-compliance','Hukum & Kepatuhan','Legal & Compliance','Scale',25),
+  ('procurement','Pengadaan','Procurement','ShoppingCart',26),
+  ('content-social-media','Konten & Media Sosial','Content & Social Media','Camera',27),
+  ('translation','Penerjemahan','Translation','Languages',28),
+  ('teaching','Mengajar','Teaching','BookOpen',29),
+  ('beauty-wellness','Kecantikan','Beauty','Scissors',30),
+  ('fitness-yoga','Fitness & Yoga','Fitness & Yoga','Dumbbell',31),
   ('agriculture','Pertanian','Agriculture','Sprout',32)
 on conflict (slug) do nothing;
 
