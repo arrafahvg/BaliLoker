@@ -39,6 +39,28 @@
 
   **Note** — the changes are client-side only (the URL stays the source of truth), so the RSC/HTML payload of `/jobs` is unchanged; the Cloudflare CPU work in the entry above is unaffected.
 
+- **`/jobs` search bar + filter chip redesign (2026-10-21)** — status: **DONE** (implementation commit below; verified by rendering the built site in headless Edge with real mobile emulation).
+
+  **Objective & Implementation** — the first pass of the filter pills used the generic `Button outline` variant, which rendered them as large grey pills that visually outweighed the results and looked out of place next to the search bar. The owner asked for a redesign of the search bar and the chip row, tuned for desktop and mobile.
+
+  - **Search bar + location select.** The form is `flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-3`: on mobile the two controls stack and each is full width for easy tapping; from `sm` up they sit side by side, the search field `flex-1 min-w-0` and the location select a fixed `sm:w-60` (≈4:1). Both controls are now `h-11` (44px) so they share one baseline and meet the mobile tap-target minimum. The two icon buttons (`×` clear and the magnifier) moved into a single absolutely positioned `flex` group, so they can never overlap each other whatever the field width, and the input reserves room for them conditionally (`pr-20` with a keyword, `pr-12` without).
+  - **Filter chips.** Restyled from grey outline buttons to compact emerald badges: `rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-800`. The **whole chip is the dismiss button** rather than a 14px `×` inside it — a lone icon is far below the 44px minimum touch size (WCAG 2.5.5) — so the chip is `min-h-11` on mobile and `sm:min-h-8` on desktop. The label is `truncate`d with a `max-w` so a long keyword cannot stretch the chip past the viewport. The row is `flex flex-wrap items-center gap-2`, so chips wrap onto new lines without horizontal scrolling.
+  - **"Hapus semua filter"** de-prioritised to a quiet text link: `text-xs sm:text-sm font-medium text-gray-500 no-underline hover:text-red-600 hover:underline`. It is right-aligned on mobile (`ml-auto`) and sits seamlessly right after the last chip from `sm` up (`sm:ml-0`), so a single row of chips is not split by a wide empty gap.
+  - **Summary text** "Hasil pencarian untuk "chef"" sits directly above the chips in `text-xs sm:text-sm text-gray-500`.
+
+  **Deliberate deviation** — the request specified `dark:hover:text-red-400`, but **this app ships no dark theme** and Tailwind v4 maps `dark:` to `prefers-color-scheme: dark`; a `dark:` branch therefore renders on the light theme for users whose OS is dark, which is exactly the contrast bug already documented in `components/events/event-card.tsx` (`amber-400` on a white card measured 1.54:1). The light-only palette is used instead. Contrast on the shipped colours: `emerald-800` on `emerald-50` **7.30:1**, `gray-500` on white **4.83:1**, `red-600` on white **4.83:1** — all past the 4.5:1 AA bar.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on both changed files PASS (0 warnings); `npm run build` PASS. The built site was rendered in headless Edge over the DevTools protocol with `Emulation.setDeviceMetricsOverride` (real mobile emulation, not a resized window) and probed for overflow:
+
+  | viewport | `scrollWidth` vs `clientWidth` | elements past the viewport |
+  |---|---|---|
+  | 390px, 2 filters | 390 = 390 | **0** |
+  | 390px, 10 filters (4 wrapped rows) | 390 = 390 | **0** |
+  | 1280px, 2 filters | 1280 = 1280 | **0** |
+  | 1280px, 10 filters | 1280 = 1280 | **0** |
+
+  Screenshots confirmed the stacked mobile form, the desktop side-by-side form, the emerald chips, the summary line and the quiet "Hapus semua filter" link. (Note: a raw `msedge --window-size=390` screenshot *looks* clipped, but that is an artifact of the fixed third-party Instagram widget without device emulation — the same clipping appears on the current production build, and the emulated measurement above shows no overflow.)
+
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
   **Objective & Implementation** — `/jobs?q=…` fetched up to 100 job rows and let the browser filter, sort and paginate them. The whole result set therefore landed in the Worker's memory and CPU budget on every request, and the page's "N jobs found" count was wrong whenever a filter was applied. The search is now one database round trip.

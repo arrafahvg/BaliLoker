@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, MapPin, Frown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
+import { cn } from "@/lib/utils";
 import type { Category, Job, Location } from "@/types";
 import type { PublicBanner } from "@/lib/repositories/public-content";
 import { type JobFiltersState } from "./job-filters";
@@ -192,46 +193,57 @@ export default function JobsView({
               e.preventDefault();
               runServerSearch();
             }}
-            className="flex flex-col gap-3 sm:flex-row"
+            className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
           >
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            {/* Search field. On mobile it is full width on its own row; on
+                desktop it flexes while the location select keeps a fixed
+                width, so the two sit side by side at a ~4:1 ratio. */}
+            <div className="relative w-full min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder={t("search_placeholder")}
                 aria-label={t("keyword")}
-                className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-16 text-sm outline-none focus:border-primary"
+                className={cn(
+                  "h-11 w-full rounded-xl border border-border bg-background pl-10 text-sm outline-none transition-colors focus:border-primary",
+                  // Reserve room for the clear "X" only while there is a keyword.
+                  keyword ? "pr-20" : "pr-12"
+                )}
               />
-              {/* Clear the keyword and re-search immediately. */}
-              {keyword && (
+              {/* The two icon buttons live in one absolutely positioned group so
+                  they can never overlap each other, whatever the input width. */}
+              <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+                {/* Clear the keyword and re-search immediately. */}
+                {keyword && (
+                  <Button
+                    type="button"
+                    size="icon"
+                    onClick={clearKeyword}
+                    aria-label={t("clear_keyword")}
+                    className="h-8 w-8 rounded-full sm:h-7 sm:w-7"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+                {/* Inline submit: small magnifying-glass button tucked into the
+                    right corner of the search bar (inside the input). */}
                 <Button
-                  type="button"
+                  type="submit"
                   size="icon"
-                  onClick={clearKeyword}
-                  aria-label={t("clear_keyword")}
-                  className="absolute right-10 top-1/2 h-6 w-6 -translate-y-1/2 rounded-lg"
+                  aria-label={t("hero_search_btn")}
+                  className="h-8 w-8 rounded-full sm:h-7 sm:w-7"
                 >
-                  <X className="h-3 w-3" />
+                  <Search className="h-4 w-4" />
                 </Button>
-              )}
-              {/* Inline submit: small magnifying-glass button tucked into the
-                  right corner of the search bar (inside the input). */}
-              <Button
-                type="submit"
-                size="icon"
-                aria-label={t("hero_search_btn")}
-                className="absolute right-2 top-1/2 h-6 w-6 -translate-y-1/2 rounded-lg"
-              >
-                <Search className="h-3 w-3" />
-              </Button>
+              </div>
             </div>
-            <div className="relative sm:w-52">
-              <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <div className="relative w-full sm:w-60">
+              <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <select
                 value={filters.locations[0] || ""}
                 onChange={(e) => applyFilters({ ...filters, locations: e.target.value ? [e.target.value] : [], areas: [] })}
-                className="w-full appearance-none rounded-xl border border-border bg-background py-2.5 pl-10 pr-8 text-sm outline-none focus:border-primary"
+                className="h-11 w-full appearance-none rounded-xl border border-border bg-background pl-10 pr-8 text-sm outline-none transition-colors focus:border-primary"
               >
                 <option value="">{t("location")}</option>
                 {locations.map((l) => (
@@ -243,7 +255,10 @@ export default function JobsView({
             </div>
           </form>
           {serverSearched && keyword && (
-            <p className="mt-2 text-xs text-muted-foreground">
+            /* Summary of the active search, sitting directly above the filter
+               chips. `text-gray-500` on the white header measures 4.83:1, which
+               clears the 4.5:1 AA bar for this small text. */
+            <p className="mt-3 text-xs text-gray-500 sm:text-sm">
               {lang === "id"
                 ? `Hasil pencarian untuk "${keyword}"`
                 : `Search results for "${keyword}"`}</p>
