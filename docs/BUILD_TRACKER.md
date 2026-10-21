@@ -39,7 +39,7 @@
 
   **Note** — the changes are client-side only (the URL stays the source of truth), so the RSC/HTML payload of `/jobs` is unchanged; the Cloudflare CPU work in the entry above is unaffected.
 
-- **`/jobs` search bar + filter chip redesign (2026-10-21)** — status: **DONE** (implementation commit below; verified by rendering the built site in headless Edge with real mobile emulation).
+- **`/jobs` search bar + filter chip redesign (2026-10-21)** — status: **DONE** (implementation commit `b22828c`; deployed and verified live).
 
   **Objective & Implementation** — the first pass of the filter pills used the generic `Button outline` variant, which rendered them as large grey pills that visually outweighed the results and looked out of place next to the search bar. The owner asked for a redesign of the search bar and the chip row, tuned for desktop and mobile.
 
@@ -60,6 +60,8 @@
   | 1280px, 10 filters | 1280 = 1280 | **0** |
 
   Screenshots confirmed the stacked mobile form, the desktop side-by-side form, the emerald chips, the summary line and the quiet "Hapus semua filter" link. (Note: a raw `msedge --window-size=390` screenshot *looks* clipped, but that is an artifact of the fixed third-party Instagram widget without device emulation — the same clipping appears on the current production build, and the emulated measurement above shows no overflow.)
+
+  **Deployment** — the first deploy of this commit **failed in the Cloudflare deploy step, not in the build**: `opennextjs-cloudflare deploy` → "Populating remote R2 incremental cache" → `Failed to provision remote R2 bucket "balikerja-inc-cache" … 403 {"code":10042,"message":"Please enable R2 through the Cloudflare Dashboard."}`. This was **not caused by the change** — the OpenNext build and type check had already passed, the bucket exists (`wrangler r2 bucket list` lists `balikerja-inc-cache`, created 2026-10-20) and the **previous** deploy had populated the very same cache successfully 43 minutes earlier. It was a transient Cloudflare API response against the CI API token; **re-running the workflow succeeded** and the change is live. Worth knowing: **every deploy depends on that R2 cache-population step**, so a Cloudflare-side R2 hiccup blocks releases. The owner may still want to confirm R2 is enabled for the CI `CLOUDFLARE_API_TOKEN` in the dashboard (same dashboard as the Workers plan check still outstanding above).
 
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
