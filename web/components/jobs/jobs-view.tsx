@@ -254,6 +254,7 @@ export default function JobsView({
               options={locationOptions}
               onChange={(v) => applyFilters({ ...filters, locations: v ? [v] : [], areas: [] })}
               placeholder={t("location")}
+              clearLabel={t("all_locations")}
               icon={<MapPin className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
               className="w-full sm:w-60"
               triggerClassName="h-11 w-full justify-start"

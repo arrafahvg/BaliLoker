@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface SelectOption<T extends string = string> {
@@ -35,6 +35,17 @@ export interface SelectDropdownProps<T extends string = string> {
    * scrolled. Defaults to 7.
    */
   maxVisibleOptions?: number;
+  /**
+   * Label of a "clear" entry rendered as the first row of the list, e.g.
+   * "Semua lokasi" ("All locations"). Clicking it resets the value to
+   * `clearValue`, which is how a chosen filter can be undone.
+   *
+   * Omit it for a dropdown that always has a value (a sort order, for
+   * example) — there is nothing to clear there.
+   */
+  clearLabel?: string;
+  /** The value the clear entry sets. Defaults to an empty string. */
+  clearValue?: T;
   /** Extra classes for the root wrapper. */
   className?: string;
   /** Extra classes for the trigger button. */
@@ -77,6 +88,8 @@ export function SelectDropdown<T extends string = string>({
   icon,
   placeholder,
   maxVisibleOptions = 7,
+  clearLabel,
+  clearValue = "" as T,
   className,
   triggerClassName,
   contentClassName,
@@ -105,6 +118,22 @@ export function SelectDropdown<T extends string = string>({
 
   const selectedIndex = options.findIndex((o) => o.value === value);
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
+
+  /**
+   * The rows of the list. The optional "clear" entry comes first, so it is
+   * the row the keyboard lands on when nothing is chosen yet, and it is
+   * always in the same place — the top of the list.
+   */
+  const rows = React.useMemo(() => {
+    const list: Array<{ value: T; label: string; isClear: boolean }> = [];
+    if (clearLabel !== undefined) {
+      list.push({ value: clearValue, label: clearLabel, isClear: true });
+    }
+    for (const option of options) {
+      list.push({ value: option.value, label: option.label, isClear: false });
+    }
+    return list;
+  }, [options, clearLabel, clearValue]);
 
   /**
    * Places the popup against the trigger, inside the viewport.
@@ -227,17 +256,20 @@ export function SelectDropdown<T extends string = string>({
   // place-above/place-below measurement.
   React.useEffect(() => {
     if (!open) return;
-    setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    // Start the highlight on the row that is currently chosen — the clear
+    // entry when nothing is chosen, otherwise the selected option.
+    const rowIndex = rows.findIndex((r) => r.value === value);
+    setActiveIndex(rowIndex >= 0 ? rowIndex : 0);
     listRef.current?.focus({ preventScroll: true });
-  }, [open, selectedIndex]);
+  }, [open, value, rows]);
 
   const close = (restoreFocus: boolean) => {
     setOpen(false);
     if (restoreFocus) triggerRef.current?.focus();
   };
 
-  const select = (option: SelectOption<T>) => {
-    onChange(option.value);
+  const select = (row: { value: T; label: string; isClear: boolean }) => {
+    onChange(row.value);
     close(true);
   };
 
@@ -249,7 +281,7 @@ export function SelectDropdown<T extends string = string>({
           setOpen(true);
           return;
         }
-        setActiveIndex((i) => (i + 1) % options.length);
+        setActiveIndex((i) => (i + 1) % rows.length);
         return;
       case "ArrowUp":
         event.preventDefault();
@@ -257,7 +289,7 @@ export function SelectDropdown<T extends string = string>({
           setOpen(true);
           return;
         }
-        setActiveIndex((i) => (i - 1 + options.length) % options.length);
+        setActiveIndex((i) => (i - 1 + rows.length) % rows.length);
         return;
       case "Home":
         if (!open) return;
@@ -278,7 +310,7 @@ export function SelectDropdown<T extends string = string>({
           setOpen(true);
           return;
         }
-        const option = options[activeIndex];
+        const option = rows[activeIndex];
         if (option) select(option);
         return;
       }
@@ -361,24 +393,30 @@ export function SelectDropdown<T extends string = string>({
               contentClassName
             )}
           >
-            {options.map((option, index) => {
-              const isSelected = option.value === value;
+            {rows.map((row, index) => {
+              const isSelected = row.value === value;
               const isActive = index === activeIndex;
               return (
                 <li
-                  key={option.value}
+                  key={row.isClear ? "__clear" : row.value}
                   id={optionId(index)}
                   role="option"
                   aria-selected={isSelected}
                   onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => select(option)}
+                  onClick={() => select(row)}
                   className={cn(
-                    "flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                    "flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
                     isActive ? "bg-gray-100 text-gray-900" : "text-gray-700",
-                    optionClassName
+                    // The clear entry is separated from the real options so it
+                    // reads as a reset action rather than another filter.
+                    row.isClear && "mb-1 border-b border-gray-100 pb-2.5",
+                    !row.isClear && optionClassName
                   )}
                 >
-                  <span>{option.label}</span>
+                  {row.isClear && (
+                    <X className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+                  )}
+                  <span className="flex-1 truncate">{row.label}</span>
                   {isSelected && <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />}
                 </li>
               );

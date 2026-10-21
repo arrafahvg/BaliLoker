@@ -76,6 +76,7 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
                 options={locationOptions}
                 onChange={setLoc}
                 placeholder={t("hero_location")}
+                clearLabel={t("all_locations")}
                 icon={<MapPin className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
                 className="w-full sm:w-48"
                 triggerClassName="h-11 w-full justify-start"
@@ -87,6 +88,7 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
                 options={categoryOptions}
                 onChange={setCat}
                 placeholder={t("hero_category")}
+                clearLabel={t("all_categories")}
                 icon={<Tag className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
                 className="w-full sm:w-48"
                 triggerClassName="h-11 w-full justify-start"

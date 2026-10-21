@@ -169,6 +169,34 @@
 
   **Deployed verification** — re-run against the live site: the homepage category popup is **260px with 7 of 32 options visible** at page scroll 0, 60, 120 and 200 (unchanged), still inside the viewport, and it is closed once the trigger leaves the viewport (scroll 1200). The location popup behaves identically (260px, 7 of 9).
 
+- **A chosen filter could not be undone (2026-10-21)** — status: **DONE** (implementation commit below; deployed and verified live).
+
+  **Objective & Implementation** — the owner asked how to undo a selection: "I select Badung and I changed my mind to not select location — I can't deselect location." The native `<select>` this dropdown replaced had an empty first option (the "Lokasi" placeholder) that cleared the value, and **converting it to the custom listbox dropped that affordance** — once a location was chosen there was no way back to "no location".
+
+  **The approach** — a dedicated **"clear" entry at the top of the list**, which is the standard pattern and the one the native select already used:
+  - it is the **first row**, always in the same place, so it is where the eye goes when looking for a way out;
+  - it is styled as a **reset action**, not as another filter: an `X` icon in grey, muted text and a hairline separator under it, so it reads differently from the real options;
+  - it is a real `role="option"` in the listbox, so the **keyboard reaches it** — with nothing chosen, the highlight starts on the clear entry, and ArrowUp from the first option wraps round to it;
+  - it carries the **current state**: it is `aria-selected="true"` exactly when nothing is chosen, so the list always says which state is active;
+  - the **green check** still marks the chosen option, so "Badung ✓" and "Semua lokasi" together show both the selection and how to undo it.
+
+  `SelectDropdown` gained two optional props: `clearLabel` (the text of the entry) and `clearValue` (the value it sets, an empty string by default). A dropdown that always has a value — the `/jobs` "Urutkan" sort — simply omits `clearLabel` and gets no clear entry, because there is nothing to clear.
+
+  The list is now modelled as a single array of **rows** (the clear entry first, then the options) rather than options alone, so the keyboard, the highlight and the rendering all work on one index space. New i18n keys: `all_locations` ("Semua lokasi" / "All locations") and `all_categories` ("Semua kategori" / "All categories").
+
+  Wired into the homepage hero **location and category** pickers and into the `/jobs` **location** picker.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all four changed files PASS (0 warnings); `npm run build` PASS. Driven in headless Edge over the DevTools protocol with **real mouse events**:
+
+  | step | result |
+  |---|---|
+  | open the list | first row "Semua lokasi" with the `X` icon, `aria-selected="true"` (nothing chosen yet); the other rows follow |
+  | click "Badung" | the trigger reads "Badung"; the URL becomes `?q=chef&location=badung` on `/jobs` |
+  | reopen | "Semua lokasi" is still first and now **not** selected; the selected row is "Badung ✓" |
+  | click "Semua lokasi" | the trigger falls back to the "Lokasi" placeholder, the list closes, and on `/jobs` the URL loses the filter: `?q=chef&location=badung` → `?q=chef` |
+  | reopen | "Semua lokasi" is `aria-selected="true"` again |
+  | the same flow on the hero **category** picker | "Semua kategori" → select "Perhotelan & Pariwisata" → the trigger shows it → "Semua kategori" clears it back to the "Kategori" placeholder |
+
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
   **Objective & Implementation** — `/jobs?q=…` fetched up to 100 job rows and let the browser filter, sort and paginate them. The whole result set therefore landed in the Worker's memory and CPU budget on every request, and the page's "N jobs found" count was wrong whenever a filter was applied. The search is now one database round trip.
