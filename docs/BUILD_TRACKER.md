@@ -169,7 +169,7 @@
 
   **Deployed verification** — re-run against the live site: the homepage category popup is **260px with 7 of 32 options visible** at page scroll 0, 60, 120 and 200 (unchanged), still inside the viewport, and it is closed once the trigger leaves the viewport (scroll 1200). The location popup behaves identically (260px, 7 of 9).
 
-- **A chosen filter could not be undone (2026-10-21)** — status: **DONE** (implementation commit below; deployed and verified live).
+- **A chosen filter could not be undone (2026-10-21)** — status: **DONE** (implementation commits `f96d26b` + `3d0b49d`; deployed and verified live).
 
   **Objective & Implementation** — the owner asked how to undo a selection: "I select Badung and I changed my mind to not select location — I can't deselect location." The native `<select>` this dropdown replaced had an empty first option (the "Lokasi" placeholder) that cleared the value, and **converting it to the custom listbox dropped that affordance** — once a location was chosen there was no way back to "no location".
 
@@ -196,6 +196,19 @@
   | click "Semua lokasi" | the trigger falls back to the "Lokasi" placeholder, the list closes, and on `/jobs` the URL loses the filter: `?q=chef&location=badung` → `?q=chef` |
   | reopen | "Semua lokasi" is `aria-selected="true"` again |
   | the same flow on the hero **category** picker | "Semua kategori" → select "Perhotelan & Pariwisata" → the trigger shows it → "Semua kategori" clears it back to the "Kategori" placeholder |
+
+  **Two bugs found while verifying the clear entry** — the clear worked locally but not on the deployed site, and the diagnostics found why:
+
+  | measurement on the live site | value |
+  |---|---|
+  | topmost element at the clear row's coordinates | `DIV.fixed inset-0 z-[100] …` — the **route-loading overlay**, not the option |
+  | `document.querySelector('[data-route-loading-overlay]')` | present |
+  | overlay z-index vs panel z-index | **100 vs 50** |
+
+  1. **The route-loading overlay sat on top of the dropdown.** It is a full-screen `fixed inset-0 z-[100]` scrim, while the portaled panel was `z-50`, so every click on an option was swallowed by the overlay. The panel is now `z-[110]`, above the overlay, so an open dropdown stays usable while a navigation is in flight.
+  2. **Re-picking the value that is already active started a dead navigation.** `applyFilters` pushed the URL that was already open. Such a navigation never commits, and the overlay only hides when it sees the URL change — so it appeared after its delay and then covered the page **for up to its 10-second safety timeout**, blocking every click. That is a bug of its own, independent of the dropdown: choosing "Badung" while "Badung" was already filtered froze the page for 10s. `applyFilters`, `setSort` and the hero search form now **skip the navigation when the target is the URL that is already open** (new helper `web/lib/route-navigation.ts`).
+
+  **Validation after the fix** — on the live site: the clear row is the topmost element at its coordinates (`isTheOption: true`, no overlay), and a real click clears it — the trigger falls back to the "Lokasi" placeholder and on `/jobs` the URL loses the filter (`?q=chef&location=badung` → `?q=chef`). The hero picker behaves the same way, and no overlay is raised at any point.
 
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
