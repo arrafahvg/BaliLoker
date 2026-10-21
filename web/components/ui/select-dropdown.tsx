@@ -28,6 +28,13 @@ export interface SelectDropdownProps<T extends string = string> {
    * is picked.
    */
   placeholder?: string;
+  /**
+   * How many options the popup shows at once before it starts scrolling.
+   * The panel is never taller than this, no matter how much room the
+   * viewport has, so the list keeps a stable height while the page is
+   * scrolled. Defaults to 7.
+   */
+  maxVisibleOptions?: number;
   /** Extra classes for the root wrapper. */
   className?: string;
   /** Extra classes for the trigger button. */
@@ -69,6 +76,7 @@ export function SelectDropdown<T extends string = string>({
   prefix,
   icon,
   placeholder,
+  maxVisibleOptions = 7,
   className,
   triggerClassName,
   contentClassName,
@@ -101,6 +109,12 @@ export function SelectDropdown<T extends string = string>({
   /**
    * Places the popup against the trigger, inside the viewport.
    *
+   * The panel is **never taller than `maxVisibleOptions` rows** — a list of
+   * 32 categories must not grow to fill the whole screen, and it must keep
+   * the same height while the page is scrolled (otherwise it would stretch
+   * as more room became available below the trigger). Anything beyond that
+   * is reached by scrolling inside the panel.
+   *
    * The list is placed below the trigger when it fits there, above it when
    * there is more room above, and otherwise it is capped to the roomier
    * side and scrolls internally. The panel is never taller than the space
@@ -116,28 +130,52 @@ export function SelectDropdown<T extends string = string>({
     const width = Math.max(rect.width, 224);
     const margin = 8;
 
+    // The trigger has been scrolled out of view, so the panel would be
+    // stranded off-screen with it. Close the popup instead: the user has
+    // scrolled away from the control it belongs to.
+    if (rect.bottom <= 0 || rect.top >= window.innerHeight) {
+      setOpen(false);
+      return;
+    }
+
     // Fix the width BEFORE measuring: the text wraps differently at a
     // narrower width, so the content height has to be read at the final
     // width.
     panel.style.width = `${width}px`;
     const contentHeight = panel.scrollHeight;
 
+    // The height of one option row and the panel's own padding, measured
+    // from the DOM so the cap survives any change to the option styling.
+    const firstOption = panel.querySelector<HTMLElement>('[role="option"]');
+    const optionHeight = firstOption
+      ? firstOption.getBoundingClientRect().height
+      : 36;
+    const panelStyles = window.getComputedStyle(panel);
+    const padding =
+      (parseFloat(panelStyles.paddingTop) || 0) +
+      (parseFloat(panelStyles.paddingBottom) || 0);
+
+    // The height the panel would have if it showed exactly
+    // `maxVisibleOptions` rows.
+    const rowCap = optionHeight * maxVisibleOptions + padding;
+    const desiredHeight = Math.min(contentHeight, rowCap);
+
     const spaceBelow = window.innerHeight - rect.bottom - gap;
     const spaceAbove = rect.top - gap;
 
     let top: number;
     let maxHeight: number;
-    if (contentHeight <= spaceBelow) {
+    if (desiredHeight <= spaceBelow) {
       top = rect.bottom + gap;
-      maxHeight = contentHeight;
-    } else if (contentHeight <= spaceAbove) {
-      top = rect.top - gap - contentHeight;
-      maxHeight = contentHeight;
+      maxHeight = desiredHeight;
+    } else if (desiredHeight <= spaceAbove) {
+      top = rect.top - gap - desiredHeight;
+      maxHeight = desiredHeight;
     } else if (spaceBelow >= spaceAbove) {
       top = rect.bottom + gap;
-      maxHeight = spaceBelow;
+      maxHeight = Math.min(desiredHeight, spaceBelow);
     } else {
-      maxHeight = spaceAbove;
+      maxHeight = Math.min(desiredHeight, spaceAbove);
       top = rect.top - gap - maxHeight;
     }
 
@@ -148,7 +186,7 @@ export function SelectDropdown<T extends string = string>({
     );
 
     setPanelStyle({ top, left, width, maxHeight });
-  }, []);
+  }, [maxVisibleOptions]);
 
   // Place the popup as soon as it opens (before the browser paints).
   React.useLayoutEffect(() => {

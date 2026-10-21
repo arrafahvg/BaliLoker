@@ -147,6 +147,26 @@
 
   **Deployed verification** — re-run against the live site: the homepage category panel is 367 → 800 of an 800px viewport with `clippedByAncestor: false`, the last option "Pertanian" is `visible: true` / `inViewport: true` and the topmost element at its coordinates is the option itself (`LI`), and a **real mouse click** selects it. On `/jobs` the location panel is 141 → 473 with the last option "Klungkung" reachable, and the click navigates to `?q=chef&location=klungkung` with the trigger then reading "Klungkung".
 
+- **Dropdown grew without bound while the page was scrolled (2026-10-21)** — status: **DONE** (implementation commit below; deployed and verified live).
+
+  **Objective & Implementation** — the owner reported that with the category dropdown open, scrolling the page made the list "longer and longer". The cause was in the placement logic: the panel's `maxHeight` was set to the **space available next to the trigger**, so the more the page was scrolled (the further the trigger moved above the viewport) the more room the panel was given, and it grew towards the full 1160px of content — the 32 categories.
+
+  - **The panel is now capped at a fixed number of option rows** (`maxVisibleOptions`, **default 7**). The cap is computed from the DOM — the measured height of one option row plus the panel's own padding — so it survives any change to the option styling. The panel is therefore never taller than 7 rows, no matter how much room the viewport has, and it keeps the same height while the page scrolls. Anything beyond the 7th row is reached by scrolling inside the panel.
+  - **The popup now closes when its trigger scrolls out of view.** Without this the panel followed the trigger off the top of the screen and the options became unreachable again. Scrolling past the control dismisses the popup, which is the predictable behaviour.
+  - The panel still **follows the trigger** while the trigger is on screen, and the position is recomputed on scroll and on resize.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` PASS (0 warnings); `npm run build` PASS. Driven in headless Edge over the DevTools protocol, opening the dropdown and then scrolling the **page** (not the list) and re-measuring every time:
+
+  | page scroll | panel height | fully visible options | anchored to trigger | in viewport |
+  |---|---|---|---|---|
+  | 0 | **260px** | **7** of 32 | yes | yes |
+  | 60 | **260px** | 7 of 32 | yes | yes |
+  | 120 | **260px** | 7 of 32 | yes | yes |
+  | 200 | **260px** | 7 of 32 | yes | yes |
+  | 1200 | popup **closed** (the trigger left the viewport) | — | — | — |
+
+  The height is now **constant at 260px (7 rows × 36px + 8px padding)** instead of growing towards 1160px. The same holds for the location list (9 options → 7 shown, 2 scrollable): after scrolling the panel to the bottom, "Klungkung" is `visible: true`, `inViewport: true`, the topmost element at its coordinates is the option itself, and a real click selects it. A list **shorter** than the cap is unaffected — the `/jobs` "Urutkan" dropdown has 4 options and still renders all four at 152px.
+
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
   **Objective & Implementation** — `/jobs?q=…` fetched up to 100 job rows and let the browser filter, sort and paginate them. The whole result set therefore landed in the Worker's memory and CPU budget on every request, and the page's "N jobs found" count was wrong whenever a filter was applied. The search is now one database round trip.
