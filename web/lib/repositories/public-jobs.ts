@@ -1,7 +1,8 @@
 import "server-only";
 
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { createClient, createPublicReadClient } from "@/lib/supabase/server";
 import { companySlug, decodeSlugParam, legacyCompanySlug } from "@/lib/utils";
 import { allTitles } from "@/lib/job-titles";
 import type { Category, Job, Location } from "@/types";
@@ -63,7 +64,7 @@ const jobSelect = `id, slug, status, title, description, responsibilities, requi
 // (getPublishedJobBySlug, getCompanyPublicPage) keep the full select above.
 const jobCardSelect = `id, slug, title,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
-  apply_whatsapp, apply_web, company_name, company_logo_url, extra_titles, publication_start, created_at, category_slugs, featured_end,
+  apply_whatsapp, apply_web, company_name, company_logo_url, extra_titles, publication_start, created_at, category_slugs, featured_end, skills,
   job_categories(slug, name), job_types(name), job_locations(name), job_packages(tier),
   companies(logo_url)`;
 
@@ -243,18 +244,50 @@ export async function getPublishedJobs(options?: { limit?: number }): Promise<Jo
 }
 
 /**
- * Full-text keyword search over published jobs (§72).
- * Uses the generated `search_vector` (title + description + company) with the
- * GIN index via PostgREST websearch syntax — supports multi-word queries,
- * quoted phrases, and OR.
+ * Sanitises a user keyword into the plain word tokens used for the tsquery.
  *
- * The generated column is built with `to_tsvector('simple', …)`, so the query
- * MUST use the same config: `websearch_to_tsquery('english', …)` (PostgREST's
- * default when no config is given) stems words ("Bartender" → "bartend"),
- * which never matches the unstemmed 'simple' lexemes ("bartender") and made
- * valid searches return zero rows. The `config: "simple"` option aligns the
- * two. An ILIKE substring fallback additionally runs when FTS errors OR
- * returns nothing (e.g. partial words like "Bartend", or a missing column).
+ * Everything that is not a letter or a digit is dropped, so a keyword can
+ * never carry tsquery operators (`&`, `|`, `!`, `:`), quotes or parentheses
+ * into the query. This is what makes the search injection-safe: the tokens
+ * are re-quoted as literals before they reach `to_tsquery`.
+ */
+function searchTokens(q: string): string[] {
+  return q
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .slice(0, 8);
+}
+
+/**
+ * Full-text keyword search over published jobs (§72).
+ *
+ * The generated `search_vector` (migration 025) is built with
+ * `to_tsvector('simple', …)`, so the query MUST use the same config:
+ * `websearch_to_tsquery('english', …)` (PostgREST's default when no config is
+ * given) stems words ("Bartender" → "bartend"), which never matches the
+ * unstemmed 'simple' lexemes ("bartender") and made valid searches return
+ * zero rows. The `config: "simple"` option aligns the two.
+ *
+ * Two queries are used, both index-backed by `idx_jobs_search` (GIN):
+ *
+ *  1. **Exact terms** — `websearch_to_tsquery` with the 'simple' config.
+ *     Matches whole lexemes: "waitress" finds a posting titled "Waitress".
+ *  2. **Prefix terms** — `to_tsquery` with `:*` on each token, so a partial
+ *     word still finds its postings ("bartend" → "Bartender"). This REPLACED
+ *     an `ILIKE '%keyword%'` fallback that had two defects:
+ *       - It was a **sequential scan** over `description` (885 ms measured,
+ *         versus 223 ms for the indexed query) because `ILIKE '%…%'` cannot
+ *         use a btree index.
+ *       - The keyword was interpolated into a PostgREST `.or()` filter
+ *         string, so a keyword containing a comma broke the filter syntax
+ *         ("chef,barista" made the whole page render the 404 view) and a
+ *         crafted keyword could inject extra filter clauses and widen the
+ *         result set. The tsquery form takes the keyword as a VALUE, so it
+ *         cannot escape into the filter grammar.
+ *
+ * The prefix query only runs when the exact query found nothing, so the
+ * common case still costs a single round trip.
  */
 export async function searchPublishedJobs(q: string): Promise<Job[]> {
   const supabase = await publicClient();
@@ -273,21 +306,40 @@ export async function searchPublishedJobs(q: string): Promise<Job[]> {
     return (data as unknown as PublicJobRow[]).map(toPublicJob);
   }
 
-  // Fallback: substring search when FTS errored (generated column / index
-  // missing) OR matched nothing — keeps partial keywords working.
-  const pattern = `%${trimmed.replace(/[%_]/g, "")}%`;
-  const { data: fb, error: fbError } = await supabase
+  // The exact query failed. `websearch_to_tsquery` is very tolerant (it never
+  // raises a syntax error), so this is almost always a missing column or
+  // index rather than a bad keyword. Fall through to the prefix query, which
+  // uses a different parser, and only surface the failure if that fails too.
+  if (error) {
+    console.error("[public-jobs] job search exact query failed:", error.message);
+  }
+
+  // Fallback: prefix match, so "bartend" still finds "Bartender". The tokens
+  // are stripped of everything but letters/digits and re-quoted as tsquery
+  // literals, so a hostile keyword cannot inject operators or break out of
+  // the query. `to_tsquery` (PostgREST's `fts` operator) is used rather than
+  // `websearch_to_tsquery`, which does not understand the `:*` prefix operator.
+  const tokens = searchTokens(trimmed);
+  if (tokens.length === 0) return [];
+
+  const prefixQuery = tokens.map((t) => `'${t}':*`).join(" & ");
+  const { data: prefixData, error: prefixError } = await supabase
     .from("jobs")
     .select(jobCardSelect)
     .eq("status", "PUBLISHED")
-    .or(`title.ilike.${pattern},company_name.ilike.${pattern},description.ilike.${pattern}`)
+    .filter("search_vector", "fts(simple)", prefixQuery)
     .order("publication_start", { ascending: false })
     .limit(SEARCH_JOB_LIMIT);
-  if (fbError) {
-    if (error) throw new Error(`JOB_SEARCH_FAILED: ${error.message}`);
-    throw new Error(`JOB_SEARCH_FALLBACK_FAILED: ${fbError.message}`);
+
+  if (prefixError) {
+    // A keyword the tsquery parser rejects is a USER problem, not a server
+    // one: the page must still render (with no results) instead of blowing
+    // up into the error/404 view. The sanitised tokens make this very
+    // unlikely, but a malformed query must never take the page down.
+    console.error("[public-jobs] job search prefix query failed:", prefixError.message);
+    return [];
   }
-  return (fb as unknown as PublicJobRow[]).map(toPublicJob);
+  return (prefixData as unknown as PublicJobRow[]).map(toPublicJob);
 }
 
 async function fetchPublishedJobBySlug(
@@ -542,25 +594,70 @@ export const getPublicLocationBySlug = cache(async (slug: string): Promise<Publi
   return data as PublicLocation;
 });
 
+/**
+ * Reference data for the public filter UI: categories, locations and job
+ * types.
+ *
+ * These three tables are small and change rarely (an admin adds a category
+ * every few weeks) but were re-read from the database on EVERY public page
+ * render — measured at 158 ms / 154 ms / 140 ms per request, i.e. three
+ * sequential round trips before a single job row was fetched. They are the
+ * same data for every visitor, so they are cached.
+ *
+ * The cached reads use the COOKIE-FREE public client (`createPublicReadClient`),
+ * not `publicClient()`: `cookies()` is a dynamic API and calling it inside an
+ * `unstable_cache` scope crashes the render (see 94e48d8). The public read
+ * policy on these tables is identical for anonymous and signed-in visitors,
+ * so the cached rows are exactly the rows the uncached query returned.
+ *
+ * `revalidate` mirrors the other cached reference data in
+ * `lib/repositories/public-content.ts`. The taxonomy is edited from the admin
+ * dashboard, and `revalidatePath` calls there invalidate the route cache but
+ * not this data-cache entry, so a short TTL keeps the two in step.
+ */
+const getCachedPublicCategories = unstable_cache(
+  async (): Promise<Category[]> => {
+    const supabase = createPublicReadClient();
+    const { data, error } = await supabase.from("job_categories").select("slug, name, name_en, icon").order("sort_order");
+    if (error) throw new Error(`PUBLIC_CATEGORIES_FAILED: ${error.message}`);
+    return (data ?? []) as Category[];
+  },
+  ["public-categories-v1"],
+  { revalidate: 300 }
+);
+
+const getCachedPublicLocations = unstable_cache(
+  async (): Promise<Location[]> => {
+    const supabase = createPublicReadClient();
+    const { data, error } = await supabase.from("job_locations").select("slug, name, areas").order("sort_order");
+    if (error) throw new Error(`PUBLIC_LOCATIONS_FAILED: ${error.message}`);
+    return (data ?? []) as Location[];
+  },
+  ["public-locations-v1"],
+  { revalidate: 300 }
+);
+
+const getCachedPublicJobTypes = unstable_cache(
+  async (): Promise<string[]> => {
+    const supabase = createPublicReadClient();
+    const { data, error } = await supabase.from("job_types").select("name").order("sort_order");
+    if (error) throw new Error(`PUBLIC_JOB_TYPES_FAILED: ${error.message}`);
+    return (data ?? []).map((item) => item.name);
+  },
+  ["public-job-types-v1"],
+  { revalidate: 300 }
+);
+
 export async function getPublicCategories(): Promise<Category[]> {
-  const supabase = await publicClient();
-  const { data, error } = await supabase.from("job_categories").select("slug, name, name_en, icon").order("sort_order");
-  if (error) throw new Error(`PUBLIC_CATEGORIES_FAILED: ${error.message}`);
-  return (data ?? []) as Category[];
+  return getCachedPublicCategories();
 }
 
 export async function getPublicLocations(): Promise<Location[]> {
-  const supabase = await publicClient();
-  const { data, error } = await supabase.from("job_locations").select("slug, name, areas").order("sort_order");
-  if (error) throw new Error(`PUBLIC_LOCATIONS_FAILED: ${error.message}`);
-  return (data ?? []) as Location[];
+  return getCachedPublicLocations();
 }
 
 export async function getPublicJobTypes(): Promise<string[]> {
-  const supabase = await publicClient();
-  const { data, error } = await supabase.from("job_types").select("name").order("sort_order");
-  if (error) throw new Error(`PUBLIC_JOB_TYPES_FAILED: ${error.message}`);
-  return (data ?? []).map((item) => item.name);
+  return getCachedPublicJobTypes();
 }
 
 // ---------------------------------------------------------------------------

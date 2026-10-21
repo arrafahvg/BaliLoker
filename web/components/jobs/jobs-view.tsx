@@ -72,7 +72,22 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
   const filtered = useMemo(() => {
     let list = [...jobs];
 
-    if (keyword) {
+    // The keyword filter is a CLIENT-side convenience: it narrows the list
+    // while the visitor is typing, before the query is sent to the server.
+    //
+    // It must NOT re-filter the result of a SERVER search, because the two
+    // match different things: the server matches title + extra titles +
+    // description + company name (+ skills), while this filter only looks at
+    // titles, company, category and skills. Re-filtering the server's rows
+    // therefore silently DROPPED valid hits — "waitress" returned 12 rows
+    // from the database but only 11 were rendered ("Cook" at Jero Jawi
+    // matched on its description and was filtered away).
+    //
+    // So the filter only runs when the current input DIFFERS from the query
+    // the server already searched for (i.e. the visitor is refining the
+    // search locally). When they are equal, the server's result set is
+    // authoritative and is rendered as-is.
+    if (keyword && keyword !== initialQuery) {
       const k = keyword.toLowerCase();
       list = list.filter(
         (j) =>
@@ -109,7 +124,7 @@ export default function JobsView({ jobs, locations, categories, jobTypes, sideba
     if (sort === "salary_low") list.sort((a, b) => (a.salaryMin || Infinity) - (b.salaryMin || Infinity));
 
     return list;
-  }, [jobs, locations, keyword, filters, sort]);
+  }, [jobs, locations, keyword, initialQuery, filters, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageIndex = Math.min(Math.max(page, 1), totalPages);
