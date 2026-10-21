@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, MapPin, Frown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, MapPin, Frown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { Category, Job, Location } from "@/types";
 import type { PublicBanner } from "@/lib/repositories/public-content";
-import { emptyFilters, type JobFiltersState } from "./job-filters";
+import { type JobFiltersState } from "./job-filters";
 import JobFilters from "./job-filters-main";
+import FilterPills from "./filter-pills";
 import JobCard from "./job-card";
 import { Button } from "@/components/ui/button";
 import { setRouteLoading } from "@/components/layout/route-loading-overlay";
@@ -134,6 +135,27 @@ export default function JobsView({
     router.push(query ? `/jobs?${query}` : "/jobs");
   };
 
+  /** Clear every filter AND the keyword, then reset to page 1. */
+  const clearAll = () => {
+    setKeyword("");
+    setRouteLoading(true);
+    router.push("/jobs");
+  };
+
+  /**
+   * Clears only the keyword, keeping the other filters. The URL keeps every
+   * other filter so the user does not lose the location/category selection.
+   */
+  const clearKeyword = () => {
+    setKeyword("");
+    const target = new URLSearchParams(params);
+    target.delete("q");
+    // The result set changed, so the current page number is no longer valid.
+    target.delete("page");
+    setRouteLoading(true);
+    router.push(`/jobs?${target.toString()}`);
+  };
+
   /** Navigates to another page of the SAME result set. */
   const goToPage = (next: number) => {
     if (next < 1 || next > totalPages || next === page) return;
@@ -177,19 +199,31 @@ export default function JobsView({
               <input
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                placeholder={t("keyword")}
+                placeholder={t("search_placeholder")}
                 aria-label={t("keyword")}
-                className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-11 text-sm outline-none focus:border-primary"
+                className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-16 text-sm outline-none focus:border-primary"
               />
+              {/* Clear the keyword and re-search immediately. */}
+              {keyword && (
+                <Button
+                  type="button"
+                  size="icon"
+                  onClick={clearKeyword}
+                  aria-label={t("clear_keyword")}
+                  className="absolute right-10 top-1/2 h-6 w-6 -translate-y-1/2 rounded-lg"
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              )}
               {/* Inline submit: small magnifying-glass button tucked into the
                   right corner of the search bar (inside the input). */}
               <Button
                 type="submit"
                 size="icon"
                 aria-label={t("hero_search_btn")}
-                className="absolute right-1.5 top-1/2 h-7 w-7 -translate-y-1/2 rounded-lg"
+                className="absolute right-2 top-1/2 h-6 w-6 -translate-y-1/2 rounded-lg"
               >
-                <Search className="h-4 w-4" />
+                <Search className="h-3 w-3" />
               </Button>
             </div>
             <div className="relative sm:w-52">
@@ -212,16 +246,23 @@ export default function JobsView({
             <p className="mt-2 text-xs text-muted-foreground">
               {lang === "id"
                 ? `Hasil pencarian untuk "${keyword}"`
-                : `Search results for "${keyword}"`}
-            </p>
+                : `Search results for "${keyword}"`}</p>
           )}
+          <FilterPills
+            filters={filters}
+            keyword={params.get("q") ?? ""}
+            setKeyword={setKeyword}
+            onClearAll={clearAll}
+            locations={locations}
+            categories={categories}
+          />
         </div>
       </div>
 
       <div className="container-page py-6">
         <div className="grid gap-6 md:grid-cols-[260px_1fr]">
           <div className="space-y-6">
-            <JobFilters filters={filters} setFilters={applyFilters} locations={locations} categories={categories} jobTypes={jobTypes} />
+            <JobFilters filters={filters} setFilters={applyFilters} onClearAll={clearAll} locations={locations} categories={categories} jobTypes={jobTypes} />
             {sidebarBanners.length > 0 && (
               <div className="space-y-4">
                 {sidebarBanners.map((banner) => {
@@ -272,9 +313,9 @@ export default function JobsView({
                 <Button
                   variant="outline"
                   className="mt-4"
-                  onClick={() => applyFilters(emptyFilters)}
+                  onClick={clearAll}
                 >
-                  {t("clear_filters")}
+                  {t("clear_all")}
                 </Button>
               </div>
             ) : (

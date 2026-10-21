@@ -26,6 +26,19 @@
 
   **Recommendation** — move the account to **Workers Paid**. On the Free plan the daily CPU allowance is small enough that one busy day of real traffic (plus a crawler) exhausts it, and from that moment the whole site answers 503 regardless of how well the code is written. The code work reduces the burn; the plan removes the cliff.
 
+- **`/jobs` search UX — filter pills, keyword reset, working "Hapus filter" (2026-10-21)** — status: **DONE** (implementation commit below; verified against a local production build).
+
+  **Objective & Implementation** — the server-side search worked, but the controls around it did not:
+
+  - **The "Hapus filter" button did nothing when a search returned 0 jobs.** `paramsFromFilters()` rewrote the filter keys but never touched `?q=`, so clearing the filters navigated to `/jobs?location=…` **without the keyword** — the same zero-result page came back. A new `clearAll()` now navigates to a bare `/jobs`, dropping the keyword, every filter and the page number together, and the empty-state button, the mobile filter sheet and the new "Hapus semua filter" button all use it.
+  - **The keyword could not be cleared from the search bar.** The input holds local state and only navigates on submit, so deleting the text left the previous results on screen. A `×` button now sits inside the search field next to the submit button: it clears the keyword, removes `?q=` from the URL (keeping the other filters) and re-runs the search immediately.
+  - **There was no way to see or undo the active filters.** A new `FilterPills` component renders one removable pill per active filter — the **keyword** plus location, area, category, job type, work mode, experience, education and "featured only". Each `×` drops that one value from the query string; the pills also reset `page`, because a stale page number can point past the end of a smaller result set. A trailing "Hapus semua filter" button clears everything.
+  - **The search field had no example.** The placeholder is now "Contoh: chef, waitress, barista" ("e.g. chef, waitress, barista") instead of the bare label "Kata kunci", so the expected input format is visible before typing. The "Hasil pencarian untuk "chef"" banner that the server already rendered is kept.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint components/jobs lib/i18n --max-warnings=0` PASS (0 warnings); `npm run build` PASS (45 pages, `/jobs` still dynamic). A local production server (`next start`) was checked over HTTP for `/jobs?q=chef`, `/jobs?q=che`, `/jobs?q=chef&location=badung`, `/jobs?q=zzzzzznotajob` and a bare `/jobs`: all **200**; the placeholder, the "Hasil pencarian untuk" banner, the keyword pill, the "Badung" pill, the in-field `×` button and the "Hapus semua filter" button are all present in the rendered HTML; the bare `/jobs` carries no keyword value, no search banner and no pill bar.
+
+  **Note** — the changes are client-side only (the URL stays the source of truth), so the RSC/HTML payload of `/jobs` is unchanged; the Cloudflare CPU work in the entry above is unaffected.
+
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
   **Objective & Implementation** — `/jobs?q=…` fetched up to 100 job rows and let the browser filter, sort and paginate them. The whole result set therefore landed in the Worker's memory and CPU budget on every request, and the page's "N jobs found" count was wrong whenever a filter was applied. The search is now one database round trip.

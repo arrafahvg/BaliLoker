@@ -4,12 +4,13 @@ import { useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
-import { emptyFilters, FilterContent, type JobFiltersState } from "./job-filters";
+import { FilterContent, type JobFiltersState } from "./job-filters";
 import type { Category, Location } from "@/types";
 
 export default function JobFilters({
   filters,
   setFilters,
+  onClearAll,
   locations,
   categories,
   jobTypes,
@@ -20,6 +21,8 @@ export default function JobFilters({
    * so this is a plain callback rather than a React state setter.
    */
   setFilters: (next: JobFiltersState) => void;
+  /** Clears every filter AND the keyword, then resets to page 1. */
+  onClearAll?: () => void;
   locations: Location[];
   categories: Category[];
   jobTypes: string[];
@@ -68,8 +71,8 @@ export default function JobFilters({
               <FilterContent filters={filters} setFilters={setFilters} locations={locations} categories={categories} jobTypes={jobTypes} />
             </div>
             <div className="flex gap-2 border-t border-border p-4">
-              <Button variant="outline" className="flex-1" onClick={() => setFilters(emptyFilters)}>
-                {t("clear_filters")}
+              <Button variant="outline" className="flex-1" onClick={() => onClearAll?.()}>
+                {t("clear_all")}
               </Button>
               <Button className="flex-1" onClick={() => setOpen(false)}>
                 {t("apply_filters")}
