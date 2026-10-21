@@ -192,6 +192,9 @@ export default function JobsView({
     { value: "salary_high", label: t("sort_salary_high") },
     { value: "salary_low", label: t("sort_salary_low") },
   ];
+
+  // Options for the location dropdown in the search bar.
+  const locationOptions = locations.map((l) => ({ value: l.slug, label: l.name }));
   return (
     <>
       <div className="border-b border-border bg-card/40">
@@ -246,21 +249,17 @@ export default function JobsView({
                 </Button>
               </div>
             </div>
-            <div className="relative w-full sm:w-60">
-              <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <select
-                value={filters.locations[0] || ""}
-                onChange={(e) => applyFilters({ ...filters, locations: e.target.value ? [e.target.value] : [], areas: [] })}
-                className="h-11 w-full appearance-none rounded-xl border border-border bg-background pl-10 pr-8 text-sm outline-none transition-colors focus:border-primary"
-              >
-                <option value="">{t("location")}</option>
-                {locations.map((l) => (
-                  <option key={l.slug} value={l.slug}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectDropdown
+              value={filters.locations[0] || ""}
+              options={locationOptions}
+              onChange={(v) => applyFilters({ ...filters, locations: v ? [v] : [], areas: [] })}
+              placeholder={t("location")}
+              icon={<MapPin className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
+              className="w-full sm:w-60"
+              triggerClassName="h-11 w-full justify-start"
+              contentClassName="min-w-56"
+              aria-label={t("location")}
+            />
           </form>
           {serverSearched && keyword && (
             /* Summary of the active search, sitting directly above the filter

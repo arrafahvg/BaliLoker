@@ -20,6 +20,13 @@ export interface SelectDropdownProps<T extends string = string> {
   prefix?: React.ReactNode;
   /** Icon rendered inside the trigger, before the value. */
   icon?: React.ReactNode;
+  /**
+   * Shown in place of the value when the current value matches no option
+   * (e.g. an empty value meaning "nothing chosen yet"). It is rendered in
+   * the muted colour, so the trigger reads as "unset" until a real option
+   * is picked.
+   */
+  placeholder?: string;
   /** Extra classes for the root wrapper. */
   className?: string;
   /** Extra classes for the trigger button. */
@@ -53,6 +60,7 @@ export function SelectDropdown<T extends string = string>({
   onChange,
   prefix,
   icon,
+  placeholder,
   className,
   triggerClassName,
   contentClassName,
@@ -61,6 +69,10 @@ export function SelectDropdown<T extends string = string>({
 }: SelectDropdownProps<T>) {
   const [open, setOpen] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState(0);
+  /** True when the popup is placed above the trigger instead of below it. */
+  const [dropUp, setDropUp] = React.useState(false);
+  /** Height cap for the popup, so it never runs off the viewport. */
+  const [maxHeight, setMaxHeight] = React.useState<number | undefined>(undefined);
 
   const rootRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -90,11 +102,38 @@ export function SelectDropdown<T extends string = string>({
 
   // When the popup opens, move DOM focus into the listbox and start the
   // highlight on the option that is currently selected.
+  // `preventScroll` matters: the browser would otherwise scroll the focused
+  // listbox into view, which moves the trigger and invalidates the
+  // place-above/place-below measurement below.
   React.useEffect(() => {
     if (!open) return;
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
-    listRef.current?.focus();
+    listRef.current?.focus({ preventScroll: true });
   }, [open, selectedIndex]);
+
+  // Place the popup above the trigger when there is no room below it, and cap
+  // its height to the room that is actually available — a long list then
+  // scrolls inside the panel instead of running off the viewport.
+  // `useLayoutEffect` runs before the browser paints, so the panel is never
+  // shown in the wrong place or at the wrong size for even one frame.
+  React.useLayoutEffect(() => {
+    if (!open) return;
+    const panel = listRef.current;
+    const trigger = triggerRef.current;
+    if (!panel || !trigger) return;
+    const triggerRect = trigger.getBoundingClientRect();
+    // `scrollHeight` is the natural height of the list, ignoring the cap.
+    const contentHeight = panel.scrollHeight;
+    const gap = 8;
+    const spaceBelow = window.innerHeight - triggerRect.bottom - gap;
+    const spaceAbove = triggerRect.top - gap;
+    const flip = spaceAbove > spaceBelow;
+    const available = Math.max(spaceBelow, spaceAbove);
+    setDropUp(flip);
+    setMaxHeight(
+      Math.max(120, Math.min(contentHeight, available, window.innerHeight * 0.6))
+    );
+  }, [open, options.length]);
 
   const close = (restoreFocus: boolean) => {
     setOpen(false);
@@ -183,9 +222,17 @@ export function SelectDropdown<T extends string = string>({
       >
         {icon}
         {prefix}
-        {/* Fall back to the raw value so the trigger can never render blank
-            if the current value is not in the options list. */}
-        <span className="font-medium text-gray-800">{selected?.label ?? value}</span>
+        {/* Nothing selected -> the muted placeholder; otherwise the label of
+            the chosen option. The raw value is the last resort, so the
+            trigger can never render blank. */}
+        <span
+          className={cn(
+            "truncate font-medium",
+            selected ? "text-gray-800" : "text-gray-400"
+          )}
+        >
+          {selected?.label ?? placeholder ?? value}
+        </span>
         <ChevronDown
           className={cn("h-4 w-4 shrink-0 text-gray-400 transition-transform", open && "rotate-180")}
           aria-hidden="true"
@@ -200,8 +247,13 @@ export function SelectDropdown<T extends string = string>({
           tabIndex={-1}
           aria-labelledby={triggerId}
           aria-activedescendant={optionId(activeIndex)}
+          style={maxHeight ? { maxHeight } : undefined}
           className={cn(
-            "absolute right-0 top-full z-50 mt-2 min-w-48 overflow-hidden rounded-xl border border-gray-200 bg-white p-1 shadow-lg focus:outline-none",
+            // `overflow-y-auto`: a long list (the location picker has nine
+            // entries) scrolls inside the panel instead of running off the
+            // bottom of the viewport. The actual cap is set inline above.
+            "absolute right-0 z-50 min-w-48 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white p-1 shadow-lg focus:outline-none",
+            dropUp ? "bottom-full mb-2" : "top-full mt-2",
             contentClassName
           )}
         >

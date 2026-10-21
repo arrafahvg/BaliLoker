@@ -90,6 +90,29 @@
 
   The native `<select>` that remains on the page is the **location** dropdown in the search bar, which was deliberately left as a native control (it gives mobile users the OS picker).
 
+- **Hero + `/jobs` location/category dropdowns reuse the new listbox (2026-10-21)** — status: **DONE** (implementation commit below; deployed and verified live).
+
+  **Objective & Implementation** — the owner asked for the **homepage hero search** location and category pickers to look and feel like the "Urutkan" control built for `/jobs`. Both were native `<select>` elements, so they rendered with the browser's own arrow, had no keyboard navigation and could not show which option was active.
+
+  - **`components/home/hero-search.tsx`** — the two native selects are replaced by the `SelectDropdown` component, so the hero now shows `[📍] Lokasi ⌄` and `[🏷] Kategori ⌄` in exactly the same pill as the `/jobs` "Urutkan" control: white background, `border-gray-200`, `rounded-full`, `shadow-sm`, a muted grey placeholder that turns into the chosen value, a custom `ChevronDown` that rotates while the popup is open, and a `Check` on the active option. The popup is the same panel (rounded-xl, grey border, shadow-lg, `rounded-lg` option rows, grey-100 active highlight). The pickers keep their original behaviour — they only set the value; the search still runs when **Cari** is pressed.
+  - **`components/jobs/jobs-view.tsx`** — the **location** dropdown in the `/jobs` search bar was converted as well. It sat directly above the new "Urutkan" pill, so leaving it native would have made the same page show two different control styles. It keeps its behaviour of applying the filter immediately (and clearing the dependent area filter).
+  - **`components/ui/select-dropdown.tsx`** — three additions to make the component reusable in these contexts:
+    - a `placeholder` prop: shown in the muted colour when nothing is selected (the hero's "Lokasi" / "Kategori" state), while a real choice is rendered in `text-gray-800`;
+    - the popup is now **placed above the trigger when there is no room below it**, and its height is capped to the space that is actually available, so a long list (the location picker has nine entries) scrolls inside the panel instead of running off the viewport;
+    - `focus({ preventScroll: true })` when the popup opens. Without it the browser scrolled the focused listbox into view, which moved the trigger and invalidated the above/below measurement — the popup then opened in the wrong place. This also stopped the page from jumping when a dropdown was opened.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all three files PASS (0 warnings); `npm run build` PASS. Driven in headless Edge over the DevTools protocol (real device emulation):
+
+  | page / viewport | result |
+  |---|---|
+  | `/` @1280px | both hero pickers are `role="combobox"` with the muted "Lokasi"/"Kategori" placeholder; the popup opens downward and stays inside the viewport (367 → 699 of 700) |
+  | `/` @390×620 (short) | the popup **flips above** the trigger and fits (55 → 387 of 620); the page does not scroll (`scrollY` stays 0) |
+  | `/` @390px | pickers stack full width; **0** elements past the viewport |
+  | `/jobs` @390px | the location picker is now the same pill as the "Urutkan" control next to it; the popup opens downward and fits; **0** elements past the viewport |
+  | keyboard | ArrowDown ×2 → "Gianyar", Enter → the trigger reads "Gianyar" and the popup closes (both pages) |
+
+  The homepage reports some elements extending past the viewport, but they are the **pre-existing** horizontal-scroll carousels (`snap-start w-[86%]`) lower on the page — `document.scrollWidth` equals the viewport width, so there is no page-level horizontal overflow, and the same elements are reported on the current production build.
+
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
   **Objective & Implementation** — `/jobs?q=…` fetched up to 100 job rows and let the browser filter, sort and paginate them. The whole result set therefore landed in the Worker's memory and CPU budget on every request, and the page's "N jobs found" count was wrong whenever a filter was applied. The search is now one database round trip.
