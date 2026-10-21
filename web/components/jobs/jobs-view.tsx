@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, MapPin, Frown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Search, MapPin, Frown, ChevronLeft, ChevronRight, X, ArrowUpDown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 import type { Category, Job, Location } from "@/types";
@@ -12,6 +12,7 @@ import JobFilters from "./job-filters-main";
 import FilterPills from "./filter-pills";
 import JobCard from "./job-card";
 import { Button } from "@/components/ui/button";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { setRouteLoading } from "@/components/layout/route-loading-overlay";
 
 /** Windowed page-number list (1 … 4 5 6 … 20) for compact pagination. */
@@ -27,6 +28,9 @@ function buildPageList(current: number, total: number): Array<number | "..."> {
   }
   return out;
 }
+
+/** The sort orders the database RPC supports (mirrors app/jobs/page.tsx). */
+const SORT_VALUES = ["recommended", "newest", "salary_high", "salary_low"] as const;
 
 /** The filter state carried in the query string. */
 function filtersFromParams(params: URLSearchParams): JobFiltersState {
@@ -102,7 +106,11 @@ export default function JobsView({
   // page shows one page of results at a time.
   const filters = useMemo(() => filtersFromParams(params), [params]);
   const [keyword, setKeyword] = useState(initialQuery || params.get("q") || "");
-  const sort = params.get("sort") ?? "recommended";
+  // The server already falls back to "recommended" for an unknown ?sort=, but
+  // the client has to agree: a raw URL value that is not in the list would
+  // leave the dropdown with nothing selected (and therefore a blank label).
+  const sortParam = params.get("sort") ?? "recommended";
+  const sort = (SORT_VALUES as readonly string[]).includes(sortParam) ? sortParam : "recommended";
   // String value only: `useSearchParams()` returns a NEW object on every render,
   // so depending on `params` made this effect fire on every keystroke and reset
   // the input back to the URL's ?q= — which made re-searching impossible.
@@ -300,24 +308,20 @@ export default function JobsView({
           </div>
 
           <div>
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
-                <span className="font-semibold text-foreground">{total}</span> {t("jobs_count")}
+            <div className="mb-4 flex w-full flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+              <p className="text-sm font-semibold text-gray-700">
+                <span className="font-bold text-emerald-800">{total}</span> {t("jobs_count")}
               </p>
-              <div className="flex items-center gap-2">
-                <label className="hidden text-sm text-muted-foreground sm:inline">{t("sort")}:</label>
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value)}
-                  className="rounded-lg border border-border bg-card py-2 pl-3 pr-8 text-sm outline-none focus:border-primary"
-                >
-                  {sortOptions.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {/* The "Urutkan:" label lives INSIDE the pill, so the control
+                  reads as one object instead of a stray label next to a
+                  native select. */}
+              <SelectDropdown
+                value={sort}
+                options={sortOptions}
+                onChange={setSort}
+                icon={<ArrowUpDown className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
+                prefix={<span className="font-normal text-gray-400">{t("sort")}:</span>}
+              />
             </div>
 
             {jobs.length === 0 ? (

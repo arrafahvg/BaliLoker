@@ -63,6 +63,33 @@
 
   **Deployment** — the first deploy of this commit **failed in the Cloudflare deploy step, not in the build**: `opennextjs-cloudflare deploy` → "Populating remote R2 incremental cache" → `Failed to provision remote R2 bucket "balikerja-inc-cache" … 403 {"code":10042,"message":"Please enable R2 through the Cloudflare Dashboard."}`. This was **not caused by the change** — the OpenNext build and type check had already passed, the bucket exists (`wrangler r2 bucket list` lists `balikerja-inc-cache`, created 2026-10-20) and the **previous** deploy had populated the very same cache successfully 43 minutes earlier. It was a transient Cloudflare API response against the CI API token; **re-running the workflow succeeded** and the change is live. Worth knowing: **every deploy depends on that R2 cache-population step**, so a Cloudflare-side R2 hiccup blocks releases. The owner may still want to confirm R2 is enabled for the CI `CLOUDFLARE_API_TOKEN` in the dashboard (same dashboard as the Workers plan check still outstanding above).
 
+- **`/jobs` results toolbar — unified sort dropdown + count label (2026-10-21)** — status: **DONE** (implementation commit below; deployed and verified live).
+
+  **Objective & Implementation** — the results row read "7 lowongan ditemukan" on the left and a bare "Urutkan:" label floating next to a **native `<select>`** on the right, so the control looked like two unrelated pieces. The owner asked for a polished, self-contained toolbar.
+
+  - **New `components/ui/select-dropdown.tsx`** — a reusable, accessible listbox dropdown built on **plain React state**. It is a new file rather than a reuse of `components/ui/dropdown-menu.tsx` because that component is a different thing: its `DropdownMenuTrigger` overrides the child's `onClick` with a no-op (so an `asChild` trigger never opens the menu), the panel is positioned against a `fixed inset-0` overlay instead of the trigger, and it has no keyboard navigation or focus management. No new dependency was added — the repo has only `@radix-ui/react-slot` (no Radix dropdown package, no Headless UI), so a custom implementation keeps the dependency surface unchanged.
+    - Follows the WAI-ARIA **select-only combobox** pattern: the trigger is a `role="combobox"` button with `aria-expanded`, `aria-controls` and `aria-activedescendant`; the popup is a `role="listbox"` that takes DOM focus when it opens; each option is a `role="option"` with `aria-selected`.
+    - Keyboard: ArrowUp/ArrowDown move the highlight (wrapping), Home/End jump to the ends, Enter/Space selects, Escape closes and restores focus to the trigger, Tab closes. Clicking outside closes. `preventDefault` on Enter/Space stops the browser from synthesising a second click that would toggle the popup shut again.
+    - Fully customisable: `value`, `options`, `onChange` plus `prefix`, `icon`, `className`, `triggerClassName`, `contentClassName` and `optionClassName` slots.
+  - **Unified sort control** — the native select is replaced by the new dropdown. The "Urutkan:" label now lives **inside** the pill (`<span class="text-gray-400 font-normal">Urutkan:</span>` + `<span class="font-medium text-gray-800">Rekomendasi</span>`), with a subtle `ArrowUpDown` icon on the left and a custom `ChevronDown` on the right (the native browser arrow is gone); the chevron rotates 180° while the popup is open, and the selected option carries a `Check` mark. The pill is `bg-white border border-gray-200 rounded-full px-4 py-2 shadow-sm transition-all hover:border-gray-300`.
+  - **Results count** — `text-sm font-semibold text-gray-700` with the number highlighted as `font-bold text-emerald-800` (emerald-800 on white = 7.30:1).
+  - **Responsive** — the toolbar row is `flex w-full flex-col items-start justify-between gap-3 sm:flex-row sm:items-center`: stacked on mobile, one row with the count on the left and the sort pill on the right from `sm` up.
+  - **Bug found and fixed while doing this** — the sort value was read straight from the URL (`params.get("sort") ?? "recommended"`), so an unknown `?sort=bogus` left the dropdown with **nothing selected and a blank label** (the native select had simply shown an empty box). The client now validates against the same `SORT_VALUES` list the server uses and falls back to `"recommended"`, and the component itself falls back to the raw value so the trigger can never render blank.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on both changed files PASS (0 warnings); `npm run build` PASS. The built site was driven in headless Edge over the DevTools protocol (real device emulation) and the dropdown was exercised end to end:
+
+  | step | result |
+  |---|---|
+  | closed | `role="combobox"`, `aria-expanded="false"`, label "Urutkan: Rekomendasi", `ChevronDown` + `ArrowUpDown` icons present, no listbox |
+  | click to open | `aria-expanded="true"`, listbox present, 4 options with the correct `aria-selected`, DOM focus moved into the listbox |
+  | ArrowDown ×2 | highlight moved to "Gaji tertinggi" (wrapping works) |
+  | Enter | URL became `?q=chef&sort=salary_high`, trigger read "Urutkan: Gaji tertinggi", listbox closed, focus back on the trigger |
+  | Escape | listbox closed, focus restored to the trigger |
+  | `?sort=bogus` | trigger read "Urutkan: Rekomendasi" — not blank |
+  | overflow @1280px / @390px | `scrollWidth` = `clientWidth`, **0** elements past the viewport |
+
+  The native `<select>` that remains on the page is the **location** dropdown in the search bar, which was deliberately left as a native control (it gives mobile users the OS picker).
+
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
   **Objective & Implementation** — `/jobs?q=…` fetched up to 100 job rows and let the browser filter, sort and paginate them. The whole result set therefore landed in the Worker's memory and CPU budget on every request, and the page's "N jobs found" count was wrong whenever a filter was applied. The search is now one database round trip.
