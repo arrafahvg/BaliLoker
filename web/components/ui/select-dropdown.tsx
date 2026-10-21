@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +54,13 @@ export interface SelectDropdownProps<T extends string = string> {
  * Keyboard: ArrowUp/ArrowDown move the highlight, Home/End jump to the ends,
  * Enter/Space selects, Escape closes and returns focus to the trigger, Tab
  * closes. Clicking outside closes as well.
+ *
+ * The popup is rendered in a **portal on `document.body` with
+ * `position: fixed`**. That matters: the hero search bar lives inside a
+ * `<section class="overflow-hidden">`, and an absolutely positioned popup
+ * would be clipped by it — the lower options would be cut off and could not
+ * be clicked. A fixed portal escapes every clipping ancestor, and the panel
+ * is placed against the viewport, so it is always fully reachable.
  */
 export function SelectDropdown<T extends string = string>({
   value,
@@ -69,14 +77,16 @@ export function SelectDropdown<T extends string = string>({
 }: SelectDropdownProps<T>) {
   const [open, setOpen] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState(0);
-  /** True when the popup is placed above the trigger instead of below it. */
-  const [dropUp, setDropUp] = React.useState(false);
-  /** Height cap for the popup, so it never runs off the viewport. */
-  const [maxHeight, setMaxHeight] = React.useState<number | undefined>(undefined);
+  /** The computed position of the portaled popup. */
+  const [panelStyle, setPanelStyle] = React.useState<React.CSSProperties | undefined>(undefined);
+  /** `document` only exists on the client, so the portal waits for mount. */
+  const [mounted, setMounted] = React.useState(false);
 
   const rootRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const listRef = React.useRef<HTMLUListElement>(null);
+
+  React.useEffect(() => setMounted(true), []);
 
   // `useId` is stable across renders; strip the characters React uses so the
   // result is a valid, predictable id fragment.
@@ -88,13 +98,85 @@ export function SelectDropdown<T extends string = string>({
   const selectedIndex = options.findIndex((o) => o.value === value);
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
 
-  // Close when the user clicks outside of the dropdown.
+  /**
+   * Places the popup against the trigger, inside the viewport.
+   *
+   * The list is placed below the trigger when it fits there, above it when
+   * there is more room above, and otherwise it is capped to the roomier
+   * side and scrolls internally. The panel is never taller than the space
+   * it has, so it can never run off the screen.
+   */
+  const positionPanel = React.useCallback(() => {
+    const trigger = triggerRef.current;
+    const panel = listRef.current;
+    if (!trigger || !panel) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const gap = 8;
+    const width = Math.max(rect.width, 224);
+    const margin = 8;
+
+    // Fix the width BEFORE measuring: the text wraps differently at a
+    // narrower width, so the content height has to be read at the final
+    // width.
+    panel.style.width = `${width}px`;
+    const contentHeight = panel.scrollHeight;
+
+    const spaceBelow = window.innerHeight - rect.bottom - gap;
+    const spaceAbove = rect.top - gap;
+
+    let top: number;
+    let maxHeight: number;
+    if (contentHeight <= spaceBelow) {
+      top = rect.bottom + gap;
+      maxHeight = contentHeight;
+    } else if (contentHeight <= spaceAbove) {
+      top = rect.top - gap - contentHeight;
+      maxHeight = contentHeight;
+    } else if (spaceBelow >= spaceAbove) {
+      top = rect.bottom + gap;
+      maxHeight = spaceBelow;
+    } else {
+      maxHeight = spaceAbove;
+      top = rect.top - gap - maxHeight;
+    }
+
+    // Right-aligned with the trigger, but never off the viewport.
+    const left = Math.max(
+      margin,
+      Math.min(rect.right - width, window.innerWidth - width - margin)
+    );
+
+    setPanelStyle({ top, left, width, maxHeight });
+  }, []);
+
+  // Place the popup as soon as it opens (before the browser paints).
+  React.useLayoutEffect(() => {
+    if (!open) return;
+    positionPanel();
+  }, [open, positionPanel, options.length]);
+
+  // Keep it in place when the page scrolls or the window resizes.
+  React.useEffect(() => {
+    if (!open) return;
+    const onChange = () => positionPanel();
+    window.addEventListener("scroll", onChange, true);
+    window.addEventListener("resize", onChange);
+    return () => {
+      window.removeEventListener("scroll", onChange, true);
+      window.removeEventListener("resize", onChange);
+    };
+  }, [open, positionPanel]);
+
+  // Close when the user clicks outside of the dropdown. The popup lives in a
+  // portal, so it is checked separately from the trigger wrapper.
   React.useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      if (listRef.current?.contains(target)) return;
+      setOpen(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
@@ -104,36 +186,12 @@ export function SelectDropdown<T extends string = string>({
   // highlight on the option that is currently selected.
   // `preventScroll` matters: the browser would otherwise scroll the focused
   // listbox into view, which moves the trigger and invalidates the
-  // place-above/place-below measurement below.
+  // place-above/place-below measurement.
   React.useEffect(() => {
     if (!open) return;
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
     listRef.current?.focus({ preventScroll: true });
   }, [open, selectedIndex]);
-
-  // Place the popup above the trigger when there is no room below it, and cap
-  // its height to the room that is actually available — a long list then
-  // scrolls inside the panel instead of running off the viewport.
-  // `useLayoutEffect` runs before the browser paints, so the panel is never
-  // shown in the wrong place or at the wrong size for even one frame.
-  React.useLayoutEffect(() => {
-    if (!open) return;
-    const panel = listRef.current;
-    const trigger = triggerRef.current;
-    if (!panel || !trigger) return;
-    const triggerRect = trigger.getBoundingClientRect();
-    // `scrollHeight` is the natural height of the list, ignoring the cap.
-    const contentHeight = panel.scrollHeight;
-    const gap = 8;
-    const spaceBelow = window.innerHeight - triggerRect.bottom - gap;
-    const spaceAbove = triggerRect.top - gap;
-    const flip = spaceAbove > spaceBelow;
-    const available = Math.max(spaceBelow, spaceAbove);
-    setDropUp(flip);
-    setMaxHeight(
-      Math.max(120, Math.min(contentHeight, available, window.innerHeight * 0.6))
-    );
-  }, [open, options.length]);
 
   const close = (restoreFocus: boolean) => {
     setOpen(false);
@@ -239,48 +297,57 @@ export function SelectDropdown<T extends string = string>({
         />
       </button>
 
-      {open && (
-        <ul
-          ref={listRef}
-          id={listboxId}
-          role="listbox"
-          tabIndex={-1}
-          aria-labelledby={triggerId}
-          aria-activedescendant={optionId(activeIndex)}
-          style={maxHeight ? { maxHeight } : undefined}
-          className={cn(
-            // `overflow-y-auto`: a long list (the location picker has nine
-            // entries) scrolls inside the panel instead of running off the
-            // bottom of the viewport. The actual cap is set inline above.
-            "absolute right-0 z-50 min-w-48 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white p-1 shadow-lg focus:outline-none",
-            dropUp ? "bottom-full mb-2" : "top-full mt-2",
-            contentClassName
-          )}
-        >
-          {options.map((option, index) => {
-            const isSelected = option.value === value;
-            const isActive = index === activeIndex;
-            return (
-              <li
-                key={option.value}
-                id={optionId(index)}
-                role="option"
-                aria-selected={isSelected}
-                onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => select(option)}
-                className={cn(
-                  "flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-                  isActive ? "bg-gray-100 text-gray-900" : "text-gray-700",
-                  optionClassName
-                )}
-              >
-                <span>{option.label}</span>
-                {isSelected && <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {mounted &&
+        open &&
+        createPortal(
+          <ul
+            ref={listRef}
+            id={listboxId}
+            role="listbox"
+            tabIndex={-1}
+            aria-labelledby={triggerId}
+            aria-activedescendant={optionId(activeIndex)}
+            style={{
+              // `fixed` + a portal: the panel is placed against the viewport
+              // and no ancestor can clip it.
+              position: "fixed",
+              top: panelStyle?.top ?? 0,
+              left: panelStyle?.left ?? 0,
+              width: panelStyle?.width,
+              maxHeight: panelStyle?.maxHeight,
+              // Hidden until the first measurement has placed it.
+              visibility: panelStyle ? "visible" : "hidden",
+            }}
+            className={cn(
+              "z-50 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white p-1 shadow-lg focus:outline-none",
+              contentClassName
+            )}
+          >
+            {options.map((option, index) => {
+              const isSelected = option.value === value;
+              const isActive = index === activeIndex;
+              return (
+                <li
+                  key={option.value}
+                  id={optionId(index)}
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => select(option)}
+                  className={cn(
+                    "flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                    isActive ? "bg-gray-100 text-gray-900" : "text-gray-700",
+                    optionClassName
+                  )}
+                >
+                  <span>{option.label}</span>
+                  {isSelected && <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />}
+                </li>
+              );
+            })}
+          </ul>,
+          document.body
+        )}
     </div>
   );
 }

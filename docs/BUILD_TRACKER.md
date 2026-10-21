@@ -115,6 +115,36 @@
 
   **Deployed verification** — the live site returns **0 native `<select>` elements** on both pages: the homepage exposes two `role="combobox"` controls (`aria-label="Lokasi"`, `aria-label="Kategori"`) and `/jobs` exposes one (`aria-label="Lokasi"`), all with the shared pill styling and the `ChevronDown` icon.
 
+- **Dropdown options were cut off and unselectable on desktop (2026-10-21)** — status: **DONE** (implementation commit below; deployed and verified live).
+
+  **Objective & Implementation** — the owner reported that on desktop the **options** of the dropdown were cut off and could not be selected because they were out of reach. Measured against the live site, the cause was precise:
+
+  | measurement | value |
+  |---|---|
+  | nearest clipping ancestor | `SECTION.relative.overflow-hidden` (the hero section), bottom at y = 587 |
+  | option count (categories) | **32** → the list is ~1160px tall |
+  | panel | 367 → 800 (the list is capped and scrolls internally) |
+  | last option ("Pertanian") | at y = 1488 — **outside the viewport** |
+  | `document.elementFromPoint` on the last option | **`null`** — nothing was there to click |
+
+  The popup was an **absolutely positioned** child of the hero search bar, and the hero is wrapped in `<section class="relative overflow-hidden">`. The section therefore **clipped the bottom of the panel**: the panel's own scrollbar was cut off with it, so the lower options could be scrolled to but never clicked, and the last option was not even hit-testable. The absolute positioning could not escape the clip.
+
+  **Fix — the popup is now rendered in a portal on `document.body` with `position: fixed`.** A fixed portal is not affected by any ancestor's `overflow`, and the panel is positioned against the **viewport** rather than the trigger's offset parent. The placement logic is unchanged in spirit but now computes against the viewport: the list opens below the trigger when it fits, above it when there is more room above, and is otherwise capped to the roomier side and scrolls internally. The position is recalculated on open, on scroll and on resize.
+
+  Two supporting changes were needed because the popup no longer lives in the component's DOM subtree:
+  - the **outside-click** handler now checks the portaled list separately from the trigger wrapper, so clicking an option no longer closes the popup before the option is clicked;
+  - **keydown still works**: React propagates events from a portal through the React tree (not the DOM tree), so the listbox keeps receiving the arrow/Enter/Escape handling from the trigger's `onKeyDown`.
+
+  The portal is also rendered only after mount (`document` does not exist during SSR), and it is `visibility: hidden` until the first measurement has placed it, so it never flashes in the wrong spot.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` PASS (0 warnings); `npm run build` PASS. The same reproduction that failed before now passes, and the last option is clicked with a **real mouse event** (not a synthetic `.click()`):
+
+  | page / viewport | before | after |
+  |---|---|---|
+  | `/` @1280×800, category list | clipped by the hero section; last option not hit-testable (`elementFromPoint` → `null`) | `panelClippedByAncestor: false`; after scrolling, the last option is at 759–795, `lastOptionVisible: true`, hit test → `LI`, **real click selects "Pertanian"** |
+  | `/jobs` @1280×800, location list | — | panel 141 → 473, last option "Klungkung" visible, **real click selects it** |
+  | `/` @390×620 | — | the panel flips above the trigger, 0 → 439, fully inside the viewport; after scrolling, the last option is visible and **real click selects "Pertanian"** |
+
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
   **Objective & Implementation** — `/jobs?q=…` fetched up to 100 job rows and let the browser filter, sort and paginate them. The whole result set therefore landed in the Worker's memory and CPU budget on every request, and the page's "N jobs found" count was wrong whenever a filter was applied. The search is now one database round trip.
