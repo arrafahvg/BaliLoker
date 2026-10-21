@@ -90,7 +90,7 @@
 
   The native `<select>` that remains on the page is the **location** dropdown in the search bar, which was deliberately left as a native control (it gives mobile users the OS picker).
 
-- **Hero + `/jobs` location/category dropdowns reuse the new listbox (2026-10-21)** — status: **DONE** (implementation commit below; deployed and verified live).
+- **Hero + `/jobs` location/category dropdowns reuse the new listbox (2026-10-21)** — status: **DONE** (implementation commit `1063469`; deployed and verified live).
 
   **Objective & Implementation** — the owner asked for the **homepage hero search** location and category pickers to look and feel like the "Urutkan" control built for `/jobs`. Both were native `<select>` elements, so they rendered with the browser's own arrow, had no keyboard navigation and could not show which option was active.
 
@@ -112,6 +112,8 @@
   | keyboard | ArrowDown ×2 → "Gianyar", Enter → the trigger reads "Gianyar" and the popup closes (both pages) |
 
   The homepage reports some elements extending past the viewport, but they are the **pre-existing** horizontal-scroll carousels (`snap-start w-[86%]`) lower on the page — `document.scrollWidth` equals the viewport width, so there is no page-level horizontal overflow, and the same elements are reported on the current production build.
+
+  **Deployed verification** — the live site returns **0 native `<select>` elements** on both pages: the homepage exposes two `role="combobox"` controls (`aria-label="Lokasi"`, `aria-label="Kategori"`) and `/jobs` exposes one (`aria-label="Lokasi"`), all with the shared pill styling and the `ChevronDown` icon.
 
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
