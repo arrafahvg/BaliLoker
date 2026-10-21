@@ -1,6 +1,6 @@
 "use client";
 
-import { Dispatch, SetStateAction, useState } from "react";
+import { useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,11 @@ export default function JobFilters({
   jobTypes,
 }: {
   filters: JobFiltersState;
-  setFilters: Dispatch<SetStateAction<JobFiltersState>>;
+  /**
+   * Applies a new filter set. The parent owns the state (it lives in the URL),
+   * so this is a plain callback rather than a React state setter.
+   */
+  setFilters: (next: JobFiltersState) => void;
   locations: Location[];
   categories: Category[];
   jobTypes: string[];

@@ -3,7 +3,13 @@ import { Suspense } from "react";
 import JobsView from "@/components/jobs/jobs-view";
 import { JobGridSkeleton } from "@/components/jobs/job-card-skeleton";
 import JsonLd from "@/components/seo/jsonld";
-import { getPublicCategories, getPublicJobTypes, getPublicLocations, getPublishedJobs, searchPublishedJobs } from "@/lib/repositories/public-jobs";
+import {
+  getPublicCategories,
+  getPublicJobTypes,
+  getPublicLocations,
+  searchJobs,
+  type JobSearchFilters,
+} from "@/lib/repositories/public-jobs";
 import { getPublicBanners } from "@/lib/repositories/public-content";
 import { SITE_NAME, siteUrl } from "@/lib/seo";
 
@@ -17,13 +23,57 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
+/** How many jobs one page holds. The database returns exactly this many. */
+const PAGE_SIZE = 24;
+
+/** The filters and the page number, all read from the query string. */
+type JobsSearchParams = {
+  q?: string;
+  location?: string;
+  area?: string;
+  category?: string;
+  type?: string;
+  work_mode?: string;
+  experience?: string;
+  education?: string;
+  featured?: string;
+  sort?: string;
+  page?: string;
+};
+
+/**
+ * Reads a repeatable filter from the query string.
+ *
+ * The filter panel allows several values per filter, so each one is a
+ * comma-separated list in the URL: `?category=a,b`. An absent or empty
+ * value means "no filter".
+ */
+function listParam(value: string | undefined): string[] {
+  if (!value) return [];
+  return value
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+function intParam(value: string | undefined, fallback: number): number {
+  const n = Number.parseInt(value ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+const SORT_VALUES = ["recommended", "newest", "salary_high", "salary_low"] as const;
+type SortValue = (typeof SORT_VALUES)[number];
+
+function sortParam(value: string | undefined): SortValue {
+  return SORT_VALUES.includes(value as SortValue) ? (value as SortValue) : "recommended";
+}
+
 export default async function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<JobsSearchParams>;
 }) {
-  const { q } = await searchParams;
-  const keyword = (q ?? "").trim();
+  const params = await searchParams;
 
   return (
     <Suspense
@@ -33,7 +83,7 @@ export default async function JobsPage({
         </div>
       }
     >
-      <JobsContent keyword={keyword} />
+      <JobsContent params={params} />
     </Suspense>
   );
 }
@@ -45,14 +95,34 @@ export default async function JobsPage({
  * purpose, because a pre-streamed shell locks the HTTP status and silently turns
  * every `notFound()` / `permanentRedirect()` in the app into an HTTP 200.
  */
-async function JobsContent({ keyword }: { keyword: string }) {
-  const [jobs, locations, categories, jobTypes, banners] = await Promise.all([
-    keyword ? searchPublishedJobs(keyword) : getPublishedJobs(),
+async function JobsContent({ params }: { params: JobsSearchParams }) {
+  const keyword = (params.q ?? "").trim();
+  const page = intParam(params.page, 1);
+
+  const filters: JobSearchFilters = {
+    keyword,
+    locations: listParam(params.location),
+    areas: listParam(params.area),
+    categories: listParam(params.category),
+    types: listParam(params.type),
+    workModes: listParam(params.work_mode),
+    experience: listParam(params.experience),
+    education: listParam(params.education),
+    featuredOnly: params.featured === "1",
+    sort: sortParam(params.sort),
+  };
+
+  // One database call returns the page of jobs AND the total number of
+  // matches, so the "N jobs" count and the pager need no extra round trip.
+  const [{ jobs, total }, locations, categories, jobTypes, banners] = await Promise.all([
+    searchJobs(filters, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
     getPublicLocations(),
     getPublicCategories(),
     getPublicJobTypes(),
     getPublicBanners("jobs_sidebar"),
   ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const base = siteUrl();
   // ItemList of the freshest vacancies so search engines and AI crawlers can
@@ -77,6 +147,9 @@ async function JobsContent({ keyword }: { keyword: string }) {
     <>
       <JobsView
         jobs={jobs}
+        total={total}
+        page={page}
+        totalPages={totalPages}
         locations={locations}
         categories={categories}
         jobTypes={jobTypes}
@@ -88,4 +161,3 @@ async function JobsContent({ keyword }: { keyword: string }) {
     </>
   );
 }
-

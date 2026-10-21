@@ -65,13 +65,12 @@ const jobSelect = `id, slug, status, title, description, responsibilities, requi
 const jobCardSelect = `id, slug, title,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
   apply_whatsapp, apply_web, company_name, company_logo_url, extra_titles, publication_start, created_at, category_slugs, featured_end, skills,
-  job_categories(slug, name), job_types(name), job_locations(name), job_packages(tier),
+  job_categories(slug, name), job_types(name), job_locations(slug, name), job_packages(tier),
   companies(logo_url)`;
 
 // Safety cap for list-page queries — prevents unbounded RSC/HTML payload growth
 // that causes Cloudflare Worker 1102 (resource limit exceeded).
 const LIST_JOB_LIMIT = 400;
-const SEARCH_JOB_LIMIT = 100;
 
 /**
  * The same card projection but with `job_packages` joined as INNER.
@@ -244,102 +243,344 @@ export async function getPublishedJobs(options?: { limit?: number }): Promise<Jo
 }
 
 /**
- * Sanitises a user keyword into the plain word tokens used for the tsquery.
+ * The filters the /jobs page can apply, and the result of a search.
  *
- * Everything that is not a letter or a digit is dropped, so a keyword can
- * never carry tsquery operators (`&`, `|`, `!`, `:`), quotes or parentheses
- * into the query. This is what makes the search injection-safe: the tokens
- * are re-quoted as literals before they reach `to_tsquery`.
+ * Every multi-select filter is an array: the filter panel lets a visitor
+ * pick several values at once, and the database does the matching.
  */
-function searchTokens(q: string): string[] {
-  return q
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
-    .slice(0, 8);
+export interface JobSearchFilters {
+  /** The raw search box value. Comma-separated keywords are OR-ed. */
+  keyword?: string;
+  /** Location slugs (the regency). */
+  locations?: string[];
+  /** Area names within the selected location(s). */
+  areas?: string[];
+  /** Category slugs. */
+  categories?: string[];
+  /** Job type names. */
+  types?: string[];
+  workModes?: string[];
+  experience?: string[];
+  education?: string[];
+  /** Only placements whose paid window is still open. */
+  featuredOnly?: boolean;
+  sort?: "recommended" | "newest" | "salary_high" | "salary_low";
+}
+
+export interface JobSearchResult {
+  jobs: Job[];
+  /** Total number of matches, not the size of this page. */
+  total: number;
+}
+
+/** The row shape the `search_jobs` RPC returns (a flat projection). */
+type SearchJobRow = {
+  id: string;
+  slug: string;
+  title: string;
+  extra_titles: string[] | null;
+  company_name: string;
+  company_logo_url: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_visible: boolean;
+  experience: string | null;
+  education: string | null;
+  positions: number;
+  work_mode: Job["workMode"];
+  deadline: string | null;
+  area: string;
+  apply_whatsapp: string | null;
+  apply_web: boolean;
+  publication_start: string | null;
+  created_at: string;
+  category_slugs: string[] | null;
+  skills: string[] | null;
+  featured_end: string | null;
+  package_tier: string | null;
+  category_name: string | null;
+  category_slug: string | null;
+  type_name: string | null;
+  location_name: string | null;
+  total_count: number;
+};
+
+/**
+ * Maps an RPC row to the public `Job` shape.
+ *
+ * The RPC returns a flat projection (the joined names are columns, not
+ * embedded relations), so it cannot reuse `toPublicJob()`, which expects
+ * PostgREST's nested shape. Both must agree on the tier rule and the title
+ * list, so both call the same helpers.
+ */
+function toPublicSearchJob(row: SearchJobRow): Job {
+  const publishedAt = new Date(row.publication_start ?? row.created_at).getTime();
+  const publishedDaysAgo = Math.max(0, Math.floor((Date.now() - publishedAt) / 86_400_000));
+  const categorySlugs = row.category_slugs?.length
+    ? row.category_slugs
+    : row.category_slug
+      ? [row.category_slug]
+      : [];
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    /** All advertised roles, primary first — cards show every one of them. */
+    titles: allTitles(row.title, row.extra_titles),
+    company: row.company_name,
+    logo: row.company_logo_url ?? "",
+    categorySlug: categorySlugs[0] ?? row.category_slug ?? "",
+    categorySlugs,
+    category: row.category_name ?? "",
+    type: row.type_name ?? "",
+    regency: row.location_name ?? "",
+    area: row.area,
+    salaryMin: row.salary_min ?? 0,
+    salaryMax: row.salary_max ?? 0,
+    salaryVisible: row.salary_visible,
+    experience: row.experience ?? "",
+    education: row.education ?? "",
+    positions: row.positions,
+    workMode: row.work_mode,
+    tier: effectiveTier(row.package_tier as Job["tier"] | null, row.featured_end),
+    publishedAt: row.publication_start ?? row.created_at,
+    publishedDaysAgo,
+    deadline: row.deadline ?? "",
+    // The list projection does not carry the long-form text; the detail page
+    // reads those from `getPublishedJobBySlug()`.
+    description: "",
+    responsibilities: [],
+    requirements: [],
+    benefits: [],
+    skills: row.skills ?? [],
+    languages: [],
+    applyMethods: {
+      whatsapp: row.apply_whatsapp ?? "",
+      email: "",
+      url: "",
+      web: row.apply_web,
+    },
+    companyDesc: "",
+    website: "",
+    instagram: "",
+    posterUrl: "",
+  };
 }
 
 /**
- * Full-text keyword search over published jobs (§72).
+ * True when PostgREST could not find the function.
  *
- * The generated `search_vector` (migration 025) is built with
- * `to_tsvector('simple', …)`, so the query MUST use the same config:
- * `websearch_to_tsquery('english', …)` (PostgREST's default when no config is
- * given) stems words ("Bartender" → "bartend"), which never matches the
- * unstemmed 'simple' lexemes ("bartender") and made valid searches return
- * zero rows. The `config: "simple"` option aligns the two.
- *
- * Two queries are used, both index-backed by `idx_jobs_search` (GIN):
- *
- *  1. **Exact terms** — `websearch_to_tsquery` with the 'simple' config.
- *     Matches whole lexemes: "waitress" finds a posting titled "Waitress".
- *  2. **Prefix terms** — `to_tsquery` with `:*` on each token, so a partial
- *     word still finds its postings ("bartend" → "Bartender"). This REPLACED
- *     an `ILIKE '%keyword%'` fallback that had two defects:
- *       - It was a **sequential scan** over `description` (885 ms measured,
- *         versus 223 ms for the indexed query) because `ILIKE '%…%'` cannot
- *         use a btree index.
- *       - The keyword was interpolated into a PostgREST `.or()` filter
- *         string, so a keyword containing a comma broke the filter syntax
- *         ("chef,barista" made the whole page render the 404 view) and a
- *         crafted keyword could inject extra filter clauses and widen the
- *         result set. The tsquery form takes the keyword as a VALUE, so it
- *         cannot escape into the filter grammar.
- *
- * The prefix query only runs when the exact query found nothing, so the
- * common case still costs a single round trip.
+ * PostgREST reports a missing RPC as PGRST202 (unknown to the schema cache)
+ * or 42883 (undefined function), depending on the state of its cache.
  */
-export async function searchPublishedJobs(q: string): Promise<Job[]> {
+function isMissingFunction(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "PGRST202" || error.code === "42883") return true;
+  return /could not find the function|does not exist/i.test(error.message ?? "");
+}
+
+/**
+ * The fallback search, used until migration 035 has been applied to the
+ * database.
+ *
+ * It reproduces the behaviour of `public.search_jobs` closely enough that
+ * deploying the application BEFORE the migration does not break the search:
+ * the keyword, the filters, the ranking and the pagination all still work,
+ * they are just applied in JavaScript instead of in SQL.
+ *
+ * It is a DEPLOYMENT-ORDER safety net, not a second implementation to keep:
+ * once migration 035 is applied everywhere this function and its call site can
+ * be deleted.
+ */
+async function searchJobsFallback(
+  filters: JobSearchFilters,
+  limit: number,
+  offset: number,
+): Promise<JobSearchResult> {
   const supabase = await publicClient();
-  const trimmed = q.trim();
-  if (!trimmed) return getPublishedJobs({ limit: SEARCH_JOB_LIMIT });
 
-  const { data, error } = await supabase
-    .from("jobs")
-    .select(jobCardSelect)
-    .eq("status", "PUBLISHED")
-    .textSearch("search_vector", trimmed, { type: "websearch", config: "simple" })
-    .order("publication_start", { ascending: false })
-    .limit(SEARCH_JOB_LIMIT);
+  // Comma-separated keywords are OR-ed, exactly like the RPC does.
+  const terms = (filters.keyword ?? "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
 
-  if (!error && data && data.length > 0) {
-    return (data as unknown as PublicJobRow[]).map(toPublicJob);
+  // A fresh builder per query: a PostgREST builder is MUTABLE, so
+  // reusing one for several keywords would let the last filter overwrite the
+  // others.
+  const baseQuery = () =>
+    supabase.from("jobs").select(jobCardSelect).eq("status", "PUBLISHED");
+
+  let rows: PublicJobRow[];
+  if (terms.length === 0) {
+    const { data } = await baseQuery()
+      .order("publication_start", { ascending: false })
+      .limit(LIST_JOB_LIMIT);
+    rows = (data ?? []) as PublicJobRow[];
+  } else {
+    // One FTS query per keyword, merged. `config: "simple"` matches the
+    // stored vector; the default ('english') stems the words and would match
+    // nothing.
+    const results = await Promise.all(
+      terms.map((term) =>
+        baseQuery()
+          .textSearch("search_vector", term, { type: "websearch", config: "simple" })
+          .order("publication_start", { ascending: false })
+          .limit(LIST_JOB_LIMIT),
+      ),
+    );
+    const seen = new Set<string>();
+    rows = [];
+    for (const r of results) {
+      for (const row of (r.data ?? []) as PublicJobRow[]) {
+        if (!seen.has(row.id)) {
+          seen.add(row.id);
+          rows.push(row);
+        }
+      }
+    }
   }
 
-  // The exact query failed. `websearch_to_tsquery` is very tolerant (it never
-  // raises a syntax error), so this is almost always a missing column or
-  // index rather than a bad keyword. Fall through to the prefix query, which
-  // uses a different parser, and only surface the failure if that fails too.
-  if (error) {
-    console.error("[public-jobs] job search exact query failed:", error.message);
+  const filtered = rows.filter((row) => matchesJobFilters(row, filters));
+
+  const sorted = sortJobRows(filtered, filters.sort ?? "recommended");
+  return {
+    jobs: sorted.slice(offset, offset + limit).map(toPublicJob),
+    total: sorted.length,
+  };
+}
+
+/** Applies the page's filters to a legacy projection row. */
+function matchesJobFilters(row: PublicJobRow, filters: JobSearchFilters): boolean {
+  const location = one(row.job_locations);
+  const category = one(row.job_categories);
+  const type = one(row.job_types);
+
+  if (filters.locations?.length) {
+    const inLocation =
+      filters.locations.includes(location?.slug ?? "") ||
+      (filters.areas?.length ? filters.areas.includes(row.area) : false);
+    if (!inLocation) return false;
+  }
+  if (filters.areas?.length && !filters.areas.includes(row.area)) return false;
+  if (filters.categories?.length) {
+    const slugs = row.category_slugs?.length ? row.category_slugs : category?.slug ? [category.slug] : [];
+    if (!slugs.some((s) => filters.categories!.includes(s))) return false;
+  }
+  if (filters.types?.length && !filters.types.includes(type?.name ?? "")) return false;
+  if (filters.workModes?.length && !filters.workModes.includes(row.work_mode)) return false;
+  if (filters.experience?.length && !filters.experience.includes(row.experience ?? "")) return false;
+  if (filters.education?.length && !filters.education.includes(row.education ?? "")) return false;
+  if (filters.featuredOnly) {
+    const pkg = one(row.job_packages);
+    if (!pkg?.tier || !["premium", "featured"].includes(pkg.tier)) return false;
+    if (!row.featured_end || Date.parse(row.featured_end) <= Date.now()) return false;
+  }
+  return true;
+}
+
+/** Orders the rows the way the RPC does. */
+function sortJobRows(rows: PublicJobRow[], sort: JobSearchFilters["sort"]): PublicJobRow[] {
+  const tierOf = (row: PublicJobRow) => {
+    const pkg = one(row.job_packages);
+    return effectiveTier(pkg?.tier, row.featured_end);
+  };
+  const publishedOf = (row: PublicJobRow) =>
+    new Date(row.publication_start ?? row.created_at).getTime();
+
+  const sorted = [...rows];
+  if (sort === "newest") {
+    sorted.sort((a, b) => publishedOf(b) - publishedOf(a));
+  } else if (sort === "salary_high") {
+    sorted.sort((a, b) => (b.salary_max ?? 0) - (a.salary_max ?? 0));
+  } else if (sort === "salary_low") {
+    sorted.sort(
+      (a, b) => (a.salary_min ?? 2147483647) - (b.salary_min ?? 2147483647),
+    );
+  } else {
+    // "Recommended": live paid placements first, then newest.
+    const rank = (row: PublicJobRow) => {
+      const tier = tierOf(row);
+      return tier === "premium" ? 0 : tier === "featured" ? 1 : 2;
+    };
+    sorted.sort((a, b) => rank(a) - rank(b) || publishedOf(b) - publishedOf(a));
+  }
+  return sorted;
+}
+
+/**
+ * Full-text keyword search over published jobs (§72), with the filtering,
+ * the ranking and the pagination done by the database.
+ *
+ * `public.search_jobs` (migration 035) does the whole job in ONE round trip:
+ * it matches the keyword against the `simple` tsvector, applies the filters,
+ * ranks the matches by relevance and returns the requested page together with
+ * the total number of matches.
+ *
+ * Two properties of that function matter here:
+ *
+ *  - It uses the SAME text-search configuration as the stored vector
+ *    (`simple`). The vector is built with `to_tsvector('simple', …)`, so a
+ *    query in any other configuration ('english' stems "bartender" to
+ *    "bartend") matches nothing.
+ *  - It is SECURITY INVOKER, so the existing RLS policy
+ *    (`status = 'PUBLISHED' and publication_end > now()`) decides what is
+ *    visible. An unpublished or expired job can never be returned.
+ *
+ * The keyword is passed as a VALUE, never interpolated into a filter
+ * string, so a keyword containing a comma, a quote or a tsquery operator
+ * cannot break out of the query. `websearch_to_tsquery` never raises: it
+ * ignores what it cannot parse, so a malformed keyword yields no results
+ * rather than a server error.
+ */
+export async function searchJobs(
+  filters: JobSearchFilters,
+  options: { limit?: number; offset?: number } = {},
+): Promise<JobSearchResult> {
+  const supabase = await publicClient();
+  const limit = options.limit ?? 24;
+  const offset = options.offset ?? 0;
+
+  const { data, error } = await supabase.rpc("search_jobs", {
+    p_keyword: filters.keyword?.trim() || null,
+    p_locations: filters.locations?.length ? filters.locations : null,
+    p_areas: filters.areas?.length ? filters.areas : null,
+    p_categories: filters.categories?.length ? filters.categories : null,
+    p_types: filters.types?.length ? filters.types : null,
+    p_work_modes: filters.workModes?.length ? filters.workModes : null,
+    p_experience: filters.experience?.length ? filters.experience : null,
+    p_education: filters.education?.length ? filters.education : null,
+    p_featured: filters.featuredOnly ?? false,
+    p_sort: filters.sort ?? "recommended",
+    p_limit: limit,
+    p_offset: offset,
+  });
+
+  if (error || !data) {
+    // The RPC is missing when migration 035 has not been applied to the
+    // database yet. That is a DEPLOYMENT ORDER problem, not a code problem:
+    // the function must exist before the app starts calling it.
+    //
+    // Until it does, fall back to the plain published-jobs list so the page
+    // still renders. This keeps the two deploys independent in either order
+    // and can be deleted once 035 is applied everywhere.
+    if (isMissingFunction(error)) {
+      console.error(
+        "[public-jobs] public.search_jobs is missing - apply migration 035 " +
+          "(supabase/migrations/035_search_jobs_rpc.sql) to the database.",
+      );
+      return searchJobsFallback(filters, limit, offset);
+    }
+    // Any other failure is a USER problem, not a server one: the page must
+    // still render (with no results) instead of blowing up into the error
+    // view.
+    console.error("[public-jobs] job search failed:", error?.message);
+    return { jobs: [], total: 0 };
   }
 
-  // Fallback: prefix match, so "bartend" still finds "Bartender". The tokens
-  // are stripped of everything but letters/digits and re-quoted as tsquery
-  // literals, so a hostile keyword cannot inject operators or break out of
-  // the query. `to_tsquery` (PostgREST's `fts` operator) is used rather than
-  // `websearch_to_tsquery`, which does not understand the `:*` prefix operator.
-  const tokens = searchTokens(trimmed);
-  if (tokens.length === 0) return [];
-
-  const prefixQuery = tokens.map((t) => `'${t}':*`).join(" & ");
-  const { data: prefixData, error: prefixError } = await supabase
-    .from("jobs")
-    .select(jobCardSelect)
-    .eq("status", "PUBLISHED")
-    .filter("search_vector", "fts(simple)", prefixQuery)
-    .order("publication_start", { ascending: false })
-    .limit(SEARCH_JOB_LIMIT);
-
-  if (prefixError) {
-    // A keyword the tsquery parser rejects is a USER problem, not a server
-    // one: the page must still render (with no results) instead of blowing
-    // up into the error/404 view. The sanitised tokens make this very
-    // unlikely, but a malformed query must never take the page down.
-    console.error("[public-jobs] job search prefix query failed:", prefixError.message);
-    return [];
-  }
-  return (prefixData as unknown as PublicJobRow[]).map(toPublicJob);
+  const rows = data as unknown as SearchJobRow[];
+  const total = rows.length > 0 ? Number(rows[0].total_count) : 0;
+  return { jobs: rows.map(toPublicSearchJob), total };
 }
 
 async function fetchPublishedJobBySlug(
