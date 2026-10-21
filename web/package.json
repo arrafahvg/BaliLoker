@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "build:cf": "opennextjs-cloudflare build && node scripts/inject-scheduled.mjs",
+    "build:cf": "opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion && node scripts/inject-scheduled.mjs",
     "preview:cf": "opennextjs-cloudflare preview",
     "deploy:cf": "npm run build:cf && wrangler deploy"
   },
@@ -18,7 +18,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.39.0",
-    "next": "15.5.25",
+    "next": "15.5.28",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "sanitize-html": "^2.17.0",
@@ -34,7 +34,7 @@
     "@types/react-dom": "^19",
     "@types/sanitize-html": "^2.16.1",
     "eslint": "^9",
-    "eslint-config-next": "15.5.25",
+    "eslint-config-next": "15.5.28",
     "tailwindcss": "^4",
     "typescript": "^5",
     "wrangler": "^4.131.1"
