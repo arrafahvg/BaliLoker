@@ -579,8 +579,43 @@ export async function searchJobs(
   }
 
   const rows = data as unknown as SearchJobRow[];
-  const total = rows.length > 0 ? Number(rows[0].total_count) : 0;
-  return { jobs: rows.map(toPublicSearchJob), total };
+  if (rows.length === 0) {
+    // The page is empty. Either the result set is empty, or the page number is
+    // past the end of it. `count(*) over ()` can only travel on a row, so the
+    // total is unknown here — ask for a single row to find out. Without this
+    // the page would say "0 jobs" for a keyword that matched 11.
+    const total = await countMatches(supabase, filters);
+    return { jobs: [], total };
+  }
+  return { jobs: rows.map(toPublicSearchJob), total: Number(rows[0].total_count) };
+}
+
+/**
+ * The number of jobs matching the filters.
+ *
+ * Only used when the requested page is empty, so that the "N jobs" count
+ * stays correct even for a page number past the end of the result set.
+ */
+async function countMatches(
+  supabase: Awaited<ReturnType<typeof publicClient>>,
+  filters: JobSearchFilters,
+): Promise<number> {
+  const { data } = await supabase.rpc("search_jobs", {
+    p_keyword: filters.keyword?.trim() || null,
+    p_locations: filters.locations?.length ? filters.locations : null,
+    p_areas: filters.areas?.length ? filters.areas : null,
+    p_categories: filters.categories?.length ? filters.categories : null,
+    p_types: filters.types?.length ? filters.types : null,
+    p_work_modes: filters.workModes?.length ? filters.workModes : null,
+    p_experience: filters.experience?.length ? filters.experience : null,
+    p_education: filters.education?.length ? filters.education : null,
+    p_featured: filters.featuredOnly ?? false,
+    p_sort: filters.sort ?? "recommended",
+    p_limit: 1,
+    p_offset: 0,
+  });
+  const rows = (data ?? []) as unknown as SearchJobRow[];
+  return rows.length > 0 ? Number(rows[0].total_count) : 0;
 }
 
 async function fetchPublishedJobBySlug(

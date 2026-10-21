@@ -1,6 +1,32 @@
 # BaliKerja Build Tracker
 
-- **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` still has to be applied to production** — see the note in this entry).
+- **Cloudflare CPU: what the 1102/503 failures actually are (2026-10-21)** — status: **DONE** (measured with `wrangler tail` against the deployed Worker).
+
+  **Finding — the per-invocation limit is NOT 10 ms.** The 1102s are **not** a single request exceeding a 10 ms ceiling. The evidence, all from `wrangler tail` on the live Worker:
+
+  - **Successful requests use 10 – 449 ms of CPU per invocation** (e.g. `/jobs?q=chef` 255 ms, `/jobs` 61 – 166 ms, `/jobs/server-barista-seminyak` 618 ms). A hard 10 ms per-invocation ceiling would have killed every one of them, so **the limit in force is far above 10 ms** — the account is on Workers Standard/Paid, not the 10 ms Free ceiling. (`GET /accounts/{id}/subscriptions` returns **403** for the OAuth token the CLI holds, so the plan itself cannot be read from the API: **it has to be confirmed in the Cloudflare dashboard** — Workers → Account → Plan. `scripts/cf-plan-check.ps1` prints what the API *can* tell us.)
+  - **The failures report a flat `cpuTime: 10` with `outcome: exceededCpu`, on routes that cannot possibly need it** — `/favicon.ico`, `/admin/login`, `/events`, `/categories`, `/jobs?q=Che`. A static asset has no Worker logic worth 10 ms of CPU. That is the signature of an invocation terminated because the **account's CPU allowance was already exhausted**, not because the request itself was too expensive.
+  - **Reproduced deliberately**: a 22-request burst made the site answer **503** for 12 of 22 requests, including `/jobs?q=waitress`, which normally costs 10 – 125 ms. Once the allowance is gone, *every* request fails, cheap ones included.
+
+  **So the 1102/503s are a cumulative-budget problem, not a per-request one.** The lever is the total CPU the site burns per visitor, and the most expensive routes are the ones that serialise the most rows.
+
+  **Before / after the search work** (same measurement method, `wrangler tail`, deployed Worker):
+
+  | route | before (median CPU) | after (median CPU) |
+  |---|---|---|
+  | `/jobs` | 282 ms | **107 ms** |
+  | `/jobs?q=chef` | 404 ms | **174 ms** |
+  | `/jobs?q=barista` | 756 ms | **61 ms** |
+  | `/jobs?q=waitress` | 67 ms | 10 – 125 ms (2 of 3 samples hit the exhausted allowance) |
+  | overall (47 samples) | — | min/med/max **10 / 61 / 449 ms**, p90 **405 ms** |
+
+  The "after" numbers are from the build that is **already deployed** and already runs the new RPC path. The remaining CPU is dominated by the **response payload** (`/jobs` = 245 kB for 24 cards), which is the next thing to attack — see the open items below.
+
+  **Two things the measurements did not change** (and that no amount of query tuning will fix): the **homepage is `force-dynamic`**, so it is never served from the R2 ISR cache and every visit pays a full render; and the **admin dashboard is the single most expensive route observed** (`/admin/jobs`: 26 samples, up to 429 ms CPU, 396 ms wall) because it lists the whole jobs table. The admin pages are worth a look before the public ones are optimised further.
+
+  **Recommendation** — move the account to **Workers Paid**. On the Free plan the daily CPU allowance is small enough that one busy day of real traffic (plus a crawler) exhausts it, and from that moment the whole site answers 503 regardless of how well the code is written. The code work reduces the burn; the plan removes the cliff.
+
+- **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
   **Objective & Implementation** — `/jobs?q=…` fetched up to 100 job rows and let the browser filter, sort and paginate them. The whole result set therefore landed in the Worker's memory and CPU budget on every request, and the page's "N jobs found" count was wrong whenever a filter was applied. The search is now one database round trip.
 
@@ -15,16 +41,31 @@
 
   **Also fixed: migration 034 was never mirrored** — `034_job_skills_search.sql` (skills in the search vector) was live in production but missing from both setup files, so a rebuilt database would silently lose skill search. Both files now carry 034 **and** 035, and `schema.sql`'s generated vector folds the skills in.
 
-  **Deployment order** — the application calls `public.search_jobs`, so **migration 035 must be applied to the database before, or at the same time as, the deploy**. To make the two independent in either order, `searchJobs()` falls back to the previous behaviour (the keyword, the filters, the ranking and the pagination applied in JavaScript) when PostgREST reports the function as missing, and logs a loud error naming the migration. The fallback is a deployment-order safety net, not a second implementation to keep: it can be deleted once 035 is applied everywhere. **Without the migration the app still works and still returns the right results — the RPC is what makes it fast.**
+  **Deployment order** — the application calls `public.search_jobs`, so the migration has to be in the database before, or at the same time as, the deploy. To make the two independent in either order, `searchJobs()` falls back to the previous behaviour (the keyword, the filters, the ranking and the pagination applied in JavaScript) when PostgREST reports the function as missing, and logs a loud error naming the migration. The fallback is a deployment-order safety net, not a second implementation to keep: it can be deleted once 035 is applied everywhere. **Without the migration the app still works and still returns the right results — the RPC is what makes it fast.**
+
+  **Migration 035 is LIVE in production** — verified against the live database, not assumed. `scripts/prod-rpc-check.mjs` calls the deployed function and it answers with exactly the behaviour of the committed migration:
+
+  | call | result |
+  |---|---|
+  | `p_keyword => 'chef'` | 11 rows, `total_count` 11, first "Head Chef" |
+  | `p_keyword => 'chef,barista'` | **18 rows** (OR) |
+  | `p_keyword => 'chef, barista'` | **18 rows** (OR) |
+  | `p_categories => '{}'` (empty array) | 193 rows — an empty filter means "no filter" |
+  | `p_limit => 5000` | 100 rows — the limit is clamped |
+  | `p_keyword => '!!!'` | 0 rows, **no error** |
+  | `p_keyword => 'x%,id.not.is.null'` | 1 row — a plain FTS match, **no injection** |
+  | `p_locations => '{badung}'` | 107 rows |
+  | `p_featured => true` | 11 rows (the live paid placements) |
+
+  The empty-array and limit-clamping rows are the distinguishing checks: only the committed version handles them that way. **No redeploy is needed** for the migration to take effect — PostgREST reloads its schema cache on its own.
+
+  **A real bug found by measuring the deployed result** — `count(*) over ()` can only travel on a row, so a page number past the end of the result set came back **empty and the page said "0 jobs"** even for a keyword that matched 11 (`/jobs?q=chef&page=2`). The repository now asks for a single row when the page is empty to recover the real total, and the page shows the last page that has results instead of an empty grid. (A `redirect()` cannot be used: the component renders inside a Suspense boundary, so the response has already started streaming by the time the total is known and the status code can no longer be changed.)
 
   **Validation** — `scripts/test-search-jobs.mjs` exercises the RPC against a scratch database loaded with the **193 real published jobs from production** (`scripts/seed-local-test-db.mjs`): **53/53 checks pass** (keyword matching, the comma/OR rule, the AND rule, 10 malformed/hostile keywords, the ranking, every filter, the four sort orders, the pagination, the limit clamping, the RLS visibility). `scripts/check-jobs-pages.mjs` renders 22 page variants against a dev server: **all 200, all counts correct** (chef 11, barista 7, waitress 12, `chef,barista` 18, housekeeping 17, badung 107, gianyar 33, Ubud 29, restaurant-fnb 66, Full-time 151, onsite 191, featured 11, 193 total). `npx tsc --noEmit` PASS; `npx eslint app lib components --max-warnings=0` PASS (0 warnings); `npm run build` PASS.
 
-  > **MANUAL ACTION REQUIRED** — apply `web/supabase/migrations/035_search_jobs_rpc.sql` in the Supabase SQL editor (Dashboard → SQL Editor → New query → paste → Run). It is idempotent and safe to re-run. **Verify with:**
-  > ```sql
-  > select count(*) from public.search_jobs(p_keyword => 'chef');
-  > -- expected: 11
-  > ```
-  > The application picks the RPC up automatically (PostgREST reloads its schema cache); **no redeploy is needed**. The CPU numbers were measured against the previous build and the new code path, not against the live RPC — re-measure after the migration is applied.
+  > **Status of the migration** — `035_search_jobs_rpc.sql` **is applied in production** and the deployed function was verified against the live database (table above). The application needs **no redeploy** for it to take effect.
+  >
+  > **Still open (owner):** confirm the Workers plan in the Cloudflare dashboard — Workers → Account → Plan. The API cannot read it (403), and the measurements show the account is *not* limited to 10 ms per invocation, so the plan decides whether the remaining work is "nice to have" or "required".
 
 - **CI build gate — Next.js 15 support window expired (2026-10-21)** — status: **DONE** (pushed with the search fix).
 

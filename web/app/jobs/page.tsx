@@ -114,15 +114,32 @@ async function JobsContent({ params }: { params: JobsSearchParams }) {
 
   // One database call returns the page of jobs AND the total number of
   // matches, so the "N jobs" count and the pager need no extra round trip.
-  const [{ jobs, total }, locations, categories, jobTypes, banners] = await Promise.all([
+  const [result, locations, categories, jobTypes, banners] = await Promise.all([
     searchJobs(filters, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
     getPublicLocations(),
     getPublicCategories(),
     getPublicJobTypes(),
     getPublicBanners("jobs_sidebar"),
   ]);
+  let { jobs, total } = result;
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  // A page number past the end of the result set (a stale or shared link)
+  // would show an empty grid. Show the last page that has results instead.
+  // (A `redirect()` cannot be used here: this component renders inside a
+  // Suspense boundary, so the response has already started streaming by the
+  // time the total is known and the status code can no longer be changed.)
+  let effectivePage = page;
+  if (jobs.length === 0 && page > 1) {
+    effectivePage = Math.min(page, totalPages);
+    const retry = await searchJobs(filters, {
+      limit: PAGE_SIZE,
+      offset: (effectivePage - 1) * PAGE_SIZE,
+    });
+    jobs = retry.jobs;
+    total = retry.total;
+  }
 
   const base = siteUrl();
   // ItemList of the freshest vacancies so search engines and AI crawlers can
@@ -148,7 +165,7 @@ async function JobsContent({ params }: { params: JobsSearchParams }) {
       <JobsView
         jobs={jobs}
         total={total}
-        page={page}
+        page={effectivePage}
         totalPages={totalPages}
         locations={locations}
         categories={categories}
