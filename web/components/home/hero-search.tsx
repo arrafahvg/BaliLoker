@@ -30,8 +30,13 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
     if (keyword) sp.set("q", keyword);
     if (loc) sp.set("location", loc);
     if (cat) sp.set("category", cat);
+    const query = sp.toString();
+    const href = query ? `/jobs?${query}` : "/jobs";
+    // Submitting the form that is already applied must not start a
+    // navigation (see lib/route-navigation.ts).
+    if (href === window.location.pathname + window.location.search) return;
     setRouteLoading(true); // programmatic push: the click listener cannot see it
-    router.push(`/jobs?${sp.toString()}`);
+    router.push(href);
   };
 
   return (

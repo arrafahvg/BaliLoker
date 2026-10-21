@@ -389,7 +389,10 @@ export function SelectDropdown<T extends string = string>({
               visibility: panelStyle ? "visible" : "hidden",
             }}
             className={cn(
-              "z-50 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white p-1 shadow-lg focus:outline-none",
+              // `z-[110]`: above the route-loading overlay (`z-[100]`), so an
+              // open dropdown stays clickable while a navigation is in
+              // flight instead of having its clicks swallowed by the scrim.
+              "z-[110] overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white p-1 shadow-lg focus:outline-none",
               contentClassName
             )}
           >

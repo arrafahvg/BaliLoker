@@ -140,6 +140,10 @@ export default function JobsView({
   const applyFilters = (next: JobFiltersState) => {
     const target = paramsFromFilters(params, next);
     const query = target.toString();
+    // Nothing changed: navigating to the URL that is already open would
+    // leave the route-loading overlay on screen (it waits for the URL to
+    // change) and it would swallow the next click.
+    if (query === params.toString()) return;
     setRouteLoading(true);
     router.push(query ? `/jobs?${query}` : "/jobs");
   };
@@ -180,8 +184,12 @@ export default function JobsView({
     if (value === "recommended") target.delete("sort");
     else target.set("sort", value);
     target.delete("page");
+    const query = target.toString();
+    // Re-picking the sort that is already active must not start a
+    // navigation (see lib/route-navigation.ts).
+    if (query === params.toString()) return;
     setRouteLoading(true);
-    router.push(`/jobs?${target.toString()}`);
+    router.push(`/jobs?${query}`);
   };
 
   const pageNumbers = buildPageList(page, totalPages);
