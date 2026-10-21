@@ -147,7 +147,7 @@
 
   **Deployed verification** — re-run against the live site: the homepage category panel is 367 → 800 of an 800px viewport with `clippedByAncestor: false`, the last option "Pertanian" is `visible: true` / `inViewport: true` and the topmost element at its coordinates is the option itself (`LI`), and a **real mouse click** selects it. On `/jobs` the location panel is 141 → 473 with the last option "Klungkung" reachable, and the click navigates to `?q=chef&location=klungkung` with the trigger then reading "Klungkung".
 
-- **Dropdown grew without bound while the page was scrolled (2026-10-21)** — status: **DONE** (implementation commit below; deployed and verified live).
+- **Dropdown grew without bound while the page was scrolled (2026-10-21)** — status: **DONE** (implementation commit `ecc2fe2`; deployed and verified live).
 
   **Objective & Implementation** — the owner reported that with the category dropdown open, scrolling the page made the list "longer and longer". The cause was in the placement logic: the panel's `maxHeight` was set to the **space available next to the trigger**, so the more the page was scrolled (the further the trigger moved above the viewport) the more room the panel was given, and it grew towards the full 1160px of content — the 32 categories.
 
@@ -166,6 +166,8 @@
   | 1200 | popup **closed** (the trigger left the viewport) | — | — | — |
 
   The height is now **constant at 260px (7 rows × 36px + 8px padding)** instead of growing towards 1160px. The same holds for the location list (9 options → 7 shown, 2 scrollable): after scrolling the panel to the bottom, "Klungkung" is `visible: true`, `inViewport: true`, the topmost element at its coordinates is the option itself, and a real click selects it. A list **shorter** than the cap is unaffected — the `/jobs` "Urutkan" dropdown has 4 options and still renders all four at 152px.
+
+  **Deployed verification** — re-run against the live site: the homepage category popup is **260px with 7 of 32 options visible** at page scroll 0, 60, 120 and 200 (unchanged), still inside the viewport, and it is closed once the trigger leaves the viewport (scroll 1200). The location popup behaves identically (260px, 7 of 9).
 
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
