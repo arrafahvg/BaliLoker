@@ -115,7 +115,7 @@
 
   **Deployed verification** — the live site returns **0 native `<select>` elements** on both pages: the homepage exposes two `role="combobox"` controls (`aria-label="Lokasi"`, `aria-label="Kategori"`) and `/jobs` exposes one (`aria-label="Lokasi"`), all with the shared pill styling and the `ChevronDown` icon.
 
-- **Dropdown options were cut off and unselectable on desktop (2026-10-21)** — status: **DONE** (implementation commit below; deployed and verified live).
+- **Dropdown options were cut off and unselectable on desktop (2026-10-21)** — status: **DONE** (implementation commit `dfe75ad`; deployed and verified live).
 
   **Objective & Implementation** — the owner reported that on desktop the **options** of the dropdown were cut off and could not be selected because they were out of reach. Measured against the live site, the cause was precise:
 
@@ -144,6 +144,8 @@
   | `/` @1280×800, category list | clipped by the hero section; last option not hit-testable (`elementFromPoint` → `null`) | `panelClippedByAncestor: false`; after scrolling, the last option is at 759–795, `lastOptionVisible: true`, hit test → `LI`, **real click selects "Pertanian"** |
   | `/jobs` @1280×800, location list | — | panel 141 → 473, last option "Klungkung" visible, **real click selects it** |
   | `/` @390×620 | — | the panel flips above the trigger, 0 → 439, fully inside the viewport; after scrolling, the last option is visible and **real click selects "Pertanian"** |
+
+  **Deployed verification** — re-run against the live site: the homepage category panel is 367 → 800 of an 800px viewport with `clippedByAncestor: false`, the last option "Pertanian" is `visible: true` / `inViewport: true` and the topmost element at its coordinates is the option itself (`LI`), and a **real mouse click** selects it. On `/jobs` the location panel is 141 → 473 with the last option "Klungkung" reachable, and the click navigates to `?q=chef&location=klungkung` with the trigger then reading "Klungkung".
 
 - **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
 
