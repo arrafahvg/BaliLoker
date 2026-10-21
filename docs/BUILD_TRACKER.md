@@ -63,7 +63,7 @@
 
   **Deployment** — the first deploy of this commit **failed in the Cloudflare deploy step, not in the build**: `opennextjs-cloudflare deploy` → "Populating remote R2 incremental cache" → `Failed to provision remote R2 bucket "balikerja-inc-cache" … 403 {"code":10042,"message":"Please enable R2 through the Cloudflare Dashboard."}`. This was **not caused by the change** — the OpenNext build and type check had already passed, the bucket exists (`wrangler r2 bucket list` lists `balikerja-inc-cache`, created 2026-10-20) and the **previous** deploy had populated the very same cache successfully 43 minutes earlier. It was a transient Cloudflare API response against the CI API token; **re-running the workflow succeeded** and the change is live. Worth knowing: **every deploy depends on that R2 cache-population step**, so a Cloudflare-side R2 hiccup blocks releases. The owner may still want to confirm R2 is enabled for the CI `CLOUDFLARE_API_TOKEN` in the dashboard (same dashboard as the Workers plan check still outstanding above).
 
-- **`/jobs` results toolbar — unified sort dropdown + count label (2026-10-21)** — status: **DONE** (implementation commit below; deployed and verified live).
+- **`/jobs` results toolbar — unified sort dropdown + count label (2026-10-21)** — status: **DONE** (implementation commit `5c19512`; deployed and verified live).
 
   **Objective & Implementation** — the results row read "7 lowongan ditemukan" on the left and a bare "Urutkan:" label floating next to a **native `<select>`** on the right, so the control looked like two unrelated pieces. The owner asked for a polished, self-contained toolbar.
 
