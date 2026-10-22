@@ -1,6 +1,6 @@
 # BaliKerja Build Tracker
 
-- **Moderation queue — the admin now sees the real listing, in the real formatting (2026-10-22)** — status: **DONE** (implementation commit below; deployed to **staging** for the owner's test, promoted to `main` afterwards).
+- **Moderation queue — the admin now sees the real listing, in the real formatting (2026-10-22)** — status: **DONE** (implementation commit `e370b7e`; deployed to **staging** for the owner's test, then promoted to `main` — production deploy `6f1f3a0e`, GitHub Actions run `39732353728`, both **success**).
 
   **Objective** — the owner reported (with a screenshot of the `/admin` moderation queue) that the admin could not see the job description "with the same formatting that the user fills in on the job creation form", and could not see "in detail how it looks like".
 
