@@ -2894,8 +2894,15 @@ export async function saveAdminJobAction(
 
   revalidateJobPaths(job.slug);
   revalidatePath(`/admin/jobs/${id}`);
+  // A job awaiting review keeps its status when it is saved (not published),
+  // so the moderation queue must be re-rendered to show the corrected fields.
+  if (job.status === "PENDING_REVIEW") revalidatePath("/admin");
   return {
-    success: publish ? "Job published — it is now live on the public site." : "Draft saved.",
+    success: publish
+      ? "Job published — it is now live on the public site."
+      : job.status === "PENDING_REVIEW"
+        ? "Changes saved — the job is still waiting for review."
+        : "Draft saved.",
     slug: job.slug,
     published: publish,
   };

@@ -76,10 +76,12 @@ export function stripHtml(html: string, maxLength = 0): string {
  * True when a stored description is rich HTML produced by the admin editor.
  * Events saved before rich editing hold plain text (with newlines) and must keep
  * rendering with `whitespace-pre-line`, exactly like job descriptions.
+ *
+ * The detection itself lives in the shared `lib/rich-text-view` module so the
+ * job description and the event content can never disagree about what counts
+ * as rich text.
  */
-export function isRichHtml(value: string): boolean {
-  return /<[a-z][\s>]/i.test(String(value ?? ""));
-}
+export { isRichHtml } from "@/lib/rich-text-view";
 
 /**
  * Parses a `YYYY-MM-DD` string into calendar parts without going through

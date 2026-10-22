@@ -13,8 +13,14 @@ import FloatingInstagramCTA from "./layout/floating-instagram-cta";
 /**
  * Detects whether the current route is part of the admin section.
  * Admin pages render without the main site chrome (header/footer/bottom-nav).
+ *
+ * EXCEPTION — the moderation preview (`/admin/jobs/<id>/preview`): it renders
+ * the PUBLIC job page so the moderator sees exactly what a seeker will see,
+ * header, footer and all. It is still an admin-only route (guarded by its own
+ * server-side check), it just borrows the public layout.
  */
 function isAdminRoute(pathname: string): boolean {
+  if (/^\/admin\/jobs\/[^/]+\/preview\/?$/.test(pathname)) return false;
   return pathname.startsWith("/admin");
 }
 
