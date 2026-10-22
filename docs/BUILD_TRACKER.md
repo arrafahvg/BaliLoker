@@ -1,5 +1,25 @@
 # BaliKerja Build Tracker
 
+- **Admin event form still overflowed after a poster upload (2026-10-22)** — status: **DONE** (implementation commit `a72e6d3`; deployed).
+
+  **Objective** — the 2026-10-21 fix (commit `b88a7d5`) capped the poster URL text, but the form on `/admin/events/new` still overflowed to the right on mobile once a poster was uploaded. The earlier fix addressed the *symptom* (the URL text) but not the *cause*.
+
+  **Cause — the form root is a `<fieldset>`.** The UA stylesheet sets `min-inline-size: min-content` on `fieldset`, so the form root grew to the **min-content width of its content** — which, with a long unbreakable storage URL inside, was 1013px. `max-w-4xl` and `w-full` on the wrappers below could not constrain it, because the fieldset's own minimum size won. Rendering the **real** `EventForm` (it takes `initialEvent` as a prop, so the auth guard is bypassed) inside the **real** `AdminDashboardLayout` in a throwaway route and measuring in headless Edge at 390px showed the whole form was inflated — including the *first* card, which has no poster at all:
+
+  | measurement | before | after |
+  |---|---|---|
+  | viewport | 390 | 390 |
+  | card width | **1081** | **358** (right edge 374) |
+  | `body.scrollWidth` | **1097** | **390** |
+  | elements past the viewport | **88** | **0** |
+  | URL `<p>` width / truncated | — | 290 / yes |
+
+  The first offender reported by the DOM sweep was `FIELDSET.space-y-6`, which is what pointed at the real cause.
+
+  **Fix** — `min-w-0` on the `<fieldset>` (overrides the UA `min-inline-size: min-content`), so the form root is now constrained by its parent and the cards size to the container. `.richtext-area` additionally got `overflow-wrap: anywhere; word-break: break-word`, so a long URL pasted into the description cannot stretch the editor (and with it the form) past the viewport. The `event-form.tsx` `<fieldset>` is the only one in the codebase.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0 components/admin/events/event-form.tsx` PASS (0 warnings); `npm run build` PASS. Measured with the real `EventForm` + real admin shell at **320px, 390px and 1280px**: `body.scrollWidth` equals the viewport and **0** elements past the viewport at every width, both before and after scrolling to the poster section. Verified with a real 1920×1080 poster (scales to the column width, `imgRight` 270 at 320px) and with a long pasted URL in the description. The throwaway probe route and its fixture image were removed, and the stale `.next/types` entries cleared.
+
 - **Admin event poster field overflowed the viewport (2026-10-21)** — status: **DONE** (implementation commit `b88a7d5`; deployed).
 
   **Objective & Implementation** — on `/admin/events/new` the form overflowed once a poster had been uploaded: the storage URL ran off the right edge and the whole form was pushed past the viewport. The admin area needs auth, so the markup was replicated in a throwaway page with the **exact** wrapper chain (`container-page` → `mx-auto max-w-4xl` → card → poster row) and measured in headless Edge at a 390px viewport:
