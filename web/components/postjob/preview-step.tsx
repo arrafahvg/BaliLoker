@@ -6,7 +6,7 @@ import { formatIDR } from "@/data/seed";
 import { resolvePackagePricing } from "@/lib/package-promo";
 import { CheckToggle } from "./form-fields";
 import { allTitles, parseExtraTitles, titlesLabel } from "@/lib/job-titles";
-import { RichHtml } from "@/components/ui/rich-html";
+import { RichContent } from "@/components/ui/rich-content";
 import type { PostForm } from "./post-job-view";
 import type { SetFn } from "./job-info-step";
 import type { Package } from "@/types";
@@ -59,7 +59,7 @@ export default function PreviewStep({
         {form.description && (
           <div className="mt-4 border-t border-border pt-4">
             <p className="mb-1 text-xs text-muted-foreground">{t("job_description")}</p>
-            <RichHtml html={form.description} />
+            <RichContent html={form.description} />
           </div>
         )}
       </div>

@@ -80,16 +80,23 @@ const formatDate = (value: string | null) =>
   value ? new Date(value).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
 /**
- * Review + edit + publish form for one imported DRAFT job (`/admin/jobs/[id]`).
+ * Review + edit form for one job (`/admin/jobs/[id]`).
  *
  * The form submits the whole job as a JSON payload to `saveAdminJobAction`, which
  * re-validates server-side (same boundary as /admin/jobs/new): "Save draft" keeps
  * the job a draft, "Save & publish" stamps the publication window from the
  * selected package. Non-draft jobs render read-only.
+ *
+ * It is also the escape hatch for a job awaiting review: a moderator can fix
+ * the description (or any other field) in the SAME rich editor the employer
+ * used, save it — the job stays in the moderation queue — and then approve it
+ * from the queue.
  */
 export default function JobReviewForm({ job, categories, jobTypes, locations, packages }: Props) {
   const router = useRouter();
   const editable = true;
+  /** A job that is waiting for review — the moderator may correct it here. */
+  const pendingReview = job.status === "PENDING_REVIEW";
 
   const [f, setF] = useState({
     title: job.title,
@@ -197,14 +204,36 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
 
   return (
     <>
-      <PageHeader title={job.status === "DRAFT" ? "Review draft job" : "Edit job"} subtitle={`${job.title} — ${job.company}`}>
+      <PageHeader
+        title={pendingReview ? "Review job" : job.status === "DRAFT" ? "Review draft job" : "Edit job"}
+        subtitle={`${job.title} — ${job.company}`}
+      >
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/admin/jobs?status=DRAFT"
-            className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
-          >
-            ← Back to drafts
-          </Link>
+          {pendingReview ? (
+            <>
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
+              >
+                ← Back to moderation queue
+              </Link>
+              <Link
+                href={`/admin/jobs/${job.id}/preview`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
+              >
+                Preview as a seeker <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+            </>
+          ) : (
+            <Link
+              href="/admin/jobs?status=DRAFT"
+              className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
+            >
+              ← Back to drafts
+            </Link>
+          )}
           <Link
             href="/admin/jobs"
             className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
@@ -233,6 +262,14 @@ export default function JobReviewForm({ job, categories, jobTypes, locations, pa
             </Link>
           )}
         </div>
+
+        {pendingReview && (
+          <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+            This job is waiting for review. You can correct any field here (the description uses the same rich-text
+            editor as the posting form) and save — the job stays in the moderation queue, where you can approve it
+            afterwards.
+          </div>
+        )}
 
         {!editable && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">

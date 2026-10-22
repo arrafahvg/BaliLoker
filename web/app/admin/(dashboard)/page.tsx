@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import AdminView from "@/components/admin/admin-view";
 import AdminDashboardLayout from "./admin-shell";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { can, getAdmin } from "@/lib/admin-auth";
 
 export const metadata: Metadata = {
   title: "Admin — BaliKerja",
@@ -9,9 +10,12 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
+  // The moderation card shows the WHOLE listing (spec, apply methods and every
+  // text section) so the moderator reviews exactly what a seeker will see —
+  // see §29. The columns below are the ones the public job page renders.
   const { data, error } = await supabaseAdmin
     .from("jobs")
-    .select("id, title, company_name, description, area, salary_min, salary_max, job_categories(name), job_locations(name), job_packages(code), job_submissions!job_submissions_job_id_fkey(contact_name, contact_email, contact_phone, payments(paid_at, status, amount_idr))")
+    .select("id, slug, title, extra_titles, company_name, company_logo_url, poster_url, description, responsibilities, requirements, benefits, skills, languages, salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area, apply_whatsapp, apply_email, apply_url, apply_web, job_categories(slug, name), job_types(name), job_locations(slug, name), job_packages(code, tier), job_submissions!job_submissions_job_id_fkey(contact_name, contact_email, contact_phone, payments(paid_at, status, amount_idr))")
     .eq("status", "PENDING_REVIEW")
     .order("updated_at", { ascending: true });
   if (error) throw new Error("MODERATION_QUEUE_FAILED: " + error.message);
@@ -33,6 +37,7 @@ export default async function AdminPage() {
   const pendingJobs = (data ?? []).map((job) => {
     const category = Array.isArray(job.job_categories) ? job.job_categories[0] : job.job_categories;
     const location = Array.isArray(job.job_locations) ? job.job_locations[0] : job.job_locations;
+    const jobType = Array.isArray(job.job_types) ? job.job_types[0] : job.job_types;
     const pkg = Array.isArray(job.job_packages) ? job.job_packages[0] : job.job_packages;
     const submission = Array.isArray(job.job_submissions) ? job.job_submissions[0] : job.job_submissions;
     const payments = submission && Array.isArray(submission.payments) ? submission.payments : [];
@@ -54,11 +59,42 @@ export default async function AdminPage() {
       description: job.description ?? "",
       riskFlags,
       isHighRisk,
+      /* The rest of the listing — everything the public job page shows. The
+         moderation card renders it so the moderator approves what a seeker
+         will actually read, not just a summary. */
+      slug: job.slug,
+      type: jobType?.name ?? "",
+      logo: job.company_logo_url ?? "",
+      posterUrl: job.poster_url ?? "",
+      salaryMin: job.salary_min ?? null,
+      salaryMax: job.salary_max ?? null,
+      salaryVisible: job.salary_visible !== false,
+      experience: job.experience ?? "",
+      education: job.education ?? "",
+      positions: Number(job.positions ?? 1) || 1,
+      workMode: job.work_mode ?? "onsite",
+      deadline: job.deadline ?? "",
+      responsibilities: job.responsibilities ?? [],
+      requirements: job.requirements ?? [],
+      benefits: job.benefits ?? [],
+      skills: job.skills ?? [],
+      languages: job.languages ?? [],
+      applyWhatsapp: job.apply_whatsapp ?? "",
+      applyEmail: job.apply_email ?? "",
+      applyUrl: job.apply_url ?? "",
+      applyWeb: job.apply_web === true,
     };
   });
+
+  // Editing a job needs the "jobs" capability; a MODERATOR may review and
+  // approve but must not open the full edit form. The moderation card hides
+  // the "Review & edit details" link for those admins.
+  const admin = await getAdmin();
+  const canEditJobDetails = admin ? can(admin.role, "jobs") : false;
+
   return (
     <AdminDashboardLayout>
-      <AdminView pendingJobs={pendingJobs} />
+      <AdminView pendingJobs={pendingJobs} canEditJobDetails={canEditJobDetails} />
     </AdminDashboardLayout>
   );
 }

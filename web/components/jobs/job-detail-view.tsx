@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import JobCard from "./job-card";
 import ReportJob from "./report-job";
 import ApplyWebDialog from "./apply-web-dialog";
-import { RichHtml } from "@/components/ui/rich-html";
+import { RichContent } from "@/components/ui/rich-content";
 import { formatPostedTime, companySlug } from "@/lib/utils";
 import { copyText } from "@/lib/short-link";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
@@ -102,10 +102,20 @@ export default function JobDetailView({
   job,
   relatedJobs,
   closed = false,
+  preview = false,
 }: {
   job: Job;
   relatedJobs: Job[];
   closed?: boolean;
+  /**
+   * Admin preview of a job that is not published yet.
+   *
+   * The page is rendered with the PUBLIC layout (same components, same CSS) so
+   * the moderator sees exactly what a seeker will see — but every action that
+   * would touch a live listing is disabled: applying, reporting, sharing and
+   * the related-jobs block.
+   */
+  preview?: boolean;
 }) {
   const { t, lang } = useLang();
   const [applyOpen, setApplyOpen] = useState(false);
@@ -250,11 +260,7 @@ const handleShare = async () => {
               <div className="mt-6 space-y-6">
                 <div>
                   <h2 className="mb-2 font-heading text-lg font-bold text-foreground">{t("job_description")}</h2>
-                  {/<[a-z][\s>]/i.test(job.description) ? (
-                    <RichHtml html={job.description} />
-                  ) : (
-                    <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">{job.description}</p>
-                  )}
+                  <RichContent html={job.description} />
                 </div>
                 <Section title={t("responsibilities")}>{job.responsibilities}</Section>
                 <Section title={t("requirements")}>{job.requirements}</Section>
@@ -265,13 +271,21 @@ const handleShare = async () => {
             </div>
 
             <div className="mt-6 flex items-center justify-between border-t border-border pt-5">
-              <ReportJob job={job} />
-              <button
-                onClick={handleShare}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary"
-              >
-                <Share2 className="h-4 w-4" /> {t("share")}
-              </button>
+              {preview ? (
+                <p className="text-sm text-muted-foreground">
+                  Reporting and sharing are disabled while the job is still awaiting review.
+                </p>
+              ) : (
+                <>
+                  <ReportJob job={job} />
+                  <button
+                    onClick={handleShare}
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary"
+                  >
+                    <Share2 className="h-4 w-4" /> {t("share")}
+                  </button>
+                </>
+              )}
             </div>
 
             {/* Mobile-only inline Apply CTA — placed directly in the page
@@ -283,6 +297,10 @@ const handleShare = async () => {
                 <Button disabled className="w-full bg-amber-500 text-white">
                   {t("job_closed")}
                 </Button>
+              ) : preview ? (
+                <p className="text-sm text-muted-foreground">
+                  Applying is disabled in preview mode — this job is not published yet.
+                </p>
               ) : (
                 <>
                   <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
@@ -331,36 +349,47 @@ const handleShare = async () => {
               {/* Apply buttons live in the inline mobile CTA below the spec card
                   (<md); on sm+ screens this sidebar box takes over. */}
               <div className="hidden md:block">
-                <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{t("choose_apply")}</p>
-                <div className="mt-4 space-y-2.5">
-                {applyWeb && (
-                  <Button className="w-full" onClick={() => setApplyOpen(true)}>
-                    <FileText className="h-4 w-4" /> {t("apply_via_web")}
-                  </Button>
+                {preview ? (
+                  <>
+                    <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Applying is disabled in preview mode — this job is not published yet.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="font-heading text-base font-bold">{t("apply_now")}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">{t("choose_apply")}</p>
+                    <div className="mt-4 space-y-2.5">
+                    {applyWeb && (
+                      <Button className="w-full" onClick={() => setApplyOpen(true)}>
+                        <FileText className="h-4 w-4" /> {t("apply_via_web")}
+                      </Button>
+                    )}
+                    {wa && (
+                      <Button asChild className="w-full bg-[#25D366] text-white hover:bg-[#1da851]">
+                        <a href={wa} target="_blank" rel="noopener noreferrer">
+                          <MessageCircle className="h-4 w-4" /> WhatsApp
+                        </a>
+                      </Button>
+                    )}
+                    {mailLink && (
+                      <Button asChild variant="outline" className="w-full">
+                        <a href={mailLink}>
+                          <Mail className="h-4 w-4" /> Email
+                        </a>
+                      </Button>
+                    )}
+                    {urlLink && (
+                      <Button asChild variant="outline" className="w-full">
+                        <a href={urlLink} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink className="h-4 w-4" /> {t("apply_via_external")}
+                        </a>
+                      </Button>
+                    )}
+                    </div>
+                  </>
                 )}
-                {wa && (
-                  <Button asChild className="w-full bg-[#25D366] text-white hover:bg-[#1da851]">
-                    <a href={wa} target="_blank" rel="noopener noreferrer">
-                      <MessageCircle className="h-4 w-4" /> WhatsApp
-                    </a>
-                  </Button>
-                )}
-                {mailLink && (
-                  <Button asChild variant="outline" className="w-full">
-                    <a href={mailLink}>
-                      <Mail className="h-4 w-4" /> Email
-                    </a>
-                  </Button>
-                )}
-                {urlLink && (
-                  <Button asChild variant="outline" className="w-full">
-                    <a href={urlLink} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="h-4 w-4" /> {t("apply_via_external")}
-                    </a>
-                  </Button>
-                )}
-                </div>
               </div>
               <div className="mt-4 rounded-xl bg-secondary/60 p-3 text-xs text-muted-foreground">
                 {job.deadline ? (
@@ -379,7 +408,7 @@ const handleShare = async () => {
           </aside>
         </div>
 
-        {related.length > 0 && (
+        {related.length > 0 && !preview && (
           <div className="mt-14">
             <h2 className="mb-5 font-heading text-xl font-bold sm:text-2xl">{t("related_jobs")}</h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -391,7 +420,9 @@ const handleShare = async () => {
         )}
       </div>
 
-      <ApplyWebDialog jobSlug={job.slug} jobTitle={job.title} open={applyOpen} onOpenChange={setApplyOpen} />
+      {!preview && (
+        <ApplyWebDialog jobSlug={job.slug} jobTitle={job.title} open={applyOpen} onOpenChange={setApplyOpen} />
+      )}
 
       {/* Poster lightbox — full-size view of the uploaded poster. */}
       {posterUrl && (
