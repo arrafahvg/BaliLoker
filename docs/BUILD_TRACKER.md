@@ -1,5 +1,28 @@
 # BaliKerja Build Tracker
 
+- **R2 incremental-cache bucket — a 30-day expiry rule so the cache can never grow without bound (2026-10-22)** — status: **DONE** (bucket configuration change; no code, no deploy, no migration).
+
+  **Objective** — the `balikerja-inc-cache` R2 bucket holds the OpenNext incremental cache under `incremental-cache/`. Nothing in the platform ever deleted those objects: the only lifecycle rule was Cloudflare's default *"abort incomplete multipart uploads"* rule, the daily cron (`lib/cache/purge.ts`) only cleans the **Supabase** tables, and `revalidatePath()` overwrites a key rather than deleting it. So every deploy left a whole `incremental-cache/<buildId>/` folder behind forever.
+
+  **Measured before the change** — 600 objects / 7.84 MB across 2 build-id folders (the bucket's own counters reported 264 objects / 7.61 MB, i.e. the object count lags the listing). Deploy frequency is 5–14/day during active development, ~1–2/week once stable. R2's **hard** limit is *"data storage per bucket: unlimited"*; the 10 GB is the **free-tier allowance** — past it the bucket is billed ($0.015/GB-month), never blocked. So the risk was never a broken site, only an unnoticed invoice and a bucket full of orphans.
+
+  **Change** — one command, on the live bucket:
+  ```bash
+  npx wrangler r2 bucket lifecycle add balikerja-inc-cache purge-incremental-cache incremental-cache/ --expire-days 30
+  ```
+  Verified with `wrangler r2 bucket lifecycle list`: the new rule is **enabled**, scoped to the prefix `incremental-cache/`, action *"Expire objects after 30 days"*, and Cloudflare's default multipart-abort rule is untouched.
+
+  **Why 30 days and not shorter** — this project has a documented history of `exceededCpu` (error 1102) on the free Workers plan, so a short expiry that deletes the **current** build's hot cache (`/`, `/jobs`) would force re-renders and risk exactly that. 30 days guarantees the live build's cache is never touched: every deploy starts a fresh `<buildId>` folder, so objects from the build in production are always far younger than the threshold. Only genuinely abandoned build folders age out.
+
+  **Safety verification (measured, not assumed)**
+  - **Nothing is near the threshold**: the oldest object in the bucket is **0.67 days** old, the newest **0.52 days**; **0 objects** are at or over the 30-day line and **0** are within 5 days of it — the rule deletes **nothing today**.
+  - **Orphan folders are never read anyway**: the key format is `incremental-cache/<buildId>/<sha256>.<type>` and the app only ever reads the *current* build id, so a folder from a previous deploy is unreachable. Deleting it cannot change what any visitor sees.
+  - **No data loss**: R2 is a pure cache; the truth is Supabase. A missing entry is a cache **miss**, so the Worker simply re-renders the page and re-caches it — the visitor sees the same content, marginally slower on that one request.
+  - **Site health after the change**: `/jobs` → **10/10 HTTP 200** (1.0–2.7 s), `/` → 200, `/pricing` → 200, `/categories` → 200; `wrangler tail --status error` across 7 live page loads produced **no error lines at all** (no 1102, no `exceededCpu`).
+  - **Cost**: deletes are Class A operations (1 M/month free); at the current rate that is ~11 k/month. Storage stays far inside the 10 GB free tier.
+
+  **Undo** (if ever needed): `npx wrangler r2 bucket lifecycle remove balikerja-inc-cache --id <RULE_ID>`.
+
 - **Moderation queue — the admin now sees the real listing, in the real formatting (2026-10-22)** — status: **DONE** (implementation commit `e370b7e`; deployed to **staging** for the owner's test, then promoted to `main` — production deploy `6f1f3a0e`, GitHub Actions run `39732353728`, both **success**).
 
   **Objective** — the owner reported (with a screenshot of the `/admin` moderation queue) that the admin could not see the job description "with the same formatting that the user fills in on the job creation form", and could not see "in detail how it looks like".
