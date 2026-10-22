@@ -1,5 +1,33 @@
 # BaliKerja Build Tracker
 
+- **Moderation queue — the admin now sees the real listing, in the real formatting (2026-10-22)** — status: **DONE** (implementation commit `7a80906`; deployed to **staging**, pending promotion to `main`).
+
+  **Objective** — the owner reported (with a screenshot of the `/admin` moderation queue) that the admin could not see the job description "with the same formatting that the user fills in on the job creation form", and could not see "in detail how it looks like".
+
+  **Cause 1 — three different rules for one description.** The same stored description was rendered by three components, each with its own idea of "is this rich text?":
+
+  | surface | before | result |
+  |---|---|---|
+  | public job page (`job-detail-view.tsx`) | rich → `RichHtml`, plain → `<p className="whitespace-pre-line">` | correct |
+  | employer preview step (`preview-step.tsx`) | **always** `RichHtml` | plain text lost its line breaks |
+  | admin moderation card (`admin-view.tsx`) | **always** `RichHtml` | plain text lost its line breaks |
+
+  A description saved as plain text (no `<p>`/`<ul>` tags — which is what a single-paragraph entry produces) was therefore rendered as HTML on the two admin/employer surfaces, where the browser **collapses every newline into a space**, while the public page kept the line breaks. Verified against the owner's own staging job (`Test Moderation View`, id `2c59f712…`): the stored value is `"Test only for Moderation View by Vega on Staging"` with **no markup** → `isRichHtml = false` → the public page used the `whitespace-pre-line` branch and the moderation card used the HTML branch. Same input, two renderings.
+
+  **Cause 2 — the admin never received the rest of the listing.** The moderation query (`app/admin/(dashboard)/page.tsx`) selected only `id, title, company_name, description, area, salary_min, salary_max` plus taxonomy and payment data. Responsibilities, requirements, benefits, skills, languages, job type, work mode, positions, deadline, experience, education, the apply methods, the logo and the poster were **never fetched**, so the card could not show them — and spec §29 asks the moderator to judge the whole ad.
+
+  **Cause 3 — no way to see the real page.** `/jobs/[slug]` serves only `PUBLISHED`/`EXPIRED` rows, so a pending job 404s publicly; the moderation card had no preview and no link to the admin edit screen.
+
+  **Fix**
+
+  1. **One renderer, used everywhere** — new `web/components/ui/rich-content.tsx` (`<RichContent html>`) holds the single rich-vs-plain decision; new client-safe `web/lib/rich-text-view.ts` owns the `isRichHtml` detection (moved out of `lib/events/format.ts`, which now re-exports it, and out of the server-only `lib/rich-text.ts` that client components could not import). Used by the public job page, the employer preview step, the moderation card and the admin preview page. The plain-text branch keeps `whitespace-pre-line`, so line breaks survive everywhere.
+  2. **The moderation card shows the whole listing** — the query now selects every field the public page renders; the card gained a spec grid (type, salary, positions, work mode, experience, education, deadline, category, location), a collapsible "Listing details" block (responsibilities / requirements / benefits / skills / languages) and a "How to apply" block (WhatsApp / email / external link / web apply, plus an explicit warning when there is **no** apply method — such a job cannot be published).
+  3. **A full-page preview of the pending job** — new `/admin/jobs/[id]/preview`, guarded by `requireAdmin("moderation")` and `noindex`. It renders the **real public `JobDetailView`** with the public site chrome (header/footer), so the moderator sees exactly what a seeker will see; `providers.tsx` borrows the public layout for that one path. A new `preview` prop on `JobDetailView` disables applying, reporting, sharing, the web-apply dialog and the related-jobs block, and the page carries a "PREVIEW — not published yet" banner. The row is read with the service role (`web/lib/repositories/admin-job-preview.ts`) because the public RLS policies hide an unpublished job; the row → `Job` mapping reuses the public `toPublicJob()`, so the preview cannot drift from the live page.
+  4. **An escape hatch to correct the content** — the moderation card links to `/admin/jobs/[id]`, the same screen that already had the identical `RichTextEditor`. That screen now understands a `PENDING_REVIEW` job (title "Review job", a "← Back to moderation queue" link, a preview link and a note that saving keeps the job in the queue); `saveAdminJobAction` already allowed saving a non-draft job without publishing it, and its success message + `/admin` revalidation were corrected accordingly. The link is hidden for admins without the `jobs` capability (a MODERATOR may review and approve but must not open the full edit form).
+  5. **The salary is always visible to the moderator** — the card shows the real range plus "(hidden from seekers)" when `salary_visible` is off, because a suspiciously high salary is a risk signal the moderator must judge.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all 12 touched/added files PASS (0 warnings); `npm run build` PASS on **both** the `main` codebase and the `staging` codebase (the new route appears in `.next/app-path-routes-manifest.json` as `/admin/jobs/[id]/preview` in both). Verified **live against the staging database** with the owner's own pending job through a throwaway probe route (since removed): the raw stored value is plain text, `isRichHtml = false`, the shared renderer emits `<p class="richtext-content whitespace-pre-line">` (identical to the public page's plain-text branch), the rich-HTML case still renders `<strong>`/`<ul>`/`<a>` intact, the admin guard redirects an anonymous request on the preview route to `/admin/login`, and the moderation card renders the new spec grid, "Listing details" block, "How to apply" block, "Preview as a seeker" and "Review & edit details" links (headless-Edge screenshot at 1100 px). No new dependency, no migration, no new API route.
+
 - **Main page Hero Section CV CTA banner (2026-10-19)** — status: **DONE**.
 
   **Objective & Implementation**:
