@@ -522,10 +522,10 @@ export default function EventForm({ initialEvent }: EventFormProps) {
                 <img
                   src={posterUrl}
                   alt="Poster preview"
-                  className="h-44 w-auto rounded-lg object-contain border border-border bg-black/10"
+                  className="h-44 w-auto max-w-full rounded-lg object-contain border border-border bg-black/10"
                 />
-                <div className="space-y-2 flex-1 min-w-0">
-                  <p className="text-xs font-medium text-foreground truncate">{posterUrl}</p>
+                <div className="w-full min-w-0 flex-1 space-y-2 sm:w-auto">
+                  <p className="truncate text-xs font-medium text-foreground">{posterUrl}</p>
                   <Button
                     type="button"
                     variant="destructive"
