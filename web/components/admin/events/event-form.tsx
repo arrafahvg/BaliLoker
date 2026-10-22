@@ -269,7 +269,14 @@ export default function EventForm({ initialEvent }: EventFormProps) {
       <form onSubmit={handleSubmit} className="space-y-6" aria-busy={busy}>
         {/* One fieldset disables every control (and the submit button) while the
             save is in flight, so the form cannot be submitted twice. */}
-        <fieldset disabled={busy} className={busy ? "space-y-6 opacity-60" : "space-y-6"}>
+        <fieldset
+          disabled={busy}
+          className={
+            busy
+              ? "min-w-0 space-y-6 opacity-60"
+              : "min-w-0 space-y-6"
+          }
+        >
         {/* Basic Info Card */}
         <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-4 shadow-sm">
           <h2 className="font-heading text-base font-semibold text-foreground border-b border-border pb-3">
