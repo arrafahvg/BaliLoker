@@ -1,5 +1,26 @@
 # BaliKerja Build Tracker
 
+- **Admin event poster field overflowed the viewport (2026-10-21)** — status: **DONE** (implementation commit `b88a7d5`; deployed).
+
+  **Objective & Implementation** — on `/admin/events/new` the form overflowed once a poster had been uploaded: the storage URL ran off the right edge and the whole form was pushed past the viewport. The admin area needs auth, so the markup was replicated in a throwaway page with the **exact** wrapper chain (`container-page` → `mx-auto max-w-4xl` → card → poster row) and measured in headless Edge at a 390px viewport:
+
+  | measurement | before | after |
+  |---|---|---|
+  | viewport | 390 | 390 |
+  | card | 358 (right edge 374) | 358 (right edge 374) |
+  | text column | **663** | **290** |
+  | URL `<p>` right edge | **713** | 340 |
+  | `body.scrollWidth` | **713** | **390** |
+  | elements past the viewport | **2** | **0** |
+
+  **Cause** — the poster row is `flex flex-col sm:flex-row items-start`, and in a **column** flex container `align-items: flex-start` sizes the item to its **max-content** width, which for the unbreakable storage URL is 663px. `min-w-0` does not help there: it only overrides the automatic minimum size on the **main axis of a row** container, so the `truncate` on the URL had nothing to truncate against and the row grew until it dragged the whole document 323px past the viewport.
+
+  **Fix** — the text column is now `w-full min-w-0 flex-1 sm:w-auto`: on mobile it is capped at the card's content width and the URL ellipsises ("https://…/storag…"), and from `sm` up the existing flex behaviour is unchanged. The poster `<img>` also got `max-w-full`, so a wide poster cannot overflow either.
+
+  This is the same class of bug as the `/jobs/[slug]` mobile overflow fixed on 2026-09-20 (a replaced element / unbreakable string inflating a flex or grid track). The admin **event** form was the only place left: the shared `postjob/image-upload.tsx` control shows a preview thumbnail rather than the URL text, so it never had the problem.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on the changed file PASS (0 warnings); `npm run build` PASS (the throwaway probe route was removed again and the stale `.next/types` entries for it were cleared). Measured after the fix on the same 390px viewport: `body.scrollWidth` 390, **0** elements past the viewport, and the URL renders with an ellipsis; at 1280px the desktop layout is unchanged (0 elements past the viewport).
+
 - **Cloudflare CPU: what the 1102/503 failures actually are (2026-10-21)** — status: **DONE** (measured with `wrangler tail` against the deployed Worker).
 
   **Finding — the per-invocation limit is NOT 10 ms.** The 1102s are **not** a single request exceeding a 10 ms ceiling. The evidence, all from `wrangler tail` on the live Worker:
