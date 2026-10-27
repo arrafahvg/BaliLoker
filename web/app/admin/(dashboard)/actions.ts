@@ -2511,6 +2511,14 @@ export async function updateSettingsAction(_: SettingsResult, formData: FormData
       const err = await upsertAndAudit("cms_settings", key, value, "CMS_SETTING_UPDATE");
       if (err) return { error: `Failed to save ${label}: ${err}` };
     }
+
+    // Moderation notification email (writes system_settings)
+    const modEmail = String(formData.get("moderation_notification_email") ?? "").trim();
+    if (modEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(modEmail)) {
+      return { error: "Moderation notification email must be a valid email address." };
+    }
+    const err = await upsertAndAudit("system_settings", "moderation_notification_email", modEmail, "SYSTEM_SETTING_UPDATE");
+    if (err) return { error: `Failed to save moderation notification email: ${err}` };
   } else if (section === "branding") {
     const fields: [string, string][] = [
       ["site_logo_url", "Site logo URL"],

@@ -17,6 +17,7 @@ import { buildEmail, type TemplateVars } from "@/lib/email/templates";
 const MANAGE_LINK_KEY = "job_manage_link";
 const JOB_REJECTED_KEY = "job_rejected";
 const JOB_CHANGES_KEY = "job_changes_requested";
+const JOB_MODERATION_NOTIFY_KEY = "job_moderation_notify";
 
 export type ManageLinkSendStatus = "SENT" | "FAILED" | "SKIPPED" | "QUEUED";
 
@@ -46,6 +47,26 @@ interface ManageLinkPayload {
   job_title: string;
   manage_url: string;
   contact_name: string;
+}
+
+interface ModerationNotificationPayload {
+  job_id: string;
+  job_title: string;
+  company_name: string;
+  job_location: string;
+  moderation_url: string;
+}
+
+/** Render the moderation-notification email from its payload vars. */
+function renderModerationNotificationEmail(payload: ModerationNotificationPayload) {
+  const vars: TemplateVars = {
+    job_title: payload.job_title,
+    company_name: payload.company_name || "—",
+    job_location: payload.job_location || "—",
+    moderation_url: payload.moderation_url,
+    site_name: "BaliKerja",
+  };
+  return buildEmail(JOB_MODERATION_NOTIFY_KEY, "id", vars);
 }
 
 /** Render the manage-link email from its payload vars. */
@@ -163,6 +184,134 @@ export async function sendManageLinkEmail(jobId: string): Promise<ManageLinkSend
   } catch (err) {
     const error = err instanceof Error ? err.message : "UNKNOWN_ERROR";
     console.error("MANAGE_LINK_EMAIL_FAILED:", error);
+    return { status: "FAILED", error };
+  }
+}
+
+/* ── Job moderation notification (§37) ────────────────────────────────────── */
+
+export type ModerationNotifySendStatus = "SENT" | "FAILED" | "SKIPPED" | "QUEUED";
+
+export interface ModerationNotifySendResult {
+  status: ModerationNotifySendStatus;
+  notificationId?: string;
+  error?: string;
+}
+
+/**
+ * Notify the admin (admin@bali-kerja.com) that a paid job-post payment has
+ * settled and the job entered the moderation queue (PENDING_REVIEW).
+ * Includes a direct link to /admin/moderation so the admin can approve it right away.
+ *
+ * Deduped: one moderation-notify email per job. Never throws.
+ */
+export async function sendModerationNotificationEmail(
+  jobId: string,
+): Promise<ModerationNotifySendResult> {
+  try {
+    const { data: job } = await supabaseAdmin
+      .from("jobs")
+      .select("id, title, company_name")
+      .eq("id", jobId)
+      .maybeSingle();
+    if (!job) return { status: "SKIPPED", error: "JOB_NOT_FOUND" };
+
+    const { data: submission } = await supabaseAdmin
+      .from("job_submissions")
+      .select("contact_name, area")
+      .eq("job_id", jobId)
+      .maybeSingle();
+    if (!submission) return { status: "SKIPPED", error: "NO_SUBMISSION" };
+
+    const { data: setting } = await supabaseAdmin
+      .from("system_settings")
+      .select("value")
+      .eq("key", "moderation_notification_email")
+      .maybeSingle();
+    const recipient = (setting?.value as string) ?? "admin@bali-kerja.com";
+
+    // Dedupe: one moderation-notify email per job.
+    const { data: existing } = await supabaseAdmin
+      .from("notifications")
+      .select("id, status")
+      .eq("template_key", JOB_MODERATION_NOTIFY_KEY)
+      .eq("recipient", recipient)
+      .eq("payload->>job_id", jobId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (existing?.status === "SENT") {
+      return { status: "SKIPPED", notificationId: existing.id, error: "ALREADY_SENT" };
+    }
+
+    const origin = await getSiteOrigin();
+    if (!origin) return { status: "FAILED", error: "SITE_ORIGIN_UNRESOLVED" };
+
+    const payload: ModerationNotificationPayload = {
+      job_id: jobId,
+      job_title: job.title,
+      company_name: job.company_name || "—",
+      job_location: submission.area || "—",
+      moderation_url: `${origin}/admin/moderation`,
+    };
+
+    let rowId: string;
+    if (existing?.id) {
+      rowId = existing.id;
+      await supabaseAdmin
+        .from("notifications")
+        .update({ status: "QUEUED", error: null, sent_at: null, payload })
+        .eq("id", rowId);
+    } else {
+      const { data: inserted, error: insertError } = await supabaseAdmin
+        .from("notifications")
+        .insert({
+          channel: "email",
+          recipient,
+          template_key: JOB_MODERATION_NOTIFY_KEY,
+          payload,
+          status: "QUEUED",
+        })
+        .select("id")
+        .single();
+      if (insertError || !inserted) {
+        return { status: "FAILED", error: `ENQUEUE_FAILED: ${insertError?.message ?? "unknown"}` };
+      }
+      rowId = inserted.id;
+    }
+
+    if (!isEmailConfigured()) {
+      await markFailed(rowId, "EMAIL_NOT_CONFIGURED");
+      return { status: "FAILED", notificationId: rowId, error: "EMAIL_NOT_CONFIGURED" };
+    }
+
+    const rendered = await renderModerationNotificationEmail(payload);
+    const result = await sendEmail({
+      to: recipient,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    });
+
+    if (result.sent) {
+      await supabaseAdmin
+        .from("notifications")
+        .update({
+          status: "SENT",
+          sent_at: new Date().toISOString(),
+          error: null,
+          payload: { ...payload, subject: rendered.subject },
+        })
+        .eq("id", rowId);
+      return { status: "SENT", notificationId: rowId };
+    }
+
+    await markFailed(rowId, result.error);
+    return { status: "FAILED", notificationId: rowId, error: result.error };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : "UNKNOWN_ERROR";
+    console.error("MODERATION_NOTIFY_EMAIL_FAILED:", error);
     return { status: "FAILED", error };
   }
 }
@@ -571,6 +720,8 @@ export async function processQueuedNotifications(limit = 20): Promise<QueuedNoti
         rendered = await renderChangesRequestedEmail(payload as unknown as ChangesRequestedPayload);
       } else if (row.template_key === CV_EXPORT_KEY) {
         rendered = await renderCvExportReadyEmail(payload as unknown as CvExportPayload);
+      } else if (row.template_key === JOB_MODERATION_NOTIFY_KEY) {
+        rendered = await renderModerationNotificationEmail(payload as unknown as ModerationNotificationPayload);
       } else {
         await markFailed(row.id, `UNKNOWN_TEMPLATE_KEY:${row.template_key}`);
         result.failed += 1;

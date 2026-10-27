@@ -51,6 +51,7 @@ export default async function SettingsPage() {
     paymentExpiryHours: readSetting(sys, "payment_expiry_hours", 24),
     postingMaxActivePerCompany: readSetting(sys, "posting_max_active_per_company", 50),
     postingMaxPositions: readSetting(sys, "posting_max_positions", 99),
+    moderationNotificationEmail: String(readSetting(sys, "moderation_notification_email", "admin@bali-kerja.com")),
   };
 
   const packages = (pkgRes.data ?? []).map((p) => ({

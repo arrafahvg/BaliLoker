@@ -88,6 +88,30 @@ export const BUILTIN_TEMPLATES: Record<string, EmailTemplate> = {
 <p><a href="{{manage_url}}">{{manage_url}}</a></p>
 <p>Thank you,<br />The {{site_name}} Team</p>`,
   },
+  job_moderation_notify: {
+    subjectId: `Lowongan baru menunggu moderasi: "{{job_title}}"`,
+    subjectEn: `New job awaiting moderation: "{{job_title}}"`,
+    bodyId: `<p>Halo Admin,</p>
+<p>Ada lowongan baru yang sudah dibayar dan menunggu persetujuan Anda di {{site_name}}:</p>
+<ul>
+  <li><strong>Judul:</strong> {{job_title}}</li>
+  <li><strong>Perusahaan:</strong> {{company_name}}</li>
+  <li><strong>Lokasi:</strong> {{job_location}}</li>
+</ul>
+<p>Buka antrean moderasi untuk meninjau dan menyetujui atau menolak lowongan ini:</p>
+<p><a href="{{moderation_url}}">{{moderation_url}}</a></p>
+<p>Terima kasih,<br />Tim {{site_name}}</p>`,
+    bodyEn: `<p>Hello Admin,</p>
+<p>A new paid job is awaiting your moderation on {{site_name}}:</p>
+<ul>
+  <li><strong>Title:</strong> {{job_title}}</li>
+  <li><strong>Company:</strong> {{company_name}}</li>
+  <li><strong>Location:</strong> {{job_location}}</li>
+</ul>
+<p>Open the moderation queue to review and approve or reject this listing:</p>
+<p><a href="{{moderation_url}}">{{moderation_url}}</a></p>
+<p>Thank you,<br />The {{site_name}} Team</p>`,
+  },
 };
 
 /** Display metadata per template key (labels + editable placeholders). */
@@ -112,6 +136,11 @@ export const TEMPLATE_META: Record<string, { label: string; description: string;
     description: "Sent to the employer when an admin requests changes for a pending job, with the management link to edit and resubmit.",
     placeholders: ["{{job_title}}", "{{requester_note}}", "{{manage_url}}", "{{contact_name}}", "{{site_name}}"],
   },
+  job_moderation_notify: {
+    label: "Job moderation notification",
+    description: "Sent to the admin when a paid job-post payment settles and the job enters the moderation queue (PENDING_REVIEW).",
+    placeholders: ["{{job_title}}", "{{company_name}}", "{{job_location}}", "{{moderation_url}}", "{{site_name}}"],
+  },
 };
 
 /** Sample variables for the "send test email" preview. */
@@ -124,6 +153,9 @@ export const SAMPLE_VARS: TemplateVars = {
   site_name: "BaliKerja",
   cv_url: "https://balikerja.id/cv/contoh-token-12345",
   access_until: "18 Okt 2026",
+  company_name: "Kafe Contoh Canggu",
+  job_location: "Canggu, Badung",
+  moderation_url: "https://balikerja.id/admin/moderation",
 };
 
 /** Replace {{placeholders}}; unknown vars become empty strings. */
