@@ -125,10 +125,8 @@ export default function JobInfoStep({
                     const next = on
                       ? form.typeIds.filter((t) => t !== jt)
                       : [...form.typeIds, jt].slice(0, 4);
-                    // Always keep at least one type selected.
-                    if (next.length === 0) return;
                     set("typeIds", next);
-                    set("type", next[0]);
+                    if (next.length > 0) set("type", next[0]);
                   }}
                   aria-pressed={on}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${on
@@ -144,7 +142,7 @@ export default function JobInfoStep({
           {form.typeIds.length >= 4 && (
             <p className="mt-1.5 text-xs text-muted-foreground">{t("job_type_max_hint")}</p>
           )}
-          {showErrors && form.typeIds.length === 0 && <Err>{t("err_select")}</Err>}
+          {showErrors && form.typeIds.length === 0 && <Err>{t("err_select")}</Err>}\n          {showErrors && form.typeIds.length > 4 && <Err>{t("err_type")}</Err>}
         </Field>
       </div>
 
