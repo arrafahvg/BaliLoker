@@ -346,3 +346,8 @@ export interface EventRow {
 
 export type PublicEvent = EventRow;
 
+export interface JobBranch {
+  regency: string;
+  area: string;
+}
+

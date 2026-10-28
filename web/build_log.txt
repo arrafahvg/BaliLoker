@@ -1,0 +1,105 @@
+
+> web@0.1.0 build
+> next build
+
+   Γû▓ Next.js 15.5.28
+   - Environments: .env.local
+
+   Creating an optimized production build ...
+ Γ£ô Compiled successfully in 27.7s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/45) ...
+   Generating static pages (11/45) 
+   Generating static pages (22/45) 
+   Generating static pages (33/45) 
+ Γ£ô Generating static pages (45/45)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+Γöî ╞Æ /                                    14.8 kB         161 kB
+Γö£ ╞Æ /_not-found                            207 B         103 kB
+Γö£ ╞Æ /[slug]                                207 B         103 kB
+Γö£ ╞Æ /about                               5.39 kB         138 kB
+Γö£ ╞Æ /admin                               6.65 kB         127 kB
+Γö£ ╞Æ /admin/admins                        5.98 kB         127 kB
+Γö£ ╞Æ /admin/analytics                     2.37 kB         123 kB
+Γö£ ╞Æ /admin/audit-logs                    5.17 kB         126 kB
+Γö£ ╞Æ /admin/categories                    5.91 kB         127 kB
+Γö£ ╞Æ /admin/cms/announcements             9.57 kB         130 kB
+Γö£ ╞Æ /admin/cms/banners                   7.56 kB         128 kB
+Γö£ ╞Æ /admin/cms/email-templates           7.38 kB         128 kB
+Γö£ ╞Æ /admin/cms/legal                      6.2 kB         153 kB
+Γö£ ╞Æ /admin/cms/pages                     5.38 kB         126 kB
+Γö£ ╞Æ /admin/cms/settings                    207 B         103 kB
+Γö£ ╞Æ /admin/cms/translations               6.4 kB         127 kB
+Γö£ ╞Æ /admin/companies                      7.2 kB         128 kB
+Γö£ ╞Æ /admin/events                         6.7 kB         127 kB
+Γö£ ╞Æ /admin/events/[id]                     142 B         132 kB
+Γö£ ╞Æ /admin/events/new                      142 B         132 kB
+Γö£ ╞Æ /admin/jobs                          11.7 kB         132 kB
+Γö£ ╞Æ /admin/jobs/[id]                     9.71 kB         134 kB
+Γö£ ╞Æ /admin/jobs/[id]/preview               206 B         155 kB
+Γö£ ╞Æ /admin/jobs/export                     207 B         103 kB
+Γö£ ╞Æ /admin/jobs/import                     207 B         103 kB
+Γö£ ╞Æ /admin/jobs/import/preview             207 B         103 kB
+Γö£ ╞Æ /admin/jobs/new                      8.16 kB         132 kB
+Γö£ ╞Æ /admin/jobs/template                   207 B         103 kB
+Γö£ ╞Æ /admin/locations                     5.99 kB         127 kB
+Γö£ ╞Æ /admin/login                         3.58 kB         115 kB
+Γö£ ╞Æ /admin/moderation                      207 B         103 kB
+Γö£ ╞Æ /admin/notifications                 5.15 kB         126 kB
+Γö£ ╞Æ /admin/packages                      8.19 kB         129 kB
+Γö£ ╞Æ /admin/payments                      9.02 kB         130 kB
+Γö£ ╞Æ /admin/refunds                       8.69 kB         129 kB
+Γö£ ╞Æ /admin/reports                       7.84 kB         129 kB
+Γö£ ╞Æ /admin/settings                       6.5 kB         127 kB
+Γö£ ╞Æ /api/apply                             207 B         103 kB
+Γö£ ╞Æ /api/cron/maintenance                  207 B         103 kB
+Γö£ ╞Æ /api/cv                                207 B         103 kB
+Γö£ ╞Æ /api/cv/[token]                        207 B         103 kB
+Γö£ ╞Æ /api/cv/[token]/order                  207 B         103 kB
+Γö£ ╞Æ /api/cv/[token]/photo                  207 B         103 kB
+Γö£ ╞Æ /api/cv/[token]/status                 207 B         103 kB
+Γö£ ╞Æ /api/manage/[token]                    207 B         103 kB
+Γö£ ╞Æ /api/manage/[token]/payment/status     207 B         103 kB
+Γö£ ╞Æ /api/payments/create                   207 B         103 kB
+Γö£ ╞Æ /api/payments/midtrans/webhook         207 B         103 kB
+Γö£ ╞Æ /api/post-job                          207 B         103 kB
+Γö£ ╞Æ /api/reports                           207 B         103 kB
+Γö£ ╞Æ /api/shorten                           207 B         103 kB
+Γö£ ╞Æ /api/upload                            207 B         103 kB
+Γö£ ╞Æ /categories                          2.33 kB         140 kB
+Γö£ ╞Æ /categories/[slug]                   2.08 kB         145 kB
+Γö£ ╞Æ /companies/[slug]                     1.1 kB         144 kB
+Γö£ ╞Æ /contact                             2.24 kB         123 kB
+Γö£ ╞Æ /cv                                  5.39 kB         144 kB
+Γö£ ╞Æ /cv/[token]                          14.8 kB         153 kB
+Γö£ ╞Æ /cv/[token]/print                    3.21 kB         131 kB
+Γö£ ╞Æ /events                              5.17 kB         141 kB
+Γö£ ╞Æ /events/[slug]                       8.87 kB         142 kB
+Γö£ ╞Æ /faq                                   174 B         129 kB
+Γö£ ╞Æ /guide                               6.91 kB         140 kB
+Γö£ ╞Æ /jobs                                8.37 kB         152 kB
+Γö£ ╞Æ /jobs/[slug]                           189 B         155 kB
+Γö£ ╞Æ /locations/[slug]                    2.06 kB         145 kB
+Γö£ ╞Æ /manage/job/[token]                   4.8 kB         143 kB
+Γö£ Γùï /opengraph-image                       207 B         103 kB
+Γö£ ╞Æ /post-job                              13 kB         155 kB
+Γö£ ╞Æ /pricing                             5.01 kB         140 kB
+Γö£ ╞Æ /privacy                               174 B         129 kB
+Γö£ Γùï /robots.txt                            207 B         103 kB
+Γö£ ╞Æ /sitemap.xml                           207 B         103 kB
+Γöö ╞Æ /terms                                 174 B         129 kB
++ First Load JS shared by all             103 kB
+  Γö£ chunks/1255-60d8dc7c8c9309a1.js      46.3 kB
+  Γö£ chunks/4bd1b696-100b9d70ed4e49c1.js  54.2 kB
+  Γöö other shared chunks (total)          2.01 kB
+
+
+╞Æ Middleware                             93.8 kB
+
+Γùï  (Static)   prerendered as static content
+╞Æ  (Dynamic)  server-rendered on demand
+
