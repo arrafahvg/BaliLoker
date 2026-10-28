@@ -19,15 +19,21 @@ import PreviewStep from "./preview-step";
 export interface PostForm {
   title: string;
   /**
-   * Additional role titles for the same posting (optional, max 5). Raw rows —
+   * Additional role titles for the same posting (optional, max 10). Raw rows —
    * cleaned with parseExtraTitles() before submit.
    */
   extraTitles: string[];
   company: string;
   categorySlug: string;
   categorySlugs: string[];
+  /** All selected job type ids (max 4). `type` is the primary/first one. */
   type: string;
+  typeIds: string[];
+  /** All selected branch location ids (max 5). `regency` is the primary/first one. */
   regency: string;
+  locationIds: string[];
+  /** Detailed branches with area per location (max 5). */
+  branches: Array<{ regency: string; area: string }>;
   area: string;
   description: string;
   salaryMin: string;
@@ -68,7 +74,10 @@ const emptyForm: PostForm = {
   categorySlug: "",
   categorySlugs: [],
   type: "",
+  typeIds: [] as string[],
   regency: "",
+  locationIds: [] as string[],
+  branches: [] as Array<{ regency: string; area: string }>,
   area: "",
   description: "",
   salaryMin: "",
@@ -215,7 +224,8 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
     const extra = parseExtraTitles(form.extraTitles, form.title);
     if (step === 0)
       return salaryOk && titleLen >= TITLE_MIN && titleLen <= TITLE_MAX && !extra.invalid &&
-        !!form.company && !!form.categorySlug && !!form.type && !!form.regency && plainTextLength(form.description) >= 30;
+        !!form.company && !!form.categorySlug && form.typeIds.length > 0 && form.locationIds.length > 0 &&
+        plainTextLength(form.description) >= 30;
     if (step === 1) {
       const hasApply = form.applyMethods.length > 0 &&
         (form.applyMethods.includes("wa") ? form.whatsapp.trim().length >= 9 : true) &&
@@ -293,7 +303,10 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
           workMode: form.workMode,
           categorySlug: form.categorySlug,
           type: form.type,
+          typeIds: form.typeIds,
           regency: form.regency,
+          locationIds: form.locationIds,
+          branches: form.branches,
           area: form.area,
           applyMethods: form.applyMethods,
           applyWhatsapp: form.applyMethods.includes("wa") ? form.whatsapp : "",

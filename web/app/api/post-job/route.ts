@@ -4,7 +4,7 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { sanitizeRichText, validateRichText } from "@/lib/rich-text";
 import { createJobSubmission } from "@/lib/repositories/submission";
 import { parseExtraTitles, TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
-import { getCategoriesBySlugs, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
+import { getCategoriesBySlugs, getJobTypesByNames, getLocationsByNames } from "@/lib/repositories/posting";
 import { detectRiskSignals, persistRiskFlags } from "@/lib/risk";
 
 /**
@@ -69,8 +69,39 @@ export async function POST(request: NextRequest) {
   }
   const categorySlug = str("categorySlug");
   const type = str("type");
-  const locationSlug = str("regency");
-  const area = str("area");
+  const typeIds: string[] = Array.isArray(body.typeIds)
+    ? body.typeIds.map((x) => String(x).trim()).filter(Boolean)
+    : type ? [type] : [];
+  const branchesRaw = body.branches;
+  const parsedBranches: { regency: string; area: string }[] = Array.isArray(branchesRaw)
+    ? branchesRaw
+        .map((b) => {
+          if (typeof b === "object" && b !== null) {
+            const reg = String((b as Record<string, unknown>).regency ?? "").trim();
+            const ar = String((b as Record<string, unknown>).area ?? "").trim();
+            return { regency: reg, area: ar };
+          }
+          const reg = String(b ?? "").trim();
+          return { regency: reg, area: "" };
+        })
+        .filter((b) => Boolean(b.regency))
+        .slice(0, 5)
+    : [];
+
+  const rawLocationIds = Array.isArray(body.locationIds)
+    ? (body.locationIds as unknown[]).map((x) => String(x).trim()).filter(Boolean)
+    : str("regency") ? [str("regency")] : [];
+
+  const branches = parsedBranches.length > 0
+    ? parsedBranches
+    : rawLocationIds.map((loc, i) => ({ regency: loc, area: i === 0 ? str("area") : "" }));
+
+  const locationIds = branches.length > 0
+    ? branches.map((b) => b.regency)
+    : rawLocationIds;
+
+  const locationSlug = branches[0]?.regency || str("regency");
+  const area = branches[0]?.area || str("area");
   const packageCode = str("packageCode");
   const contactName = str("contactName");
   const contactEmail = str("contactEmail");
@@ -117,17 +148,24 @@ export async function POST(request: NextRequest) {
       : [];
 
   // --- Taxonomy resolution ---------------------------------------------------
-  const [categories, jobType, location] = await Promise.all([
+  const [categories, jobTypes, locations] = await Promise.all([
     getCategoriesBySlugs(categorySlugs),
-    getJobTypeByName(type),
-    getLocationBySlug(locationSlug),
+    getJobTypesByNames(typeIds),
+    getLocationsByNames(locationIds),
   ]);
   const category = categories.find((item) => item.slug === categorySlug) ?? categories[0];
   if (!category || categories.length !== categorySlugs.length) return bad("CATEGORY_INVALID");
-  if (!jobType) return bad("TYPE_INVALID");
-  if (!location) return bad("LOCATION_INVALID");
-  // Empty area is valid — the job is tagged at regency level (spec §10).
-  if (area && !location.areas.includes(area)) return bad("AREA_INVALID");
+  const jobType = jobTypes.find((jt) => jt.name === type || jt.id === type);
+  if (!jobType || jobTypes.length !== typeIds.length) return bad("TYPE_INVALID");
+  const location = locations.find((loc) => loc.name === locationSlug || loc.slug === locationSlug || loc.id === locationSlug);
+  if (!location || locations.length !== locationIds.length) return bad("LOCATION_INVALID");
+  // Validate each branch's area belongs to that location
+  for (const branch of branches) {
+    if (branch.area) {
+      const branchLoc = locations.find((l) => l.name === branch.regency || l.slug === branch.regency || l.id === branch.regency);
+      if (branchLoc && !branchLoc.areas.includes(branch.area)) return bad("AREA_INVALID");
+    }
+  }
 
   // --- Persist ----------------------------------------------------------------
   try {
@@ -150,7 +188,10 @@ export async function POST(request: NextRequest) {
       categoryId: category.id,
       categorySlugs: categories.map((item) => item.slug),
       typeId: jobType.id,
+      typeIds: jobTypes.map((jt) => jt.id),
       locationId: location.id,
+      locationIds: locations.map((loc) => loc.id),
+      locationBranches: branches,
       area,
       applyWhatsapp: whatsapp || null,
       applyEmail: applyEmail || null,

@@ -24,7 +24,8 @@ interface Props {
     experience: string; education: string; positions: number; workMode: string;
     deadline: string; area: string;
     applyWhatsapp: string; applyEmail: string; applyUrl: string;
-    categoryId: string; typeId: string; locationId: string;
+    categoryId: string; typeId: string; typeIds?: string[]; locationId: string; locationIds?: string[];
+    branches?: Array<{ regency: string; area: string }>;
     contactName: string; contactEmail: string; contactPhone: string;
   };
   categories: { id: string; slug: string; name: string }[];
@@ -46,9 +47,16 @@ export default function EditJobForm({ token, job, categories, types, locations }
   const [requirements, setRequirements] = useState(toLines(job.requirements));
   const [benefits, setBenefits] = useState(toLines(job.benefits));
   const [categoryId, setCategoryId] = useState(job.categoryId);
-  const [typeId, setTypeId] = useState(job.typeId);
-  const [locationId, setLocationId] = useState(job.locationId);
-  const [area, setArea] = useState(job.area);
+  const [typeIds, setTypeIds] = useState<string[]>(job.typeIds && job.typeIds.length > 0 ? job.typeIds : (job.typeId ? [job.typeId] : []));
+  const [branches, setBranches] = useState<Array<{ locationId: string; area: string }>>(() => {
+    if (job.branches && job.branches.length > 0) {
+      return job.branches.map((b) => {
+        const matched = locations.find((l) => l.name === b.regency || l.id === b.regency || l.slug === b.regency);
+        return { locationId: matched?.id ?? b.regency, area: b.area };
+      });
+    }
+    return job.locationId ? [{ locationId: job.locationId, area: job.area }] : [{ locationId: "", area: "" }];
+  });
   const [salaryMin, setSalaryMin] = useState(String(job.salaryMin ?? ""));
   const [salaryMax, setSalaryMax] = useState(String(job.salaryMax ?? ""));
   const [applyWhatsapp, setApplyWhatsapp] = useState(job.applyWhatsapp);
@@ -58,16 +66,15 @@ export default function EditJobForm({ token, job, categories, types, locations }
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
-  const selectedLocation = locations.find((l) => l.id === locationId);
-
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setBusy(true);
     try {
       const cat = categories.find((c) => c.id === categoryId);
-      const typ = types.find((t) => t.id === typeId);
-      const loc = locations.find((l) => l.id === locationId);
+      const typ = types.find((t) => t.id === typeIds[0]);
+      const primaryBranch = branches[0];
+      const primaryLoc = locations.find((l) => l.id === primaryBranch?.locationId);
       const res = await fetch(`/api/manage/${token}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -83,8 +90,16 @@ export default function EditJobForm({ token, job, categories, types, locations }
           languages: [],
           categorySlug: cat?.slug ?? "",
           type: typ?.name ?? "",
-          regency: loc?.slug ?? "",
-          area,
+          typeIds: typeIds.map((id) => types.find((t) => t.id === id)?.name ?? "").filter(Boolean),
+          regency: primaryLoc?.name ?? "",
+          area: primaryBranch?.area ?? "",
+          locationIds: branches.map((b) => locations.find((l) => l.id === b.locationId)?.name ?? "").filter(Boolean),
+          branches: branches
+            .map((b) => {
+              const l = locations.find((locItem) => locItem.id === b.locationId);
+              return { regency: l?.name ?? "", area: b.area };
+            })
+            .filter((b) => Boolean(b.regency)),
           salaryMin: salaryMin ? Number(salaryMin) : null,
           salaryMax: salaryMax ? Number(salaryMax) : null,
           salaryVisible: true,
@@ -145,24 +160,104 @@ export default function EditJobForm({ token, job, categories, types, locations }
           </Sel>
         </Field>
         <Field label={t("job_type")} required>
-          <Sel value={typeId} onChange={(v) => setTypeId(v)} placeholder={t("edit_choose_type")}>
-            {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </Sel>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {types.map((t) => {
+              const on = typeIds.includes(t.id);
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    const next = on
+                      ? typeIds.filter((id) => id !== t.id)
+                      : [...typeIds, t.id].slice(0, 4);
+                    if (next.length === 0) return;
+                    setTypeIds(next);
+                  }}
+                  aria-pressed={on}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${on
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-foreground hover:bg-secondary"}`}
+                >
+                  {on && <span aria-hidden>✓</span>}
+                  {t.name}
+                </button>
+              );
+            })}
+          </div>
+          {typeIds.length >= 4 && (
+            <p className="mt-1.5 text-xs text-muted-foreground">{t("job_type_max_hint")}</p>
+          )}
         </Field>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("regency")} required>
-          <Sel value={locationId} onChange={(v) => { setLocationId(v); setArea(""); }} placeholder={t("edit_choose_regency")}>
-            {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </Sel>
-        </Field>
-        <Field label={t("area")}>
-          <Sel value={area} onChange={(v) => setArea(v)} placeholder={t("edit_choose_area")}>
-            <option value="">{t("area_only_regency")}</option>
-            {selectedLocation?.areas?.map((a) => <option key={a} value={a}>{a}</option>)}
-          </Sel>
-        </Field>
-      </div>
+      <Field label={t("regency")} required>
+        <div className="space-y-2">
+          {branches.map((b, index) => {
+            const loc = locations.find((l) => l.id === b.locationId);
+            return (
+              <div key={`loc-${index}`} className="flex items-center gap-2">
+                <Sel
+                  value={b.locationId}
+                  onChange={(v) => {
+                    const next = [...branches];
+                    next[index] = { locationId: v, area: "" };
+                    setBranches(next);
+                  }}
+                  placeholder={t("edit_choose_regency")}
+                >
+                  {locations.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </Sel>
+                {loc && loc.areas.length > 0 && (
+                  <Sel
+                    value={b.area}
+                    onChange={(v) => {
+                      const next = [...branches];
+                      next[index] = { ...next[index], area: v };
+                      setBranches(next);
+                    }}
+                    placeholder={t("edit_choose_area")}
+                    allowEmpty
+                  >
+                    <option value="">{t("area_only_regency")}</option>
+                    {loc.areas.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </Sel>
+                )}
+                {branches.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = branches.filter((_, i) => i !== index);
+                      setBranches(next.length > 0 ? next : [{ locationId: "", area: "" }]);
+                    }}
+                    aria-label={t("remove_location")}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  >
+                    <span className="h-4 w-4">✕</span>
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              if (branches.length >= 5) return;
+              setBranches([...branches, { locationId: "", area: "" }]);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+          >
+            <span className="h-3.5 w-3.5">+</span> {t("add_location")}
+          </button>
+        </div>
+      </Field>
       <Field label={t("job_description")} required>
         <RichTextEditor value={description} onChange={setDescription} placeholder={t("edit_desc_placeholder")} minHeight={160} />
       </Field>

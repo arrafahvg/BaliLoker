@@ -2715,7 +2715,8 @@ export async function createAdminJobAction(
 
   const tax = await resolveTaxonomies(parsed.data!);
   if (tax.error) return { error: `Invalid ${tax.error.field}.` };
-  const { category, categories, jobType, location } = tax.resolved!;
+  const { category, categories, jobType, jobTypes, location, locations } =
+    tax.resolved!;
 
   const d = parsed.data!;
   const pkg = await getPackageByCode(d.packageCode ?? "");
@@ -2749,6 +2750,7 @@ export async function createAdminJobAction(
       category_id: category.id,
       category_slugs: categories.map((item) => item.slug),
       type_id: jobType.id,
+      type_ids: jobTypes.map((jt) => jt.id),
       description: d.description.trim(),
       responsibilities: d.responsibilities,
       requirements: d.requirements,
@@ -2764,6 +2766,8 @@ export async function createAdminJobAction(
       work_mode: d.workMode,
       deadline: d.deadline,
       location_id: location.id,
+      location_ids: locations.map((loc) => loc.id),
+      location_branches: d.branches ?? [],
       area: d.area,
       apply_whatsapp: d.applyWhatsapp,
       apply_email: d.applyEmail,
@@ -2841,7 +2845,8 @@ export async function saveAdminJobAction(
 
   const tax = await resolveTaxonomies(parsed.data!);
   if (tax.error) return { error: `Invalid ${tax.error.field}.` };
-  const { category, categories, jobType, location } = tax.resolved!;
+  const { category, categories, jobType, jobTypes, location, locations } =
+    tax.resolved!;
 
   const d = parsed.data!;
   const pkg = await getPackageByCode(d.packageCode ?? "");
@@ -2858,6 +2863,7 @@ export async function saveAdminJobAction(
       category_slugs: categories.map((item) => item.slug),
       category_id: category.id,
       type_id: jobType.id,
+      type_ids: jobTypes.map((jt) => jt.id),
       description: d.description.trim(),
       responsibilities: d.responsibilities,
       requirements: d.requirements,
@@ -2873,6 +2879,8 @@ export async function saveAdminJobAction(
       work_mode: d.workMode,
       deadline: d.deadline,
       location_id: location.id,
+      location_ids: locations.map((loc) => loc.id),
+      location_branches: d.branches ?? [],
       area: d.area,
       apply_whatsapp: d.applyWhatsapp,
       apply_email: d.applyEmail,

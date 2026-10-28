@@ -4,6 +4,7 @@ import AdminDashboardLayout from "../../admin-shell";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin-auth";
 import JobReviewForm from "./JobReviewForm";
+import type { JobBranch } from "@/types";
 
 export const metadata: Metadata = {
   title: "Review Job — BaliKerja Admin",
@@ -28,13 +29,13 @@ export default async function AdminJobReviewPage({ params }: { params: Promise<{
     supabaseAdmin
       .from("jobs")
       .select(
-        "id, slug, status, title, extra_titles, company_name, company_logo_url, poster_url, description, category_slugs, area, responsibilities, requirements, benefits, skills, languages, salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, apply_whatsapp, apply_email, apply_url, created_at, updated_at, publication_end, job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(code)"
+        "id, slug, status, title, extra_titles, company_name, company_logo_url, poster_url, description, category_slugs, type_ids, location_ids, location_branches, area, responsibilities, requirements, benefits, skills, languages, salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, apply_whatsapp, apply_email, apply_url, created_at, updated_at, publication_end, job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(code)"
       )
       .eq("id", id)
       .maybeSingle(),
     supabaseAdmin.from("job_categories").select("slug, name").eq("is_active", true).order("name"),
-    supabaseAdmin.from("job_types").select("name").eq("is_active", true).order("name"),
-    supabaseAdmin.from("job_locations").select("slug, name, areas").eq("is_active", true).order("name"),
+    supabaseAdmin.from("job_types").select("id, name").eq("is_active", true).order("name"),
+    supabaseAdmin.from("job_locations").select("id, slug, name, areas").eq("is_active", true).order("name"),
     supabaseAdmin
       .from("job_packages")
       .select("code, price_idr, duration_days, featured_days, tier")
@@ -58,6 +59,19 @@ export default async function AdminJobReviewPage({ params }: { params: Promise<{
   const location = Array.isArray(job.job_locations) ? job.job_locations[0] : job.job_locations;
   const pkg = Array.isArray(job.job_packages) ? job.job_packages[0] : job.job_packages;
 
+  const typeMap = new Map((typeRes.data ?? []).map((t) => [t.id, t.name]));
+  const resolvedTypeNames = (job.type_ids as string[] | null)?.map((tid) => typeMap.get(tid)).filter((n): n is string => Boolean(n));
+  const selectedTypeNames = resolvedTypeNames && resolvedTypeNames.length > 0 ? resolvedTypeNames : (jobType?.name ? [jobType.name] : []);
+
+  const locMap = new Map((locRes.data ?? []).map((l) => [l.id, l.name]));
+  const resolvedLocNames = (job.location_ids as string[] | null)?.map((lid) => locMap.get(lid)).filter((n): n is string => Boolean(n));
+  const selectedLocNames = resolvedLocNames && resolvedLocNames.length > 0 ? resolvedLocNames : (location?.name ? [location.name] : []);
+
+  const rawBranches = job.location_branches as JobBranch[] | null;
+  const selectedBranches = Array.isArray(rawBranches) && rawBranches.length > 0
+    ? rawBranches
+    : (location?.name ? [{ regency: location.name, area: job.area ?? "" }] : []);
+
   return (
     <AdminDashboardLayout>
       <JobReviewForm
@@ -72,9 +86,12 @@ export default async function AdminJobReviewPage({ params }: { params: Promise<{
           posterUrl: job.poster_url ?? "",
           description: job.description ?? "",
           categorySlug: category?.slug ?? "",
-           categorySlugs: (job.category_slugs as string[] | null) ?? (category?.slug ? [category.slug] : []),
+          categorySlugs: (job.category_slugs as string[] | null) ?? (category?.slug ? [category.slug] : []),
           type: jobType?.name ?? "",
-          regency: location?.slug ?? "",
+          typeIds: selectedTypeNames,
+          regency: location?.name ?? "",
+          locationIds: selectedLocNames,
+          branches: selectedBranches,
           area: job.area ?? "",
           packageCode: pkg?.code ?? "",
           salaryMin: job.salary_min === null || job.salary_min === undefined ? "" : String(job.salary_min),

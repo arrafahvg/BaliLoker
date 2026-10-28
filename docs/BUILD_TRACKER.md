@@ -2103,3 +2103,18 @@ pm run build succeeds |
   - `web/supabase/schema.sql` + `web/supabase/production-setup.sql`: seed default `"admin@bali-kerja.com"`.
 
   **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all changed files PASS; `npm run build` PASS.
+
+- **Staging-only: extra job titles 5→10, multi-type checklist, optional multiple locations (2026-10-28, staging)**: owner request — three posting-form enhancements, all O(1)–O(n) on tiny arrays (max 10 titles / 4 types / 5 locations), zero heavy scripts.
+
+  **1. Extra titles cap 5 → 10** — `web/lib/job-titles.ts` `MAX_EXTRA_TITLES = 10`; migration `036_job_extra_titles_10.sql` raises the DB `CHECK jobs_extra_titles_max` from `<= 5` to `<= 10`, rebuilds `search_vector` to fold in slots 6..10, and (fixed during this pass) preserves `immutable_text_array_to_string(skills)` that migration 034 had added — the original 036 dropped the skills term from the vector. `schema.sql` mirrored: `<= 10` check + `[1..10]` slots. The shared `ExtraTitlesField` now offers up to 10 rows on every form (public wizard, `/admin/jobs/new`, `/admin/jobs/[id]`, employer re-edit) via one constant. i18n hint updated ("Maximum 10 roles" / "Maksimal 10 role").
+
+  **2. Job type: single dropdown → multiple-choice checklist** — `PostForm` + `JobInput` carry `typeIds: string[]`; `job-info-step.tsx` renders active job types as checkboxes (same pattern as `CategorySelector`), capped at 4; `route.ts` resolves names→IDs and writes both `type_id` (primary) + `type_ids` (all); migration `037_job_multi_type_location.sql` adds `type_ids uuid[]` + `CHECK <= 4` + GIN `idx_jobs_type_ids` + backfill. Card shows primary type + count; detail page lists all.
+
+  **3. Location: single → optional multiple branches (with area/sub-district per branch)** — `PostForm` + `JobInput` carry `locationIds: string[]` + `branches: JobBranch[]`; first row is the required primary location (cascading regency→area), "+ Add location" appends optional regency+area rows (max 5); `route.ts` writes `location_id` (primary), `location_ids` (all), `area` (primary), `location_branches` (branch details with area); migration 037 adds `location_ids uuid[]` + `CHECK <= 5` + `location_branches jsonb` + GIN `idx_jobs_location_ids` + backfill. Detail page lists all branch locations with area.
+
+  **Schema-file fixes during implementation:**
+  - `schema.sql`: `extra_titles` check `<= 5`→`<= 10`, `search_vector` extended `[1..10]`, added `idx_jobs_type_ids` + `idx_jobs_location_ids` GIN indexes (names match migration 037 so `IF NOT EXISTS` dedupes on fresh installs) and `idx_jobs_type` B-tree on `type_id`.
+  - `build-prod-sql.ps1`: extended migration list + header to include 034–037; `production-setup.sql` regenerated (2392 lines).
+  - Migration 036 `search_vector`: added missing `public.immutable_text_array_to_string(skills)` term.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all touched files PASS (cleaned pre-existing unused imports `getJobTypeByName`/`getLocationBySlug` in `route.ts` + `job-validation.ts`, unused `currentLocation` in `NewJobForm.tsx` + `JobReviewForm.tsx`, unused `regency` in `job-info-step.tsx`; fixed pre-existing TS strict null-check errors `loc?.areas.length` → `loc && loc.areas.length > 0` across 4 form files + missing `branches` in `NewJobForm` reset-all); `npm run build` PASS (Compiled successfully, 45/45 routes).

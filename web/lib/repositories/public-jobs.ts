@@ -5,7 +5,7 @@ import { unstable_cache } from "next/cache";
 import { createClient, createPublicReadClient } from "@/lib/supabase/server";
 import { companySlug, decodeSlugParam, legacyCompanySlug } from "@/lib/utils";
 import { allTitles } from "@/lib/job-titles";
-import type { Category, Job, Location } from "@/types";
+import type { Category, Job, JobBranch, Location } from "@/types";
 
 type Relation<T> = T | T[] | null;
 
@@ -28,6 +28,9 @@ type PublicJobRow = {
   poster_url: string | null;
   extra_titles: string[] | null;
   category_slugs: string[] | null;
+  type_ids: string[] | null;
+  location_ids: string[] | null;
+  location_branches: JobBranch[] | null;
   /** Last day of the paid featured window. NULL = never featured (BASIC package). */
   featured_end: string | null;
   job_categories: Relation<{ slug?: string; name?: string }>;
@@ -44,6 +47,7 @@ const jobSelect = `id, slug, status, title, description, responsibilities, requi
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
   apply_whatsapp, apply_email, apply_url, apply_web, company_name, company_logo_url, poster_url, extra_titles, publication_start, created_at, category_slugs, featured_end,
   job_categories(slug, name), job_types(name), job_locations(slug, name, areas), job_packages(tier),
+  type_ids, location_ids, location_branches,
   companies(description, logo_url, website, instagram)`;
 
 // Lighter projection for list pages — drops the large text fields (description,
@@ -66,6 +70,7 @@ const jobCardSelect = `id, slug, title,
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
   apply_whatsapp, apply_web, company_name, company_logo_url, extra_titles, publication_start, created_at, category_slugs, featured_end, skills,
   job_categories(slug, name), job_types(name), job_locations(slug, name), job_packages(tier),
+  type_ids, location_ids, location_branches,
   companies(logo_url)`;
 
 // Safety cap for list-page queries — prevents unbounded RSC/HTML payload growth
@@ -150,6 +155,8 @@ export function toPublicJob(row: PublicJobRow): Job {
     logo: row.company_logo_url ?? company?.logo_url ?? "", categorySlug: row.category_slugs?.[0] ?? category?.slug ?? "",
     categorySlugs: row.category_slugs?.length ? row.category_slugs : (category?.slug ? [category.slug] : []),
     category: category?.name ?? "", type: type?.name ?? "", regency: location?.name ?? "", area: row.area,
+    typeIds: row.type_ids ?? [], locationIds: row.location_ids ?? [],
+    branches: (row.location_branches as JobBranch[] | null) ?? [],
     salaryMin: row.salary_min ?? 0, salaryMax: row.salary_max ?? 0, salaryVisible: row.salary_visible,
     experience: row.experience ?? "", education: row.education ?? "", positions: row.positions,
     workMode: row.work_mode, tier: effectiveTier(pkg?.tier, row.featured_end), publishedAt: row.publication_start ?? row.created_at, publishedDaysAgo, deadline: row.deadline ?? "",

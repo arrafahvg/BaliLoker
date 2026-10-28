@@ -1,16 +1,22 @@
 import "server-only";
-import { getCategoriesBySlugs, getJobTypeByName, getLocationBySlug } from "@/lib/repositories/posting";
+import { getCategoriesBySlugs, getJobTypesByNames, getLocationsByNames } from "@/lib/repositories/posting";
 import { sanitizeRichText, validateRichText } from "@/lib/rich-text";
 import { parseExtraTitles, TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
-import type { JobCategory, JobLocation, JobType } from "@/types/database";
+import type { JobCategory, JobLocation, JobType, JobBranch } from "@/types/database";
 
 export interface JobInput {
   title: string; companyName: string; description: string; categorySlug: string; categorySlugs: string[]; type: string;
+  /** All selected job type ids (max 4). `type` is the primary/first one. */
+  typeIds: string[];
   locationSlug: string; area: string; packageCode?: string; salaryMin: number | null; salaryMax: number | null;
   salaryVisible: boolean; experience: string | null; education: string | null; positions: number;
   workMode: string; deadline: string | null; applyWhatsapp: string | null; applyEmail: string | null;
   applyUrl: string | null; responsibilities: string[]; requirements: string[]; benefits: string[];
   skills: string[]; languages: string[];
+  /** All selected branch location ids (max 5). `locationSlug` is the primary/first one. */
+  locationIds: string[];
+  /** Detailed branches with area per location (max 5). */
+  branches: JobBranch[];
   /** Additional role titles for the SAME posting (migration 025) — primary `title` excluded. */
   extraTitles: string[];
   /** Optional employer-uploaded images — our own Storage buckets only. */
@@ -44,8 +50,40 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
   const categorySlugs = arr(body, "categorySlugs");
   const normalizedCategorySlugs = categorySlugs.length > 0 ? categorySlugs : [categorySlug];
   const type = str("type");
-  const locationSlug = str("regency");
-  const area = str("area");
+  const typeIdsRaw = body.typeIds;
+  const typeIds: string[] = Array.isArray(typeIdsRaw)
+    ? typeIdsRaw.map((x) => String(x).trim()).filter(Boolean)
+    : type ? [type] : [];
+  const branchesRaw = body.branches;
+  const parsedBranches: JobBranch[] = Array.isArray(branchesRaw)
+    ? branchesRaw
+        .map((b) => {
+          if (typeof b === "object" && b !== null) {
+            const reg = String((b as Record<string, unknown>).regency ?? "").trim();
+            const ar = String((b as Record<string, unknown>).area ?? "").trim();
+            return { regency: reg, area: ar };
+          }
+          const reg = String(b ?? "").trim();
+          return { regency: reg, area: "" };
+        })
+        .filter((b) => Boolean(b.regency))
+        .slice(0, 5)
+    : [];
+
+  const rawLocationIds = Array.isArray(body.locationIds)
+    ? (body.locationIds as unknown[]).map((x) => String(x).trim()).filter(Boolean)
+    : str("regency") ? [str("regency")] : [];
+
+  const branches: JobBranch[] = parsedBranches.length > 0
+    ? parsedBranches
+    : rawLocationIds.map((loc, i) => ({ regency: loc, area: i === 0 ? str("area") : "" }));
+
+  const locationIds = branches.length > 0
+    ? branches.map((b) => b.regency)
+    : rawLocationIds;
+
+  const locationSlug = branches[0]?.regency || str("regency");
+  const area = branches[0]?.area || str("area");
   const packageCode = str("packageCode");
   const errors: ValidationError[] = [];
   if (!categorySlug || normalizedCategorySlugs.some((slug) => !slug)) errors.push({ field: "category", code: "CATEGORY_INVALID" });
@@ -56,6 +94,12 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
   // stays in control of what is advertised.
   const extra = parseExtraTitles(body.extraTitles, title);
   if (extra.invalid) errors.push({ field: "extraTitles", code: "TITLE_LENGTH" });
+  // Multiple job types (max 4). Primary `type` is always included in typeIds.
+  if (typeIds.length === 0) errors.push({ field: "type", code: "TYPE_INVALID" });
+  if (typeIds.length > 4) errors.push({ field: "type", code: "TYPE_INVALID" });
+  // Multiple locations (max 5). Primary locationSlug is always included.
+  if (locationIds.length === 0) errors.push({ field: "regency", code: "LOCATION_INVALID" });
+  if (locationIds.length > 5) errors.push({ field: "regency", code: "LOCATION_INVALID" });
   const companyLogoUrl = str("companyLogoUrl");
   const posterUrl = str("posterUrl");
   if (companyLogoUrl && !isOwnBucketUrl(companyLogoUrl, "logos")) errors.push({ field: "companyLogoUrl", code: "LOGO_URL_INVALID" });
@@ -78,7 +122,7 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
   if (errors.length) return { errors };
   return {
     data: {
-      title, companyName, description: richDesc.ok ? richDesc.html : "", categorySlug, categorySlugs: normalizedCategorySlugs, type, locationSlug, area,
+      title, companyName, description: richDesc.ok ? richDesc.html : "", categorySlug, categorySlugs: normalizedCategorySlugs, type, typeIds, locationSlug, area, locationIds, branches,
       packageCode: packageCode || undefined,
       salaryMin, salaryMax, salaryVisible: body.salaryVisible !== false,
       experience: str("experience") || null, education: str("education") || null,
@@ -98,19 +142,36 @@ export interface ResolvedTaxonomies {
   category: JobCategory;
   categories: JobCategory[];
   jobType: JobType;
+  jobTypes: JobType[];
   location: JobLocation;
+  locations: JobLocation[];
+  branches: JobBranch[];
 }
 
 export async function resolveTaxonomies(input: JobInput) {
   const categorySlugs = [...new Set(input.categorySlugs?.length ? input.categorySlugs : [input.categorySlug])];
-  const [categories, jobType, location] = await Promise.all([
-    getCategoriesBySlugs(categorySlugs), getJobTypeByName(input.type), getLocationBySlug(input.locationSlug),
+  const [categories, jobTypes, locations] = await Promise.all([
+    getCategoriesBySlugs(categorySlugs),
+    getJobTypesByNames(input.typeIds),
+    getLocationsByNames(input.locationIds),
   ]);
   const category = categories.find((item) => item.slug === categorySlugs[0]);
   if (!category || categories.length !== categorySlugs.length) return { error: { field: "category", code: "CATEGORY_INVALID" } };
-  if (!jobType) return { error: { field: "type", code: "TYPE_INVALID" } };
-  if (!location) return { error: { field: "location", code: "LOCATION_INVALID" } };
-  if (input.area && !location.areas.includes(input.area)) return { error: { field: "area", code: "AREA_INVALID" } };
-  return { resolved: { category, categories, jobType, location } };
+  const primaryType = jobTypes.find((jt) => jt.name === input.type || jt.id === input.type);
+  if (!primaryType || jobTypes.length !== input.typeIds.length) return { error: { field: "type", code: "TYPE_INVALID" } };
+  const primaryLocation = locations.find((loc) => loc.name === input.locationSlug || loc.slug === input.locationSlug || loc.id === input.locationSlug);
+  if (!primaryLocation || locations.length !== input.locationIds.length) return { error: { field: "location", code: "LOCATION_INVALID" } };
+  // Validate each branch's area belongs to that branch's location
+  for (const branch of input.branches) {
+    if (branch.area) {
+      const branchLoc = locations.find((l) => l.name === branch.regency || l.slug === branch.regency || l.id === branch.regency);
+      if (branchLoc && !branchLoc.areas.includes(branch.area)) {
+        return { error: { field: "area", code: "AREA_INVALID" } };
+      }
+    }
+  }
+  return {
+    resolved: { category, categories, jobType: primaryType, jobTypes, location: primaryLocation, locations, branches: input.branches },
+  };
 }
 

@@ -182,6 +182,7 @@ create table if not exists public.jobs (
   category_id       uuid not null references public.job_categories(id),
   category_slugs    text[] not null default '{}',
   type_id           uuid not null references public.job_types(id),
+  type_ids          uuid[] not null default '{}',
   description       text not null,
   responsibilities  text[] not null default '{}',
   requirements      text[] not null default '{}',
@@ -199,6 +200,8 @@ create table if not exists public.jobs (
 
   -- Location (§19)
   location_id       uuid not null references public.job_locations(id),
+  location_ids      uuid[] not null default '{}',
+  location_branches jsonb not null default '[]',
   area              text not null,
 
   -- Application methods (§11) — at least one required
@@ -219,7 +222,7 @@ create table if not exists public.jobs (
   -- Additional role titles for the same posting (§10, migration 025) — the
   -- primary `title` stays the headline (slug/SEO); these are extra roles that
   -- are shown and searched with equal weight.
-  extra_titles      text[] not null default '{}' constraint jobs_extra_titles_max check (coalesce(array_length(extra_titles, 1), 0) <= 5),
+  extra_titles      text[] not null default '{}' constraint jobs_extra_titles_max check (coalesce(array_length(extra_titles, 1), 0) <= 10),
 
   -- Package + lifecycle (§3, §13, §48)
   package_id        uuid references public.job_packages(id),
@@ -237,10 +240,10 @@ create table if not exists public.jobs (
   -- Private management URL (§14)
   management_token  text not null unique default encode(gen_random_bytes(24), 'hex'),
 
-  -- Search (§72) — title + additional role titles + description + company.
-  -- Extra titles are concatenated as extra_titles[1..5] because
+  -- Search (§72) — title + additional role titles + description + company + skills.
+  -- Extra titles are concatenated as extra_titles[1..10] because
   -- array_to_string is STABLE and a generated column only accepts IMMUTABLE
-  -- functions (42P17 "generation expression is not immutable"). Slots 1..5
+  -- functions (42P17 "generation expression is not immutable"). Slots 1..10
   -- are guaranteed by jobs_extra_titles_max = MAX_EXTRA_TITLES (job-titles.ts).
   search_vector     tsvector generated always as (
     to_tsvector(
@@ -251,6 +254,11 @@ create table if not exists public.jobs (
       coalesce(extra_titles[3],'') || ' ' ||
       coalesce(extra_titles[4],'') || ' ' ||
       coalesce(extra_titles[5],'') || ' ' ||
+      coalesce(extra_titles[6],'') || ' ' ||
+      coalesce(extra_titles[7],'') || ' ' ||
+      coalesce(extra_titles[8],'') || ' ' ||
+      coalesce(extra_titles[9],'') || ' ' ||
+      coalesce(extra_titles[10],'') || ' ' ||
       coalesce(description,'') || ' ' ||
       coalesce(company_name,'') || ' ' ||
       public.immutable_text_array_to_string(skills)
@@ -267,7 +275,10 @@ create index if not exists idx_jobs_pub_start     on public.jobs(publication_sta
 create index if not exists idx_jobs_pub_end       on public.jobs(publication_end);
 create index if not exists idx_jobs_featured_end  on public.jobs(featured_end);
 create index if not exists idx_jobs_category      on public.jobs(category_id);
+create index if not exists idx_jobs_type          on public.jobs(type_id);
+create index if not exists idx_jobs_type_ids      on public.jobs using gin(type_ids);
 create index if not exists idx_jobs_location      on public.jobs(location_id);
+create index if not exists idx_jobs_location_ids  on public.jobs using gin(location_ids);
 create index if not exists idx_jobs_area          on public.jobs(area);
 create index if not exists idx_jobs_package       on public.jobs(package_id);
 create index if not exists idx_jobs_company       on public.jobs(company_id);

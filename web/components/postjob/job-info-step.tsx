@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Plus, X } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { categories, jobTypes, locations } from "@/data/seed";
 import { Input, Textarea } from "@/components/ui/input";
@@ -61,8 +61,6 @@ export default function JobInfoStep({
   const { t } = useLang();
   const [showMore, setShowMore] = useState(false);
 
-  const regency = locations.find((l) => l.name === form.regency);
-
   // Immediate live validation: salary min must not exceed salary max.
   const salaryMinNum = form.salaryMin ? Number(form.salaryMin) : null;
   const salaryMaxNum = form.salaryMax ? Number(form.salaryMax) : null;
@@ -116,39 +114,131 @@ export default function JobInfoStep({
           />
         </Field>
         <Field label={t("job_type")} required>
-          <Sel value={form.type} onChange={(v) => set("type", v)} placeholder={t("job_type")}>
-            {jobTypes.map((jt) => (
-              <option key={jt} value={jt}>
-                {jt}
-              </option>
-            ))}
-          </Sel>
-          {showErrors && !form.type && <Err>{t("err_select")}</Err>}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {jobTypes.map((jt) => {
+              const on = form.typeIds.includes(jt);
+              return (
+                <button
+                  key={jt}
+                  type="button"
+                  onClick={() => {
+                    const next = on
+                      ? form.typeIds.filter((t) => t !== jt)
+                      : [...form.typeIds, jt].slice(0, 4);
+                    // Always keep at least one type selected.
+                    if (next.length === 0) return;
+                    set("typeIds", next);
+                    set("type", next[0]);
+                  }}
+                  aria-pressed={on}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${on
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-foreground hover:bg-secondary"}`}
+                >
+                  {on && <span aria-hidden>✓</span>}
+                  {jt}
+                </button>
+              );
+            })}
+          </div>
+          {form.typeIds.length >= 4 && (
+            <p className="mt-1.5 text-xs text-muted-foreground">{t("job_type_max_hint")}</p>
+          )}
+          {showErrors && form.typeIds.length === 0 && <Err>{t("err_select")}</Err>}
         </Field>
       </div>
 
       <Field label={t("regency")} required>
-        <Sel value={form.regency} onChange={(v) => set("regency", v)} placeholder={t("regency")}>
-          {locations.map((l) => (
-            <option key={l.slug} value={l.name}>
-              {l.name}
-            </option>
-          ))}
-        </Sel>
-        {showErrors && !form.regency && <Err>{t("err_select")}</Err>}
-      </Field>
+        <div className="space-y-2">
+          {(() => {
+            const currentBranches: Array<{ regency: string; area: string }> =
+              form.branches && form.branches.length > 0
+                ? form.branches
+                : form.locationIds && form.locationIds.length > 0
+                ? form.locationIds.map((reg, i) => ({ regency: reg, area: i === 0 ? form.area : "" }))
+                : form.regency ? [{ regency: form.regency, area: form.area }] : [{ regency: "", area: "" }];
 
-      {regency && regency.areas.length > 0 && (
-        <Field label={t("area")}>
-          <Sel value={form.area} onChange={(v) => set("area", v)} placeholder={t("area")} allowEmpty>
-            {regency.areas.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </Sel>
-        </Field>
-      )}
+            const updateBranches = (next: Array<{ regency: string; area: string }>) => {
+              set("branches", next);
+              set("locationIds", next.map((b) => b.regency).filter(Boolean));
+              set("regency", next[0]?.regency ?? "");
+              set("area", next[0]?.area ?? "");
+            };
+
+            return (
+              <>
+                {currentBranches.map((branch, index) => {
+                  const loc = locations.find((l) => l.name === branch.regency);
+                  return (
+                    <div key={`loc-${index}`} className="flex items-center gap-2">
+                      <Sel
+                        value={branch.regency}
+                        onChange={(v) => {
+                          const next = [...currentBranches];
+                          next[index] = { regency: v, area: "" };
+                          updateBranches(next);
+                        }}
+                        placeholder={t("regency")}
+                      >
+                        {locations.map((l) => (
+                          <option key={l.slug} value={l.name}>
+                            {l.name}
+                          </option>
+                        ))}
+                      </Sel>
+                      {loc && loc.areas.length > 0 && (
+                        <Sel
+                          value={branch.area}
+                          onChange={(v) => {
+                            const next = [...currentBranches];
+                            next[index] = { ...next[index], area: v };
+                            updateBranches(next);
+                          }}
+                          placeholder={t("area")}
+                          allowEmpty
+                        >
+                          <option value="">{t("area_only_regency")}</option>
+                          {loc.areas.map((a) => (
+                            <option key={a} value={a}>
+                              {a}
+                            </option>
+                          ))}
+                        </Sel>
+                      )}
+                      {currentBranches.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = currentBranches.filter((_, i) => i !== index);
+                            updateBranches(next.length > 0 ? next : [{ regency: "", area: "" }]);
+                          }}
+                          aria-label={t("remove_location")}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (currentBranches.length >= 5) return;
+                    updateBranches([...currentBranches, { regency: "", area: "" }]);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden /> {t("add_location")}
+                </button>
+                {showErrors && (currentBranches.length === 0 || currentBranches.some((b) => !b.regency)) && (
+                  <Err>{t("err_select")}</Err>
+                )}
+              </>
+            );
+          })()}
+        </div>
+      </Field>
 
       <Field label={t("job_description")} required>
         <RichTextEditor

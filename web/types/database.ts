@@ -83,6 +83,11 @@ export interface JobLocation {
   created_at: string;
 }
 
+export interface JobBranch {
+  regency: string;
+  area: string;
+}
+
 export interface JobType {
   id: string;
   name: string;
@@ -131,6 +136,7 @@ export interface Job {
   title: string;
   category_id: string;
   type_id: string;
+  type_ids: string[];
   description: string;
   responsibilities: string[];
   requirements: string[];
@@ -146,6 +152,8 @@ export interface Job {
   work_mode: WorkMode;
   deadline: string | null;
   location_id: string;
+  location_ids: string[];
+  location_branches?: JobBranch[];
   area: string;
   apply_whatsapp: string | null;
   apply_email: string | null;

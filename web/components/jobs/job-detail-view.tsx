@@ -136,6 +136,14 @@ export default function JobDetailView({
 
   const related = relatedJobs.filter((j) => j.id !== job.id).slice(0, 3);
   const locationLabel = job.area ? `${job.area}, ${job.regency}` : job.regency;
+  const allLocationLabels = job.branches && job.branches.length > 1
+    ? job.branches.map((b) => (b.area ? `${b.area}, ${b.regency}` : b.regency)).join(" • ")
+    : job.locationIds && job.locationIds.length > 1
+    ? `${locationLabel} +${job.locationIds.length - 1}`
+    : locationLabel;
+  const allTypesLabel = job.typeIds && job.typeIds.length > 1
+    ? `${job.type} +${job.typeIds.length - 1}`
+    : job.type;
 const handleShare = async () => {
     try {
       if (navigator.share) {
@@ -220,8 +228,8 @@ const handleShare = async () => {
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <DetailRow icon={MapPin} label={t("location")} value={locationLabel} />
-                <DetailRow icon={Briefcase} label={t("job_type")} value={job.type} />
+                <DetailRow icon={MapPin} label={t("location")} value={allLocationLabels} />
+                <DetailRow icon={Briefcase} label={t("job_type")} value={allTypesLabel} />
                 <DetailRow icon={Wallet} label={t("salary")} value={salary} />
                 <DetailRow icon={Clock} label={t("posted_on")} value={formatPostedTime(job.publishedAt, job.publishedDaysAgo, lang)} />
                 {job.deadline ? (<DetailRow icon={Calendar} label={t("deadline")} value={job.deadline} />) : null}

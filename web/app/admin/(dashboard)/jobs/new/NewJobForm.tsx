@@ -39,7 +39,7 @@ const WORK_MODES = ["onsite", "hybrid", "remote"];
  */
 export default function NewJobForm({ categories, jobTypes, locations, packages }: NewJobFormProps) {
   const [f, setF] = useState({
-    title: "", company: "", extraTitles: [] as string[], categorySlug: "", categorySlugs: [] as string[], type: "", regency: "", area: "", packageCode: "",
+    title: "", company: "", extraTitles: [] as string[], categorySlug: "", categorySlugs: [] as string[], type: "", typeIds: [] as string[], regency: "", locationIds: [] as string[], branches: [] as Array<{ regency: string; area: string }>, area: "", packageCode: "",
     salaryMin: "", salaryMax: "", salaryVisible: true, experience: "", education: "",
     workMode: "onsite", deadline: "", applyWhatsapp: "", applyEmail: "", applyUrl: "",
     description: "", responsibilities: "", requirements: "", benefits: "",
@@ -49,7 +49,6 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
 
-  const currentLocation = locations.find((l) => l.slug === f.regency);
   const selectedPkg = packages.find((p) => p.code === f.packageCode);
 
   const payload = {
@@ -63,8 +62,11 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
     categorySlug: f.categorySlug,
     categorySlugs: f.categorySlugs,
     type: f.type,
+    typeIds: f.typeIds,
     description: f.description,
     regency: f.regency,
+    locationIds: f.locationIds,
+    branches: f.branches,
     area: f.area,
     packageCode: f.packageCode,
     salaryMin: f.salaryMin === "" ? "" : Number(f.salaryMin),
@@ -86,7 +88,7 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
   };
 
   const resetAll = () => setF({
-    title: "", company: "", extraTitles: [] as string[], categorySlug: "", categorySlugs: [] as string[], type: "", regency: "", area: "", packageCode: "",
+    title: "", company: "", extraTitles: [] as string[], categorySlug: "", categorySlugs: [] as string[], type: "", typeIds: [] as string[], regency: "", locationIds: [] as string[], branches: [] as Array<{ regency: string; area: string }>, area: "", packageCode: "",
     salaryMin: "", salaryMax: "", salaryVisible: true, experience: "", education: "",
     workMode: "onsite", deadline: "", applyWhatsapp: "", applyEmail: "", applyUrl: "",
     description: "", responsibilities: "", requirements: "", benefits: "",
@@ -142,11 +144,11 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
                 values={f.extraTitles}
                 onChange={(next) => set("extraTitles", next)}
                 label="Additional titles / roles (optional)"
-                hint="One posting can advertise several roles (max 5). They appear next to the main title on the listing card and are all searchable."
+                hint="One posting can advertise several roles (max 10). They appear next to the main title on the listing card and are all searchable."
                 placeholder="e.g. Waitress"
                 addLabel="Add another role"
                 removeLabel="Remove role"
-                invalidText="Each role must be 3–120 characters (max 5 roles)."
+                invalidText="Each role must be 3–120 characters (max 10 roles)."
               />
 
               <div className="grid gap-5 sm:grid-cols-3">
@@ -161,9 +163,35 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
                   />
                 </Field>
                 <Field label="Job type" required>
-                  <Sel value={f.type} onChange={(v) => set("type", v)} placeholder="Select type">
-                    {jobTypes.map((jt) => <option key={jt} value={jt}>{jt}</option>)}
-                  </Sel>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {jobTypes.map((jt) => {
+                      const on = f.typeIds.includes(jt);
+                      return (
+                        <button
+                          key={jt}
+                          type="button"
+                          onClick={() => {
+                            const next = on
+                              ? f.typeIds.filter((t) => t !== jt)
+                              : [...f.typeIds, jt].slice(0, 4);
+                            if (next.length === 0) return;
+                            set("typeIds", next);
+                            set("type", next[0]);
+                          }}
+                          aria-pressed={on}
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${on
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-background text-foreground hover:bg-secondary"}`}
+                        >
+                          {on && <span aria-hidden>✓</span>}
+                          {jt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {f.typeIds.length >= 4 && (
+                    <p className="mt-1.5 text-xs text-muted-foreground">Maximum 4 job types per posting.</p>
+                  )}
                 </Field>
                 <Field label="Work mode">
                   <Sel value={f.workMode} onChange={(v) => set("workMode", v)} placeholder="Work mode">
@@ -172,22 +200,94 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
                 </Field>
               </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Regency" required>
-                  <Sel value={f.regency} onChange={(v) => { set("regency", v); set("area", ""); }} placeholder="Select regency">
-                    {locations.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}
-                  </Sel>
-                </Field>
-                <Field label="Area / sub-district">
-                  {currentLocation && currentLocation.areas.length > 0 ? (
-                    <Sel value={f.area} onChange={(v) => set("area", v)} placeholder="Select area (optional)" allowEmpty>
-                      {currentLocation.areas.map((a) => <option key={a} value={a}>{a}</option>)}
-                    </Sel>
-                  ) : (
-                    <Input value={f.area} onChange={(e) => set("area", e.target.value)} placeholder="Area (optional)" />
-                  )}
-                </Field>
-              </div>
+              <Field label="Regency" required>
+                <div className="space-y-2">
+                  {(() => {
+                    const currentBranches: Array<{ regency: string; area: string }> =
+                      f.branches && f.branches.length > 0
+                        ? f.branches
+                        : f.locationIds && f.locationIds.length > 0
+                        ? f.locationIds.map((reg, i) => ({ regency: reg, area: i === 0 ? f.area : "" }))
+                        : f.regency ? [{ regency: f.regency, area: f.area }] : [{ regency: "", area: "" }];
+
+                    const updateBranches = (next: Array<{ regency: string; area: string }>) => {
+                      set("branches", next);
+                      set("locationIds", next.map((b) => b.regency).filter(Boolean));
+                      set("regency", next[0]?.regency ?? "");
+                      set("area", next[0]?.area ?? "");
+                    };
+
+                    return (
+                      <>
+                        {currentBranches.map((branch, index) => {
+                          const loc = locations.find((l) => l.name === branch.regency);
+                          return (
+                            <div key={`loc-${index}`} className="flex items-center gap-2">
+                              <Sel
+                                value={branch.regency}
+                                onChange={(v) => {
+                                  const next = [...currentBranches];
+                                  next[index] = { regency: v, area: "" };
+                                  updateBranches(next);
+                                }}
+                                placeholder="Select regency"
+                              >
+                                {locations.map((l) => (
+                                  <option key={l.slug} value={l.name}>
+                                    {l.name}
+                                  </option>
+                                ))}
+                              </Sel>
+                              {loc && loc.areas.length > 0 && (
+                                <Sel
+                                  value={branch.area}
+                                  onChange={(v) => {
+                                    const next = [...currentBranches];
+                                    next[index] = { ...next[index], area: v };
+                                    updateBranches(next);
+                                  }}
+                                  placeholder="Select area (optional)"
+                                  allowEmpty
+                                >
+                                  <option value="">-- Regency only --</option>
+                                  {loc.areas.map((a) => (
+                                    <option key={a} value={a}>
+                                      {a}
+                                    </option>
+                                  ))}
+                                </Sel>
+                              )}
+                              {currentBranches.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = currentBranches.filter((_, i) => i !== index);
+                                    updateBranches(next.length > 0 ? next : [{ regency: "", area: "" }]);
+                                  }}
+                                  aria-label="Remove location"
+                                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                                >
+                                  <span className="h-4 w-4">✕</span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (currentBranches.length >= 5) return;
+                            updateBranches([...currentBranches, { regency: "", area: "" }]);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+                        >
+                          <span className="h-3.5 w-3.5">+</span> Add location
+                        </button>
+                      </>
+                    );
+                  })()}
+                </div>
+              </Field>
 
               <div className="grid gap-5 sm:grid-cols-3">
                 <Field label="Min salary (IDR)">
