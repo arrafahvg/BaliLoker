@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { EventRow, PublicEvent } from "@/types/database";
@@ -39,7 +40,7 @@ export async function getEventsForDisplay(limit?: number): Promise<PublicEvent[]
 /**
  * Fetches a single published event by its unique slug.
  */
-export async function getEventBySlug(slug: string): Promise<PublicEvent | null> {
+async function fetchEventBySlug(slug: string): Promise<PublicEvent | null> {
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -52,6 +53,16 @@ export async function getEventBySlug(slug: string): Promise<PublicEvent | null> 
   if (error || !data) return null;
   return data as PublicEvent;
 }
+
+/**
+ * The event for one slug, memoised for the lifetime of a single request.
+ *
+ * `/events/[slug]` reads the event twice per request: once in
+ * `generateMetadata()` (for the title/social card) and once in the page body.
+ * React's `cache()` collapses that into one query — the mechanism Next.js
+ * documents for deduplicating a data source that is not `fetch`.
+ */
+export const getEventBySlug = cache(fetchEventBySlug);
 
 /**
  * Fetches all events (including drafts and archived) for admin management.

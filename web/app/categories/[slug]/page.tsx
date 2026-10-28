@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { getPublicCategories, getPublishedJobs } from "@/lib/repositories/public-jobs";
+import { getPublicCategoryBySlug, getPublishedJobsByCategory } from "@/lib/repositories/public-jobs";
 import { categoryLabel } from "@/lib/category-label";
 import CategoryView from "@/components/categories/category-view";
 import JsonLd from "@/components/seo/jsonld";
@@ -17,19 +17,10 @@ async function getLang(): Promise<Lang> {
   return (await cookies()).get("balikerja_lang")?.value === "en" ? "en" : "id";
 }
 
-/**
- * Counts published jobs in a category, honouring the multi-category model
- * (migration 026): a job counts once per category it lists, and categorySlug
- * is the legacy single-category fallback for rows written before that column.
- */
-function countInCategory(jobs: Awaited<ReturnType<typeof getPublishedJobs>>, slug: string): number {
-  return jobs.filter((j) => (j.categorySlugs ?? [j.categorySlug]).includes(slug)).length;
-}
-
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const lang = await getLang();
-  const category = (await getPublicCategories()).find((item) => item.slug === slug);
+  const category = await getPublicCategoryBySlug(slug);
   // 404 from generateMetadata so the HTTP status is real (the app shell in
   // app/loading.tsx has already been streamed by the time the page body runs).
   if (!category) notFound();
@@ -63,12 +54,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function CategoryPage({ params }: PageProps) {
   const { slug } = await params;
   const lang = await getLang();
-  const [categories, jobs] = await Promise.all([getPublicCategories(), getPublishedJobs()]);
-  const category = categories.find((item) => item.slug === slug);
+  const category = await getPublicCategoryBySlug(slug);
   if (!category) notFound();
+  const jobs = await getPublishedJobsByCategory(category);
 
   const label = categoryLabel(category, lang);
-  const activeCount = countInCategory(jobs, slug);
+  // The query already returns only this category's jobs, so its length IS
+  // the count (the old helper recounted them from the full published list).
+  const activeCount = jobs.length;
 
   // An active category with no published job yet renders an "Ada 0 lowongan"
   // page: thin content that is indexable and listed in the sitemap. Twelve new

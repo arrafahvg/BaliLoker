@@ -1,22 +1,36 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
-import kvIncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/kv-incremental-cache";
-import kvNextTagCache from "@opennextjs/cloudflare/overrides/tag-cache/kv-next-tag-cache";
+import r2IncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/r2-incremental-cache";
+import supabaseTagCache from "./lib/cache/supabase-tag-cache";
 
 /**
- * OpenNext Cloudflare adapter with KV-backed incremental cache + tag cache.
+ * OpenNext Cloudflare adapter — R2 incremental cache + Supabase tag cache.
  *
- * The increment cache stores rendered page snapshots and Next data-cache
- * entries (unstable_cache / "use cache") so ISR and stale-while-revalidate
- * work across isolates. The KV namespaces must exist — created via wrangler:
- *    wrangler kv namespace create NEXT_INC_CACHE_KV
- *    wrangler kv namespace create NEXT_TAG_CACHE_KV
+ * History of the ISR/data-cache store (free-plan constraints drove each step):
+ *   1. Workers KV (`kvIncrementalCache`) — hit the free-tier cap of 1,000
+ *      writes/day (the ISR cache alone did ~1,720) → migrated to Supabase
+ *      (`next_cache_entries`, migration 033).
+ *   2. Supabase — worked, but every cache read is an HTTP round-trip + JSON
+ *      envelope parse, adding CPU to page renders that were already borderline
+ *      on the free plan's CPU budget (intermittent Error 1102, a pre-existing
+ *      condition documented 2026-09-22; reproduced as `exceededCpu` on GET /
+ *      right after an admin edit invalidated the home page).
+ *   3. Now: the adapter's native `r2IncrementalCache` — R2 is a binding, so
+ *      I/O wait is off the CPU budget and reads cost KV-era CPU (≈ zero), with
+ *      the same `incremental-cache/<buildId>/<sha256>.<type>` key format,
+ *      strong consistency (no 60s KV lag) and a generous free tier.
  *
- * R2 incremental cache (recommended for higher throughput, no 60s eventual
- * consistency penalty) is available once R2 is enabled on the account and a
- * bucket is created — replace kvIncrementalCache with r2IncrementalCache and
- * add the R2 bucket binding to wrangler.jsonc.
+ * The tag cache stays on Supabase (`next_cache_tags`): rows are tiny, reads
+ * are batched and request-memoized in `lib/cache/supabase-tag-cache.ts`, and
+ * they only exist for `revalidatePath` bookkeeping. `next_cache_entries`
+ * (migration 033) is no longer written — kept as rollback safety and cleaned
+ * by the daily purge in `lib/cache/purge.ts`.
+ *
+ * In `next dev`, tag-cache persistence is disabled so dev churn never touches
+ * the shared Supabase project.
  */
 export default defineCloudflareConfig({
-  incrementalCache: kvIncrementalCache,
-  tagCache: kvNextTagCache,
+  incrementalCache: r2IncrementalCache,
+  tagCache: supabaseTagCache,
 });
+
+

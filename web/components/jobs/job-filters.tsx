@@ -1,6 +1,5 @@
 "use client";
 
-import { Dispatch, SetStateAction } from "react";
 import { useLang } from "@/lib/i18n/context";
 import { categoryLabel } from "@/lib/category-label";
 import { experienceLevels, educationLevels, workModes } from "@/data/seed";
@@ -80,15 +79,21 @@ export function FilterContent({
   jobTypes,
 }: {
   filters: JobFiltersState;
-  setFilters: Dispatch<SetStateAction<JobFiltersState>>;
+  /**
+   * Applies a new filter set. The parent owns the state (it lives in the URL),
+   * so this is a plain callback rather than a React state setter.
+   */
+  setFilters: (next: JobFiltersState) => void;
   locations: Location[];
   categories: Category[];
   jobTypes: string[];
 }) {
   const { t, lang } = useLang();
   const selectedLocation = locations.find((l) => l.slug === filters.locations[0]);
-  const set = (key: keyof JobFiltersState) => (val: unknown) =>
-    setFilters((f) => ({ ...f, [key]: val }) as JobFiltersState);
+  // The parent owns the filter state, so every change is a new state object
+  // handed back to it.
+  const set = <K extends keyof JobFiltersState>(key: K, value: JobFiltersState[K]) =>
+    setFilters({ ...filters, [key]: value });
 
   return (
     <div>
@@ -97,7 +102,7 @@ export function FilterContent({
         <CheckRow
           label={t("featured_jobs")}
           checked={filters.featuredOnly}
-          onChange={() => setFilters((f) => ({ ...f, featuredOnly: !f.featuredOnly }))}
+          onChange={() => set("featuredOnly", !filters.featuredOnly)}
         />
       </FilterGroup>
 
@@ -109,15 +114,9 @@ export function FilterContent({
               label={l.name}
               checked={filters.locations.includes(l.slug)}
               onChange={() =>
-                setFilters((f) => ({
-                  ...f,
-                  locations: f.locations.includes(l.slug)
-                    ? f.locations.filter((s) => s !== l.slug)
-                    : [...f.locations, l.slug],
-                  // Location changed — drop selected areas so they never leak
-                  // across regencies.
-                  areas: [],
-                }))
+                set("locations", filters.locations.includes(l.slug)
+                  ? filters.locations.filter((v) => v !== l.slug)
+                  : [...filters.locations, l.slug])
               }
             />
           ))}
@@ -137,10 +136,9 @@ export function FilterContent({
                 label={area}
                 checked={filters.areas.includes(area)}
                 onChange={() =>
-                  setFilters((f) => ({
-                    ...f,
-                    areas: f.areas.includes(area) ? f.areas.filter((a) => a !== area) : [...f.areas, area],
-                  }))
+                  set("areas", filters.areas.includes(area)
+                      ? filters.areas.filter((v) => v !== area)
+                      : [...filters.areas, area])
                 }
               />
             ))}
@@ -156,12 +154,9 @@ export function FilterContent({
               label={categoryLabel(c, lang)}
               checked={filters.categories.includes(c.slug)}
               onChange={() =>
-                setFilters((f) => ({
-                  ...f,
-                  categories: f.categories.includes(c.slug)
-                    ? f.categories.filter((s) => s !== c.slug)
-                    : [...f.categories, c.slug],
-                }))
+                set("categories", filters.categories.includes(c.slug)
+                    ? filters.categories.filter((v) => v !== c.slug)
+                    : [...filters.categories, c.slug])
               }
             />
           ))}
@@ -169,19 +164,19 @@ export function FilterContent({
       </FilterGroup>
 
       <FilterGroup label={t("job_type")}>
-        <CheckboxList options={jobTypes} value={filters.types} onChange={set("types")} />
+        <CheckboxList options={jobTypes} value={filters.types} onChange={(v) => set("types", v)} />
       </FilterGroup>
 
       <FilterGroup label={t("work_arrangement")}>
-        <CheckboxList options={[...workModes]} value={filters.workModes} onChange={set("workModes")} />
+        <CheckboxList options={[...workModes]} value={filters.workModes} onChange={(v) => set("workModes", v)} />
       </FilterGroup>
 
       <FilterGroup label={t("experience")}>
-        <CheckboxList options={experienceLevels} value={filters.experience} onChange={set("experience")} />
+        <CheckboxList options={experienceLevels} value={filters.experience} onChange={(v) => set("experience", v)} />
       </FilterGroup>
 
       <FilterGroup label={t("education")}>
-        <CheckboxList options={educationLevels} value={filters.education} onChange={set("education")} />
+        <CheckboxList options={educationLevels} value={filters.education} onChange={(v) => set("education", v)} />
       </FilterGroup>
     </div>
   );

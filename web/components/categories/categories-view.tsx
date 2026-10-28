@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useLang } from "@/lib/i18n/context";
-import type { Category, Job } from "@/types";
+import type { Category } from "@/types";
 import { categoryIcon } from "@/lib/category-icons";
 import { categoryLabel } from "@/lib/category-label";
 import PageHeader from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
-export default function CategoriesView({ categories, jobs }: { categories: Category[]; jobs: Job[] }) {
+export default function CategoriesView({ categories, counts }: { categories: Category[]; counts: Record<string, number> }) {
   const { t, lang } = useLang();
-  const count = (slug: string) => jobs.filter((j) => (j.categorySlugs ?? [j.categorySlug]).includes(slug)).length;
+  const count = (slug: string) => counts[slug] ?? 0;
 
   // Only categories with at least one published job are linked. /categories/[slug]
   // deliberately 404s for an empty category (thin "Ada 0 lowongan" content, and

@@ -8,6 +8,11 @@ export interface Location {
   areas: string[];
 }
 
+export interface JobBranch {
+  regency: string;
+  area: string;
+}
+
 export interface Category {
   slug: string;
   /** Indonesian label (job_categories.name). */
@@ -62,7 +67,13 @@ export interface Job {
   categorySlugs?: string[];
   category: string;
   type: string;
+  /** All selected job type ids (max 4). Optional for seed/partial data. */
+  typeIds?: string[];
   regency: string;
+  /** All selected branch location ids (max 5). Optional for seed/partial data. */
+  locationIds?: string[];
+  /** Detailed branches with area/sub-district per location (max 5). */
+  branches?: JobBranch[];
   area: string;
   salaryMin: number;
   salaryMax: number;

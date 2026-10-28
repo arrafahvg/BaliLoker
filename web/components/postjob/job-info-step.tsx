@@ -142,7 +142,7 @@ export default function JobInfoStep({
           {form.typeIds.length >= 4 && (
             <p className="mt-1.5 text-xs text-muted-foreground">{t("job_type_max_hint")}</p>
           )}
-          {showErrors && form.typeIds.length === 0 && <Err>{t("err_select")}</Err>}\n          {showErrors && form.typeIds.length > 4 && <Err>{t("err_type")}</Err>}
+          {showErrors && form.typeIds.length === 0 && <Err>{t("err_select")}</Err>}
         </Field>
       </div>
 

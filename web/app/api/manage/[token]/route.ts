@@ -114,7 +114,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const tax = await resolveTaxonomies(parsed.data!);
   if (tax.error) return NextResponse.json({ error: "VALIDATION", issues: [tax.error] }, { status: 400 });
 
-  const { category, jobType, location } = tax.resolved!;
+  const { category, jobType, jobTypes, location, locations, branches } = tax.resolved!;
   const d = parsed.data!;
   const { error: updateErr } = await supabaseAdmin
     .from("jobs")
@@ -141,7 +141,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       deadline: d.deadline,
       category_id: category.id,
       type_id: jobType.id,
+      type_ids: jobTypes.map((jt) => jt.id),
       location_id: location.id,
+      location_ids: locations.map((loc) => loc.id),
+      location_branches: branches ?? [],
       area: d.area,
       apply_whatsapp: d.applyWhatsapp,
       apply_email: d.applyEmail,

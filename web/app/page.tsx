@@ -10,7 +10,7 @@ import BannerSlot from "@/components/home/banner-slot";
 import SeoContentSection from "@/components/home/seo-content-section";
 import HomeEventsSection from "@/components/home/upcoming-events";
 import JsonLd from "@/components/seo/jsonld";
-import { getPublicCategories, getPublicLocations, getPublishedJobs } from "@/lib/repositories/public-jobs";
+import { getFeaturedJobs, getLatestJobs, getPublicCategories, getPublicLocations } from "@/lib/repositories/public-jobs";
 import { getPublicBanners, getPublicSettings, settingString } from "@/lib/repositories/public-content";
 import { getEventsForDisplay } from "@/lib/repositories/events";
 import { Skeleton } from "@/components/ui/label";
@@ -67,8 +67,13 @@ function HomeSkeleton() {
  * route's own render, so statuses stay correct while the skeleton still shows.
  */
 async function HomeContent() {
-  const [jobs, locations, categories, banners, settings, events] = await Promise.all([
-    getPublishedJobs(),
+  const [featured, latest, locations, categories, banners, settings, events] = await Promise.all([
+    // The homepage shows 6 featured + 9 latest cards. Fetching exactly those
+    // rows from the database instead of downloading every published job (and
+    // filtering in the browser) is what keeps a cold home render inside the
+    // Worker CPU budget.
+    getFeaturedJobs(6),
+    getLatestJobs(9),
     getPublicLocations(),
     getPublicCategories(),
     getPublicBanners(),
@@ -127,8 +132,8 @@ async function HomeContent() {
       >
         <HeroSearch locations={locations} categories={categories} />
       </Suspense>
-      <FeaturedJobs jobs={jobs} />
-      <LatestJobs jobs={jobs} />
+      <FeaturedJobs jobs={featured} />
+      <LatestJobs jobs={latest} />
       <BannerSlot placement="home_middle" banners={banners} />
       {/* Community Events: one horizontal swipeable row, automatically hidden
           when 0 events exist. */}

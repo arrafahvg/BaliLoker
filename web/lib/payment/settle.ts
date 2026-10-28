@@ -1,7 +1,11 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { newCvAccessExpiry } from "@/lib/cv/repository";
-import { sendManageLinkEmail, sendCvExportReadyEmail } from "@/lib/email/notifications";
+import {
+  sendManageLinkEmail,
+  sendCvExportReadyEmail,
+  sendModerationNotificationEmail,
+} from "@/lib/email/notifications";
 
 /**
  * Shared "the payment is settled" routine (spec §6, §37, §77).
@@ -97,6 +101,14 @@ export async function markPaymentPaid(paymentId: string, opts: SettlePaymentOpti
     await sendManageLinkEmail(jobId);
   } catch (err) {
     console.error("MANAGE_LINK_EMAIL_SETTLE_TRIGGER_FAILED:", err);
+  }
+
+  // Moderation notification (§37) — tells the admin a paid job is ready for
+  // review, with a direct link to /admin/moderation. Fire-and-safe.
+  try {
+    await sendModerationNotificationEmail(jobId);
+  } catch (err) {
+    console.error("MODERATION_NOTIFY_SETTLE_TRIGGER_FAILED:", err);
   }
 
   return true;

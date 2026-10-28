@@ -8,6 +8,7 @@ import { useLang } from "@/lib/i18n/context";
 import { categoryLabel } from "@/lib/category-label";
 import type { Category, Location } from "@/types";
 import { Button } from "@/components/ui/button";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { setRouteLoading } from "@/components/layout/route-loading-overlay";
 
 export default function HeroSearch({ locations, categories }: { locations: Location[]; categories: Category[] }) {
@@ -18,14 +19,24 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
   const [loc, setLoc] = useState(params.get("location") || "");
   const [cat, setCat] = useState(params.get("category") || "");
 
+  // The dropdown options are derived from the props; an empty value means
+  // "nothing chosen yet" and is rendered as the muted placeholder.
+  const locationOptions = locations.map((l) => ({ value: l.slug, label: l.name }));
+  const categoryOptions = categories.map((c) => ({ value: c.slug, label: categoryLabel(c, lang) }));
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const sp = new URLSearchParams();
     if (keyword) sp.set("q", keyword);
     if (loc) sp.set("location", loc);
     if (cat) sp.set("category", cat);
+    const query = sp.toString();
+    const href = query ? `/jobs?${query}` : "/jobs";
+    // Submitting the form that is already applied must not start a
+    // navigation (see lib/route-navigation.ts).
+    if (href === window.location.pathname + window.location.search) return;
     setRouteLoading(true); // programmatic push: the click listener cannot see it
-    router.push(`/jobs?${sp.toString()}`);
+    router.push(href);
   };
 
   return (
@@ -64,39 +75,31 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
               />
             </div>
             {/* Location + category sit side-by-side on desktop (one visual group). */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-1">
-              <div className="relative sm:w-44">
-                <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4" />
-                <select
-                  value={loc}
-                  onChange={(e) => setLoc(e.target.value)}
-                  aria-label={t("hero_location")}
-                  className="w-full appearance-none rounded-xl border border-border bg-background py-3 pl-10 pr-8 text-sm outline-none sm:rounded-full sm:border-0 sm:pl-11"
-                >
-                  <option value="">{t("hero_location")}</option>
-                  {locations.map((l) => (
-                    <option key={l.slug} value={l.slug}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="relative sm:w-44">
-                <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4" />
-                <select
-                  value={cat}
-                  onChange={(e) => setCat(e.target.value)}
-                  aria-label={t("hero_category")}
-                  className="w-full appearance-none rounded-xl border border-border bg-background py-3 pl-10 pr-8 text-sm outline-none sm:rounded-full sm:border-0 sm:pl-11"
-                >
-                  <option value="">{t("hero_category")}</option>
-                  {categories.map((c) => (
-                    <option key={c.slug} value={c.slug}>
-                      {categoryLabel(c, lang)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
+              <SelectDropdown
+                value={loc}
+                options={locationOptions}
+                onChange={setLoc}
+                placeholder={t("hero_location")}
+                clearLabel={t("all_locations")}
+                icon={<MapPin className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
+                className="w-full sm:w-48"
+                triggerClassName="h-11 w-full justify-start"
+                contentClassName="min-w-56"
+                aria-label={t("hero_location")}
+              />
+              <SelectDropdown
+                value={cat}
+                options={categoryOptions}
+                onChange={setCat}
+                placeholder={t("hero_category")}
+                clearLabel={t("all_categories")}
+                icon={<Tag className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
+                className="w-full sm:w-48"
+                triggerClassName="h-11 w-full justify-start"
+                contentClassName="min-w-56"
+                aria-label={t("hero_category")}
+              />
             </div>
             <Button type="submit" size="lg" className="rounded-xl px-6 font-semibold sm:rounded-full">
               <Search className="mr-1.5 h-4 w-4" /> {t("hero_search_btn")}

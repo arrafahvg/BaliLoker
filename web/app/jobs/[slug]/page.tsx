@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPublishedJobBySlug, getPublishedJobs } from "@/lib/repositories/public-jobs";
+import { getPublishedJobBySlug, getRelatedJobs } from "@/lib/repositories/public-jobs";
 import JobDetailView from "@/components/jobs/job-detail-view";
 import JsonLd from "@/components/seo/jsonld";
 import { SITE_NAME, absoluteUrl, plainText, siteUrl } from "@/lib/seo";
@@ -45,7 +45,7 @@ export default async function JobDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const { job, closed } = await getPublishedJobBySlug(slug);
   if (!job) notFound();
-  const relatedJobs = (await getPublishedJobs()).filter((item) => (item.categorySlugs ?? [item.categorySlug]).some((slug) => (job.categorySlugs ?? [job.categorySlug]).includes(slug)) && item.id !== job.id);
+  const relatedJobs = await getRelatedJobs(job.id, job.categorySlugs ?? [job.categorySlug]);
 
   const salaryVisible = job.salaryVisible && job.salaryMin;
   const jobUrl = absoluteUrl(`/jobs/${job.slug}`);

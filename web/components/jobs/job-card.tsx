@@ -159,12 +159,21 @@ export default function JobCard({ job, className, featured = false }: { job: Job
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <MapPin className="h-3.5 w-3.5" /> {job.area ? `${job.area}, ` : ""}
+          <MapPin className="h-3.5 w-3.5" />
+          {job.area ? `${job.area}, ` : ""}
           {job.regency}
+          {job.branches && job.branches.length > 1
+            ? ` +${job.branches.length - 1}`
+            : job.locationIds && job.locationIds.length > 1
+            ? ` +${job.locationIds.length - 1}`
+            : ""}
         </span>
         {job.type && (
           <span className="inline-flex items-center gap-1">
-            <Briefcase className="h-3.5 w-3.5" /> {job.type}
+            <Briefcase className="h-3.5 w-3.5" />
+            {job.typeIds && job.typeIds.length > 1
+              ? `${job.type} +${job.typeIds.length - 1}`
+              : job.type}
           </span>
         )}
         {job.workMode && (

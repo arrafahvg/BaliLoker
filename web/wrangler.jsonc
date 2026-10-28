@@ -14,6 +14,20 @@
   "images": {
     "binding": "IMAGES"
   },
+  // ISR/data-cache store. Was Workers KV (NEXT_INC_CACHE_KV, free tier capped
+  // at 1,000 writes/day and the ISR cache exceeded it), then briefly Supabase
+  // (migration 033) — but every cache read over HTTP added CPU to page renders
+  // that were already borderline on the free plan's CPU limit (intermittent
+  // Error 1102). R2 is a binding: I/O is off the CPU budget, same key format
+  // as the KV era, strong consistency, free tier (10 GB / 1M writes / 10M
+  // reads per month). Reads+writes of the tag cache stay on Supabase
+  // (next_cache_tags, migration 033) — tiny rows, not a CPU factor.
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "balikerja-inc-cache"
+    }
+  ],
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",
@@ -35,18 +49,13 @@
   },
   "observability": {
     "enabled": true
-  },
-  // KV incremental cache + KV next-mode tag cache — created with wrangler:
-  //   wrangler kv namespace create NEXT_INC_CACHE_KV
-  //   wrangler kv namespace create NEXT_TAG_CACHE_KV
-  "kv_namespaces": [
-    {
-      "binding": "NEXT_INC_CACHE_KV",
-      "id": "97c3033759024103aac11a46936359e2"
-    },
-    {
-      "binding": "NEXT_TAG_CACHE_KV",
-      "id": "5b4240d90d474e4f81698485efbf4aaa"
-    }
-  ]
+  }
+  // KV incremental + tag caches were removed (migration 033, then the R2
+  // cutover): KV free tier caps writes at 1,000/day and the ISR cache alone
+  // exceeded that. The incremental cache now lives in R2
+  // (NEXT_INC_CACHE_R2_BUCKET, binding above); only the tag cache reads+writes
+  // Supabase (next_cache_tags) via SUPABASE_SERVICE_ROLE_KEY.
+  // The old KV namespaces (97c3033759024103aac11a46936359e2,
+  // 5b4240d90d474e4f81698485efbf4aaa) can be deleted from the Cloudflare
+  // dashboard once this deploy is verified.
 }

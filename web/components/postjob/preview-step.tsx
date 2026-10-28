@@ -24,6 +24,10 @@ export default function PreviewStep({
   const pkg = packages.find((p) => p.id === form.pkgId);
   const pricing = pkg ? resolvePackagePricing(pkg.price, pkg.promoPrice, pkg.promoPercent) : null;
   const location = form.area ? `${form.area}, ${form.regency}` : form.regency;
+  const allLocations = form.branches && form.branches.length > 0
+    ? form.branches.map((b) => (b.area ? `${b.area}, ${b.regency}` : b.regency)).join(" • ")
+    : form.locationIds.length ? form.locationIds.join(", ") : location;
+  const allTypes = form.typeIds.length ? form.typeIds.join(", ") : form.type;
 
   return (
     <div className="space-y-5">
@@ -35,8 +39,8 @@ export default function PreviewStep({
         <p className="mt-1 text-sm text-muted-foreground">{form.company}</p>
 
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-          <PreviewItem label={t("location")} value={location} />
-          <PreviewItem label={t("job_type")} value={form.type} />
+          <PreviewItem label={t("location")} value={allLocations} />
+          <PreviewItem label={t("job_type")} value={allTypes} />
           <PreviewItem label={t("package")} value={pkg ? t(pkg.key) : form.pkgId} />
           {pricing && pricing.hasPromo ? (
             <div className="rounded-lg bg-secondary/50 px-3 py-2">

@@ -25,6 +25,7 @@ interface CurrentSettings {
   paymentExpiryHours: unknown;
   postingMaxActivePerCompany: unknown;
   postingMaxPositions: unknown;
+  moderationNotificationEmail: string;
 }
 
 interface PackageRow {
@@ -278,6 +279,7 @@ export default function SettingsForm({
             {field("Contact address", "contact-address", "contact_address", current.contactAddress)}
             {field("WhatsApp number", "contact-whatsapp", "contact_whatsapp", current.contactWhatsapp)}
             {field("Instagram handle", "contact-instagram", "contact_instagram", current.contactInstagram)}
+            {field("Moderation notification email", "moderation-email", "moderation_notification_email", current.moderationNotificationEmail)}
             <div className="sm:col-span-2 flex justify-end">{saveButton()}</div>
           </form>
         </CardContent>
