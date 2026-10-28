@@ -125,10 +125,8 @@ export default function JobInfoStep({
                     const next = on
                       ? form.typeIds.filter((t) => t !== jt)
                       : [...form.typeIds, jt].slice(0, 4);
-                    // Always keep at least one type selected.
-                    if (next.length === 0) return;
                     set("typeIds", next);
-                    set("type", next[0]);
+                    if (next.length > 0) set("type", next[0]);
                   }}
                   aria-pressed={on}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${on
