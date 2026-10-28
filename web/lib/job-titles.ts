@@ -16,7 +16,7 @@
 export const TITLE_MIN = 3;
 export const TITLE_MAX = 120;
 /** Maximum additional role titles stored on one posting. */
-export const MAX_EXTRA_TITLES = 5;
+export const MAX_EXTRA_TITLES = 10;
 
 /** True when one title (primary or extra) has a valid visible length. */
 export function titleLengthOk(value: string): boolean {

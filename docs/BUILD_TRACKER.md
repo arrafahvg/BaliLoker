@@ -1,6 +1,29 @@
 # BaliKerja Build Tracker
 
-- **Moderation queue — the admin now sees the real listing, in the real formatting (2026-10-22)** — status: **DONE** (implementation commit `7a80906`; deployed to **staging**, pending promotion to `main`).
+- **R2 incremental-cache bucket — a 30-day expiry rule so the cache can never grow without bound (2026-10-22)** — status: **DONE** (bucket configuration change; no code, no deploy, no migration).
+
+  **Objective** — the `balikerja-inc-cache` R2 bucket holds the OpenNext incremental cache under `incremental-cache/`. Nothing in the platform ever deleted those objects: the only lifecycle rule was Cloudflare's default *"abort incomplete multipart uploads"* rule, the daily cron (`lib/cache/purge.ts`) only cleans the **Supabase** tables, and `revalidatePath()` overwrites a key rather than deleting it. So every deploy left a whole `incremental-cache/<buildId>/` folder behind forever.
+
+  **Measured before the change** — 600 objects / 7.84 MB across 2 build-id folders (the bucket's own counters reported 264 objects / 7.61 MB, i.e. the object count lags the listing). Deploy frequency is 5–14/day during active development, ~1–2/week once stable. R2's **hard** limit is *"data storage per bucket: unlimited"*; the 10 GB is the **free-tier allowance** — past it the bucket is billed ($0.015/GB-month), never blocked. So the risk was never a broken site, only an unnoticed invoice and a bucket full of orphans.
+
+  **Change** — one command, on the live bucket:
+  ```bash
+  npx wrangler r2 bucket lifecycle add balikerja-inc-cache purge-incremental-cache incremental-cache/ --expire-days 30
+  ```
+  Verified with `wrangler r2 bucket lifecycle list`: the new rule is **enabled**, scoped to the prefix `incremental-cache/`, action *"Expire objects after 30 days"*, and Cloudflare's default multipart-abort rule is untouched.
+
+  **Why 30 days and not shorter** — this project has a documented history of `exceededCpu` (error 1102) on the free Workers plan, so a short expiry that deletes the **current** build's hot cache (`/`, `/jobs`) would force re-renders and risk exactly that. 30 days guarantees the live build's cache is never touched: every deploy starts a fresh `<buildId>` folder, so objects from the build in production are always far younger than the threshold. Only genuinely abandoned build folders age out.
+
+  **Safety verification (measured, not assumed)**
+  - **Nothing is near the threshold**: the oldest object in the bucket is **0.67 days** old, the newest **0.52 days**; **0 objects** are at or over the 30-day line and **0** are within 5 days of it — the rule deletes **nothing today**.
+  - **Orphan folders are never read anyway**: the key format is `incremental-cache/<buildId>/<sha256>.<type>` and the app only ever reads the *current* build id, so a folder from a previous deploy is unreachable. Deleting it cannot change what any visitor sees.
+  - **No data loss**: R2 is a pure cache; the truth is Supabase. A missing entry is a cache **miss**, so the Worker simply re-renders the page and re-caches it — the visitor sees the same content, marginally slower on that one request.
+  - **Site health after the change**: `/jobs` → **10/10 HTTP 200** (1.0–2.7 s), `/` → 200, `/pricing` → 200, `/categories` → 200; `wrangler tail --status error` across 7 live page loads produced **no error lines at all** (no 1102, no `exceededCpu`).
+  - **Cost**: deletes are Class A operations (1 M/month free); at the current rate that is ~11 k/month. Storage stays far inside the 10 GB free tier.
+
+  **Undo** (if ever needed): `npx wrangler r2 bucket lifecycle remove balikerja-inc-cache --id <RULE_ID>`.
+
+- **Moderation queue — the admin now sees the real listing, in the real formatting (2026-10-22)** — status: **DONE** (implementation commit `e370b7e`; deployed to **staging** for the owner's test, then promoted to `main` — production deploy `6f1f3a0e`, GitHub Actions run `39732353728`, both **success**).
 
   **Objective** — the owner reported (with a screenshot of the `/admin` moderation queue) that the admin could not see the job description "with the same formatting that the user fills in on the job creation form", and could not see "in detail how it looks like".
 
@@ -26,7 +49,396 @@
   4. **An escape hatch to correct the content** — the moderation card links to `/admin/jobs/[id]`, the same screen that already had the identical `RichTextEditor`. That screen now understands a `PENDING_REVIEW` job (title "Review job", a "← Back to moderation queue" link, a preview link and a note that saving keeps the job in the queue); `saveAdminJobAction` already allowed saving a non-draft job without publishing it, and its success message + `/admin` revalidation were corrected accordingly. The link is hidden for admins without the `jobs` capability (a MODERATOR may review and approve but must not open the full edit form).
   5. **The salary is always visible to the moderator** — the card shows the real range plus "(hidden from seekers)" when `salary_visible` is off, because a suspiciously high salary is a risk signal the moderator must judge.
 
-  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all 12 touched/added files PASS (0 warnings); `npm run build` PASS on **both** the `main` codebase and the `staging` codebase (the new route appears in `.next/app-path-routes-manifest.json` as `/admin/jobs/[id]/preview` in both). Verified **live against the staging database** with the owner's own pending job through a throwaway probe route (since removed): the raw stored value is plain text, `isRichHtml = false`, the shared renderer emits `<p class="richtext-content whitespace-pre-line">` (identical to the public page's plain-text branch), the rich-HTML case still renders `<strong>`/`<ul>`/`<a>` intact, the admin guard redirects an anonymous request on the preview route to `/admin/login`, and the moderation card renders the new spec grid, "Listing details" block, "How to apply" block, "Preview as a seeker" and "Review & edit details" links (headless-Edge screenshot at 1100 px). No new dependency, no migration, no new API route.
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all 12 touched/added files PASS (0 warnings); `npm run build` PASS (the new route appears in `.next/app-path-routes-manifest.json` as `/admin/jobs/[id]/preview`). Verified **live against the staging database** with the owner's own pending job through a throwaway probe route (since removed): the raw stored value is plain text, `isRichHtml = false`, the shared renderer emits `<p class="richtext-content whitespace-pre-line">` (identical to the public page's plain-text branch), the rich-HTML case still renders `<strong>`/`<ul>`/`<a>` intact, the admin guard redirects an anonymous request on the preview route to `/admin/login`, and the moderation card renders the new spec grid, "Listing details" block, "How to apply" block, "Preview as a seeker" and "Review & edit details" links (headless-Edge screenshot at 1100 px). No new dependency, no migration, no new API route.
+
+- **Admin event form still overflowed after a poster upload (2026-10-22)** — status: **DONE** (implementation commit `a72e6d3`; deployed).
+
+  **Objective** — the 2026-10-21 fix (commit `b88a7d5`) capped the poster URL text, but the form on `/admin/events/new` still overflowed to the right on mobile once a poster was uploaded. The earlier fix addressed the *symptom* (the URL text) but not the *cause*.
+
+  **Cause — the form root is a `<fieldset>`.** The UA stylesheet sets `min-inline-size: min-content` on `fieldset`, so the form root grew to the **min-content width of its content** — which, with a long unbreakable storage URL inside, was 1013px. `max-w-4xl` and `w-full` on the wrappers below could not constrain it, because the fieldset's own minimum size won. Rendering the **real** `EventForm` (it takes `initialEvent` as a prop, so the auth guard is bypassed) inside the **real** `AdminDashboardLayout` in a throwaway route and measuring in headless Edge at 390px showed the whole form was inflated — including the *first* card, which has no poster at all:
+
+  | measurement | before | after |
+  |---|---|---|
+  | viewport | 390 | 390 |
+  | card width | **1081** | **358** (right edge 374) |
+  | `body.scrollWidth` | **1097** | **390** |
+  | elements past the viewport | **88** | **0** |
+  | URL `<p>` width / truncated | — | 290 / yes |
+
+  The first offender reported by the DOM sweep was `FIELDSET.space-y-6`, which is what pointed at the real cause.
+
+  **Fix** — `min-w-0` on the `<fieldset>` (overrides the UA `min-inline-size: min-content`), so the form root is now constrained by its parent and the cards size to the container. `.richtext-area` additionally got `overflow-wrap: anywhere; word-break: break-word`, so a long URL pasted into the description cannot stretch the editor (and with it the form) past the viewport. The `event-form.tsx` `<fieldset>` is the only one in the codebase.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0 components/admin/events/event-form.tsx` PASS (0 warnings); `npm run build` PASS. Measured with the real `EventForm` + real admin shell at **320px, 390px and 1280px**: `body.scrollWidth` equals the viewport and **0** elements past the viewport at every width, both before and after scrolling to the poster section. Verified with a real 1920×1080 poster (scales to the column width, `imgRight` 270 at 320px) and with a long pasted URL in the description. The throwaway probe route and its fixture image were removed, and the stale `.next/types` entries cleared.
+
+- **Admin event poster field overflowed the viewport (2026-10-21)** — status: **DONE** (implementation commit `b88a7d5`; deployed).
+
+  **Objective & Implementation** — on `/admin/events/new` the form overflowed once a poster had been uploaded: the storage URL ran off the right edge and the whole form was pushed past the viewport. The admin area needs auth, so the markup was replicated in a throwaway page with the **exact** wrapper chain (`container-page` → `mx-auto max-w-4xl` → card → poster row) and measured in headless Edge at a 390px viewport:
+
+  | measurement | before | after |
+  |---|---|---|
+  | viewport | 390 | 390 |
+  | card | 358 (right edge 374) | 358 (right edge 374) |
+  | text column | **663** | **290** |
+  | URL `<p>` right edge | **713** | 340 |
+  | `body.scrollWidth` | **713** | **390** |
+  | elements past the viewport | **2** | **0** |
+
+  **Cause** — the poster row is `flex flex-col sm:flex-row items-start`, and in a **column** flex container `align-items: flex-start` sizes the item to its **max-content** width, which for the unbreakable storage URL is 663px. `min-w-0` does not help there: it only overrides the automatic minimum size on the **main axis of a row** container, so the `truncate` on the URL had nothing to truncate against and the row grew until it dragged the whole document 323px past the viewport.
+
+  **Fix** — the text column is now `w-full min-w-0 flex-1 sm:w-auto`: on mobile it is capped at the card's content width and the URL ellipsises ("https://…/storag…"), and from `sm` up the existing flex behaviour is unchanged. The poster `<img>` also got `max-w-full`, so a wide poster cannot overflow either.
+
+  This is the same class of bug as the `/jobs/[slug]` mobile overflow fixed on 2026-09-20 (a replaced element / unbreakable string inflating a flex or grid track). The admin **event** form was the only place left: the shared `postjob/image-upload.tsx` control shows a preview thumbnail rather than the URL text, so it never had the problem.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on the changed file PASS (0 warnings); `npm run build` PASS (the throwaway probe route was removed again and the stale `.next/types` entries for it were cleared). Measured after the fix on the same 390px viewport: `body.scrollWidth` 390, **0** elements past the viewport, and the URL renders with an ellipsis; at 1280px the desktop layout is unchanged (0 elements past the viewport).
+
+- **Cloudflare CPU: what the 1102/503 failures actually are (2026-10-21)** — status: **DONE** (measured with `wrangler tail` against the deployed Worker).
+
+  **Finding — the per-invocation limit is NOT 10 ms.** The 1102s are **not** a single request exceeding a 10 ms ceiling. The evidence, all from `wrangler tail` on the live Worker:
+
+  - **Successful requests use 10 – 449 ms of CPU per invocation** (e.g. `/jobs?q=chef` 255 ms, `/jobs` 61 – 166 ms, `/jobs/server-barista-seminyak` 618 ms). A hard 10 ms per-invocation ceiling would have killed every one of them, so **the limit in force is far above 10 ms** — the account is on Workers Standard/Paid, not the 10 ms Free ceiling. (`GET /accounts/{id}/subscriptions` returns **403** for the OAuth token the CLI holds, so the plan itself cannot be read from the API: **it has to be confirmed in the Cloudflare dashboard** — Workers → Account → Plan. `scripts/cf-plan-check.ps1` prints what the API *can* tell us.)
+  - **The failures report a flat `cpuTime: 10` with `outcome: exceededCpu`, on routes that cannot possibly need it** — `/favicon.ico`, `/admin/login`, `/events`, `/categories`, `/jobs?q=Che`. A static asset has no Worker logic worth 10 ms of CPU. That is the signature of an invocation terminated because the **account's CPU allowance was already exhausted**, not because the request itself was too expensive.
+  - **Reproduced deliberately**: a 22-request burst made the site answer **503** for 12 of 22 requests, including `/jobs?q=waitress`, which normally costs 10 – 125 ms. Once the allowance is gone, *every* request fails, cheap ones included.
+
+  **So the 1102/503s are a cumulative-budget problem, not a per-request one.** The lever is the total CPU the site burns per visitor, and the most expensive routes are the ones that serialise the most rows.
+
+  **Before / after the search work** (same measurement method, `wrangler tail`, deployed Worker):
+
+  | route | before (median CPU) | after (median CPU) |
+  |---|---|---|
+  | `/jobs` | 282 ms | **107 ms** |
+  | `/jobs?q=chef` | 404 ms | **174 ms** |
+  | `/jobs?q=barista` | 756 ms | **61 ms** |
+  | `/jobs?q=waitress` | 67 ms | 10 – 125 ms (2 of 3 samples hit the exhausted allowance) |
+  | overall (47 samples) | — | min/med/max **10 / 61 / 449 ms**, p90 **405 ms** |
+
+  The "after" numbers are from the build that is **already deployed** and already runs the new RPC path. The remaining CPU is dominated by the **response payload** (`/jobs` = 245 kB for 24 cards), which is the next thing to attack — see the open items below.
+
+  **Two things the measurements did not change** (and that no amount of query tuning will fix): the **homepage is `force-dynamic`**, so it is never served from the R2 ISR cache and every visit pays a full render; and the **admin dashboard is the single most expensive route observed** (`/admin/jobs`: 26 samples, up to 429 ms CPU, 396 ms wall) because it lists the whole jobs table. The admin pages are worth a look before the public ones are optimised further.
+
+  **Recommendation** — move the account to **Workers Paid**. On the Free plan the daily CPU allowance is small enough that one busy day of real traffic (plus a crawler) exhausts it, and from that moment the whole site answers 503 regardless of how well the code is written. The code work reduces the burn; the plan removes the cliff.
+
+- **`/jobs` search UX — filter pills, keyword reset, working "Hapus filter" (2026-10-21)** — status: **DONE** (implementation commit `acf111a`; verified against a local production build).
+
+  **Objective & Implementation** — the server-side search worked, but the controls around it did not:
+
+  - **The "Hapus filter" button did nothing when a search returned 0 jobs.** `paramsFromFilters()` rewrote the filter keys but never touched `?q=`, so clearing the filters navigated to `/jobs?location=…` **without the keyword** — the same zero-result page came back. A new `clearAll()` now navigates to a bare `/jobs`, dropping the keyword, every filter and the page number together, and the empty-state button, the mobile filter sheet and the new "Hapus semua filter" button all use it.
+  - **The keyword could not be cleared from the search bar.** The input holds local state and only navigates on submit, so deleting the text left the previous results on screen. A `×` button now sits inside the search field next to the submit button: it clears the keyword, removes `?q=` from the URL (keeping the other filters) and re-runs the search immediately.
+  - **There was no way to see or undo the active filters.** A new `FilterPills` component renders one removable pill per active filter — the **keyword** plus location, area, category, job type, work mode, experience, education and "featured only". Each `×` drops that one value from the query string; the pills also reset `page`, because a stale page number can point past the end of a smaller result set. A trailing "Hapus semua filter" button clears everything.
+  - **The search field had no example.** The placeholder is now "Contoh: chef, waitress, barista" ("e.g. chef, waitress, barista") instead of the bare label "Kata kunci", so the expected input format is visible before typing. The "Hasil pencarian untuk "chef"" banner that the server already rendered is kept.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint components/jobs lib/i18n --max-warnings=0` PASS (0 warnings); `npm run build` PASS (45 pages, `/jobs` still dynamic). A local production server (`next start`) was checked over HTTP for `/jobs?q=chef`, `/jobs?q=che`, `/jobs?q=chef&location=badung`, `/jobs?q=zzzzzznotajob` and a bare `/jobs`: all **200**; the placeholder, the "Hasil pencarian untuk" banner, the keyword pill, the "Badung" pill, the in-field `×` button and the "Hapus semua filter" button are all present in the rendered HTML; the bare `/jobs` carries no keyword value, no search banner and no pill bar.
+
+  **Note** — the changes are client-side only (the URL stays the source of truth), so the RSC/HTML payload of `/jobs` is unchanged; the Cloudflare CPU work in the entry above is unaffected.
+
+- **`/jobs` search bar + filter chip redesign (2026-10-21)** — status: **DONE** (implementation commit `b22828c`; deployed and verified live).
+
+  **Objective & Implementation** — the first pass of the filter pills used the generic `Button outline` variant, which rendered them as large grey pills that visually outweighed the results and looked out of place next to the search bar. The owner asked for a redesign of the search bar and the chip row, tuned for desktop and mobile.
+
+  - **Search bar + location select.** The form is `flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-3`: on mobile the two controls stack and each is full width for easy tapping; from `sm` up they sit side by side, the search field `flex-1 min-w-0` and the location select a fixed `sm:w-60` (≈4:1). Both controls are now `h-11` (44px) so they share one baseline and meet the mobile tap-target minimum. The two icon buttons (`×` clear and the magnifier) moved into a single absolutely positioned `flex` group, so they can never overlap each other whatever the field width, and the input reserves room for them conditionally (`pr-20` with a keyword, `pr-12` without).
+  - **Filter chips.** Restyled from grey outline buttons to compact emerald badges: `rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-800`. The **whole chip is the dismiss button** rather than a 14px `×` inside it — a lone icon is far below the 44px minimum touch size (WCAG 2.5.5) — so the chip is `min-h-11` on mobile and `sm:min-h-8` on desktop. The label is `truncate`d with a `max-w` so a long keyword cannot stretch the chip past the viewport. The row is `flex flex-wrap items-center gap-2`, so chips wrap onto new lines without horizontal scrolling.
+  - **"Hapus semua filter"** de-prioritised to a quiet text link: `text-xs sm:text-sm font-medium text-gray-500 no-underline hover:text-red-600 hover:underline`. It is right-aligned on mobile (`ml-auto`) and sits seamlessly right after the last chip from `sm` up (`sm:ml-0`), so a single row of chips is not split by a wide empty gap.
+  - **Summary text** "Hasil pencarian untuk "chef"" sits directly above the chips in `text-xs sm:text-sm text-gray-500`.
+
+  **Deliberate deviation** — the request specified `dark:hover:text-red-400`, but **this app ships no dark theme** and Tailwind v4 maps `dark:` to `prefers-color-scheme: dark`; a `dark:` branch therefore renders on the light theme for users whose OS is dark, which is exactly the contrast bug already documented in `components/events/event-card.tsx` (`amber-400` on a white card measured 1.54:1). The light-only palette is used instead. Contrast on the shipped colours: `emerald-800` on `emerald-50` **7.30:1**, `gray-500` on white **4.83:1**, `red-600` on white **4.83:1** — all past the 4.5:1 AA bar.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on both changed files PASS (0 warnings); `npm run build` PASS. The built site was rendered in headless Edge over the DevTools protocol with `Emulation.setDeviceMetricsOverride` (real mobile emulation, not a resized window) and probed for overflow:
+
+  | viewport | `scrollWidth` vs `clientWidth` | elements past the viewport |
+  |---|---|---|
+  | 390px, 2 filters | 390 = 390 | **0** |
+  | 390px, 10 filters (4 wrapped rows) | 390 = 390 | **0** |
+  | 1280px, 2 filters | 1280 = 1280 | **0** |
+  | 1280px, 10 filters | 1280 = 1280 | **0** |
+
+  Screenshots confirmed the stacked mobile form, the desktop side-by-side form, the emerald chips, the summary line and the quiet "Hapus semua filter" link. (Note: a raw `msedge --window-size=390` screenshot *looks* clipped, but that is an artifact of the fixed third-party Instagram widget without device emulation — the same clipping appears on the current production build, and the emulated measurement above shows no overflow.)
+
+  **Deployment** — the first deploy of this commit **failed in the Cloudflare deploy step, not in the build**: `opennextjs-cloudflare deploy` → "Populating remote R2 incremental cache" → `Failed to provision remote R2 bucket "balikerja-inc-cache" … 403 {"code":10042,"message":"Please enable R2 through the Cloudflare Dashboard."}`. This was **not caused by the change** — the OpenNext build and type check had already passed, the bucket exists (`wrangler r2 bucket list` lists `balikerja-inc-cache`, created 2026-10-20) and the **previous** deploy had populated the very same cache successfully 43 minutes earlier. It was a transient Cloudflare API response against the CI API token; **re-running the workflow succeeded** and the change is live. Worth knowing: **every deploy depends on that R2 cache-population step**, so a Cloudflare-side R2 hiccup blocks releases. The owner may still want to confirm R2 is enabled for the CI `CLOUDFLARE_API_TOKEN` in the dashboard (same dashboard as the Workers plan check still outstanding above).
+
+- **`/jobs` results toolbar — unified sort dropdown + count label (2026-10-21)** — status: **DONE** (implementation commit `5c19512`; deployed and verified live).
+
+  **Objective & Implementation** — the results row read "7 lowongan ditemukan" on the left and a bare "Urutkan:" label floating next to a **native `<select>`** on the right, so the control looked like two unrelated pieces. The owner asked for a polished, self-contained toolbar.
+
+  - **New `components/ui/select-dropdown.tsx`** — a reusable, accessible listbox dropdown built on **plain React state**. It is a new file rather than a reuse of `components/ui/dropdown-menu.tsx` because that component is a different thing: its `DropdownMenuTrigger` overrides the child's `onClick` with a no-op (so an `asChild` trigger never opens the menu), the panel is positioned against a `fixed inset-0` overlay instead of the trigger, and it has no keyboard navigation or focus management. No new dependency was added — the repo has only `@radix-ui/react-slot` (no Radix dropdown package, no Headless UI), so a custom implementation keeps the dependency surface unchanged.
+    - Follows the WAI-ARIA **select-only combobox** pattern: the trigger is a `role="combobox"` button with `aria-expanded`, `aria-controls` and `aria-activedescendant`; the popup is a `role="listbox"` that takes DOM focus when it opens; each option is a `role="option"` with `aria-selected`.
+    - Keyboard: ArrowUp/ArrowDown move the highlight (wrapping), Home/End jump to the ends, Enter/Space selects, Escape closes and restores focus to the trigger, Tab closes. Clicking outside closes. `preventDefault` on Enter/Space stops the browser from synthesising a second click that would toggle the popup shut again.
+    - Fully customisable: `value`, `options`, `onChange` plus `prefix`, `icon`, `className`, `triggerClassName`, `contentClassName` and `optionClassName` slots.
+  - **Unified sort control** — the native select is replaced by the new dropdown. The "Urutkan:" label now lives **inside** the pill (`<span class="text-gray-400 font-normal">Urutkan:</span>` + `<span class="font-medium text-gray-800">Rekomendasi</span>`), with a subtle `ArrowUpDown` icon on the left and a custom `ChevronDown` on the right (the native browser arrow is gone); the chevron rotates 180° while the popup is open, and the selected option carries a `Check` mark. The pill is `bg-white border border-gray-200 rounded-full px-4 py-2 shadow-sm transition-all hover:border-gray-300`.
+  - **Results count** — `text-sm font-semibold text-gray-700` with the number highlighted as `font-bold text-emerald-800` (emerald-800 on white = 7.30:1).
+  - **Responsive** — the toolbar row is `flex w-full flex-col items-start justify-between gap-3 sm:flex-row sm:items-center`: stacked on mobile, one row with the count on the left and the sort pill on the right from `sm` up.
+  - **Bug found and fixed while doing this** — the sort value was read straight from the URL (`params.get("sort") ?? "recommended"`), so an unknown `?sort=bogus` left the dropdown with **nothing selected and a blank label** (the native select had simply shown an empty box). The client now validates against the same `SORT_VALUES` list the server uses and falls back to `"recommended"`, and the component itself falls back to the raw value so the trigger can never render blank.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on both changed files PASS (0 warnings); `npm run build` PASS. The built site was driven in headless Edge over the DevTools protocol (real device emulation) and the dropdown was exercised end to end:
+
+  | step | result |
+  |---|---|
+  | closed | `role="combobox"`, `aria-expanded="false"`, label "Urutkan: Rekomendasi", `ChevronDown` + `ArrowUpDown` icons present, no listbox |
+  | click to open | `aria-expanded="true"`, listbox present, 4 options with the correct `aria-selected`, DOM focus moved into the listbox |
+  | ArrowDown ×2 | highlight moved to "Gaji tertinggi" (wrapping works) |
+  | Enter | URL became `?q=chef&sort=salary_high`, trigger read "Urutkan: Gaji tertinggi", listbox closed, focus back on the trigger |
+  | Escape | listbox closed, focus restored to the trigger |
+  | `?sort=bogus` | trigger read "Urutkan: Rekomendasi" — not blank |
+  | overflow @1280px / @390px | `scrollWidth` = `clientWidth`, **0** elements past the viewport |
+
+  The native `<select>` that remains on the page is the **location** dropdown in the search bar, which was deliberately left as a native control (it gives mobile users the OS picker).
+
+- **Hero + `/jobs` location/category dropdowns reuse the new listbox (2026-10-21)** — status: **DONE** (implementation commit `1063469`; deployed and verified live).
+
+  **Objective & Implementation** — the owner asked for the **homepage hero search** location and category pickers to look and feel like the "Urutkan" control built for `/jobs`. Both were native `<select>` elements, so they rendered with the browser's own arrow, had no keyboard navigation and could not show which option was active.
+
+  - **`components/home/hero-search.tsx`** — the two native selects are replaced by the `SelectDropdown` component, so the hero now shows `[📍] Lokasi ⌄` and `[🏷] Kategori ⌄` in exactly the same pill as the `/jobs` "Urutkan" control: white background, `border-gray-200`, `rounded-full`, `shadow-sm`, a muted grey placeholder that turns into the chosen value, a custom `ChevronDown` that rotates while the popup is open, and a `Check` on the active option. The popup is the same panel (rounded-xl, grey border, shadow-lg, `rounded-lg` option rows, grey-100 active highlight). The pickers keep their original behaviour — they only set the value; the search still runs when **Cari** is pressed.
+  - **`components/jobs/jobs-view.tsx`** — the **location** dropdown in the `/jobs` search bar was converted as well. It sat directly above the new "Urutkan" pill, so leaving it native would have made the same page show two different control styles. It keeps its behaviour of applying the filter immediately (and clearing the dependent area filter).
+  - **`components/ui/select-dropdown.tsx`** — three additions to make the component reusable in these contexts:
+    - a `placeholder` prop: shown in the muted colour when nothing is selected (the hero's "Lokasi" / "Kategori" state), while a real choice is rendered in `text-gray-800`;
+    - the popup is now **placed above the trigger when there is no room below it**, and its height is capped to the space that is actually available, so a long list (the location picker has nine entries) scrolls inside the panel instead of running off the viewport;
+    - `focus({ preventScroll: true })` when the popup opens. Without it the browser scrolled the focused listbox into view, which moved the trigger and invalidated the above/below measurement — the popup then opened in the wrong place. This also stopped the page from jumping when a dropdown was opened.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all three files PASS (0 warnings); `npm run build` PASS. Driven in headless Edge over the DevTools protocol (real device emulation):
+
+  | page / viewport | result |
+  |---|---|
+  | `/` @1280px | both hero pickers are `role="combobox"` with the muted "Lokasi"/"Kategori" placeholder; the popup opens downward and stays inside the viewport (367 → 699 of 700) |
+  | `/` @390×620 (short) | the popup **flips above** the trigger and fits (55 → 387 of 620); the page does not scroll (`scrollY` stays 0) |
+  | `/` @390px | pickers stack full width; **0** elements past the viewport |
+  | `/jobs` @390px | the location picker is now the same pill as the "Urutkan" control next to it; the popup opens downward and fits; **0** elements past the viewport |
+  | keyboard | ArrowDown ×2 → "Gianyar", Enter → the trigger reads "Gianyar" and the popup closes (both pages) |
+
+  The homepage reports some elements extending past the viewport, but they are the **pre-existing** horizontal-scroll carousels (`snap-start w-[86%]`) lower on the page — `document.scrollWidth` equals the viewport width, so there is no page-level horizontal overflow, and the same elements are reported on the current production build.
+
+  **Deployed verification** — the live site returns **0 native `<select>` elements** on both pages: the homepage exposes two `role="combobox"` controls (`aria-label="Lokasi"`, `aria-label="Kategori"`) and `/jobs` exposes one (`aria-label="Lokasi"`), all with the shared pill styling and the `ChevronDown` icon.
+
+- **Dropdown options were cut off and unselectable on desktop (2026-10-21)** — status: **DONE** (implementation commit `dfe75ad`; deployed and verified live).
+
+  **Objective & Implementation** — the owner reported that on desktop the **options** of the dropdown were cut off and could not be selected because they were out of reach. Measured against the live site, the cause was precise:
+
+  | measurement | value |
+  |---|---|
+  | nearest clipping ancestor | `SECTION.relative.overflow-hidden` (the hero section), bottom at y = 587 |
+  | option count (categories) | **32** → the list is ~1160px tall |
+  | panel | 367 → 800 (the list is capped and scrolls internally) |
+  | last option ("Pertanian") | at y = 1488 — **outside the viewport** |
+  | `document.elementFromPoint` on the last option | **`null`** — nothing was there to click |
+
+  The popup was an **absolutely positioned** child of the hero search bar, and the hero is wrapped in `<section class="relative overflow-hidden">`. The section therefore **clipped the bottom of the panel**: the panel's own scrollbar was cut off with it, so the lower options could be scrolled to but never clicked, and the last option was not even hit-testable. The absolute positioning could not escape the clip.
+
+  **Fix — the popup is now rendered in a portal on `document.body` with `position: fixed`.** A fixed portal is not affected by any ancestor's `overflow`, and the panel is positioned against the **viewport** rather than the trigger's offset parent. The placement logic is unchanged in spirit but now computes against the viewport: the list opens below the trigger when it fits, above it when there is more room above, and is otherwise capped to the roomier side and scrolls internally. The position is recalculated on open, on scroll and on resize.
+
+  Two supporting changes were needed because the popup no longer lives in the component's DOM subtree:
+  - the **outside-click** handler now checks the portaled list separately from the trigger wrapper, so clicking an option no longer closes the popup before the option is clicked;
+  - **keydown still works**: React propagates events from a portal through the React tree (not the DOM tree), so the listbox keeps receiving the arrow/Enter/Escape handling from the trigger's `onKeyDown`.
+
+  The portal is also rendered only after mount (`document` does not exist during SSR), and it is `visibility: hidden` until the first measurement has placed it, so it never flashes in the wrong spot.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` PASS (0 warnings); `npm run build` PASS. The same reproduction that failed before now passes, and the last option is clicked with a **real mouse event** (not a synthetic `.click()`):
+
+  | page / viewport | before | after |
+  |---|---|---|
+  | `/` @1280×800, category list | clipped by the hero section; last option not hit-testable (`elementFromPoint` → `null`) | `panelClippedByAncestor: false`; after scrolling, the last option is at 759–795, `lastOptionVisible: true`, hit test → `LI`, **real click selects "Pertanian"** |
+  | `/jobs` @1280×800, location list | — | panel 141 → 473, last option "Klungkung" visible, **real click selects it** |
+  | `/` @390×620 | — | the panel flips above the trigger, 0 → 439, fully inside the viewport; after scrolling, the last option is visible and **real click selects "Pertanian"** |
+
+  **Deployed verification** — re-run against the live site: the homepage category panel is 367 → 800 of an 800px viewport with `clippedByAncestor: false`, the last option "Pertanian" is `visible: true` / `inViewport: true` and the topmost element at its coordinates is the option itself (`LI`), and a **real mouse click** selects it. On `/jobs` the location panel is 141 → 473 with the last option "Klungkung" reachable, and the click navigates to `?q=chef&location=klungkung` with the trigger then reading "Klungkung".
+
+- **Dropdown grew without bound while the page was scrolled (2026-10-21)** — status: **DONE** (implementation commit `ecc2fe2`; deployed and verified live).
+
+  **Objective & Implementation** — the owner reported that with the category dropdown open, scrolling the page made the list "longer and longer". The cause was in the placement logic: the panel's `maxHeight` was set to the **space available next to the trigger**, so the more the page was scrolled (the further the trigger moved above the viewport) the more room the panel was given, and it grew towards the full 1160px of content — the 32 categories.
+
+  - **The panel is now capped at a fixed number of option rows** (`maxVisibleOptions`, **default 7**). The cap is computed from the DOM — the measured height of one option row plus the panel's own padding — so it survives any change to the option styling. The panel is therefore never taller than 7 rows, no matter how much room the viewport has, and it keeps the same height while the page scrolls. Anything beyond the 7th row is reached by scrolling inside the panel.
+  - **The popup now closes when its trigger scrolls out of view.** Without this the panel followed the trigger off the top of the screen and the options became unreachable again. Scrolling past the control dismisses the popup, which is the predictable behaviour.
+  - The panel still **follows the trigger** while the trigger is on screen, and the position is recomputed on scroll and on resize.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` PASS (0 warnings); `npm run build` PASS. Driven in headless Edge over the DevTools protocol, opening the dropdown and then scrolling the **page** (not the list) and re-measuring every time:
+
+  | page scroll | panel height | fully visible options | anchored to trigger | in viewport |
+  |---|---|---|---|---|
+  | 0 | **260px** | **7** of 32 | yes | yes |
+  | 60 | **260px** | 7 of 32 | yes | yes |
+  | 120 | **260px** | 7 of 32 | yes | yes |
+  | 200 | **260px** | 7 of 32 | yes | yes |
+  | 1200 | popup **closed** (the trigger left the viewport) | — | — | — |
+
+  The height is now **constant at 260px (7 rows × 36px + 8px padding)** instead of growing towards 1160px. The same holds for the location list (9 options → 7 shown, 2 scrollable): after scrolling the panel to the bottom, "Klungkung" is `visible: true`, `inViewport: true`, the topmost element at its coordinates is the option itself, and a real click selects it. A list **shorter** than the cap is unaffected — the `/jobs` "Urutkan" dropdown has 4 options and still renders all four at 152px.
+
+  **Deployed verification** — re-run against the live site: the homepage category popup is **260px with 7 of 32 options visible** at page scroll 0, 60, 120 and 200 (unchanged), still inside the viewport, and it is closed once the trigger leaves the viewport (scroll 1200). The location popup behaves identically (260px, 7 of 9).
+
+- **A chosen filter could not be undone (2026-10-21)** — status: **DONE** (implementation commits `f96d26b` + `3d0b49d`; deployed and verified live).
+
+  **Objective & Implementation** — the owner asked how to undo a selection: "I select Badung and I changed my mind to not select location — I can't deselect location." The native `<select>` this dropdown replaced had an empty first option (the "Lokasi" placeholder) that cleared the value, and **converting it to the custom listbox dropped that affordance** — once a location was chosen there was no way back to "no location".
+
+  **The approach** — a dedicated **"clear" entry at the top of the list**, which is the standard pattern and the one the native select already used:
+  - it is the **first row**, always in the same place, so it is where the eye goes when looking for a way out;
+  - it is styled as a **reset action**, not as another filter: an `X` icon in grey, muted text and a hairline separator under it, so it reads differently from the real options;
+  - it is a real `role="option"` in the listbox, so the **keyboard reaches it** — with nothing chosen, the highlight starts on the clear entry, and ArrowUp from the first option wraps round to it;
+  - it carries the **current state**: it is `aria-selected="true"` exactly when nothing is chosen, so the list always says which state is active;
+  - the **green check** still marks the chosen option, so "Badung ✓" and "Semua lokasi" together show both the selection and how to undo it.
+
+  `SelectDropdown` gained two optional props: `clearLabel` (the text of the entry) and `clearValue` (the value it sets, an empty string by default). A dropdown that always has a value — the `/jobs` "Urutkan" sort — simply omits `clearLabel` and gets no clear entry, because there is nothing to clear.
+
+  The list is now modelled as a single array of **rows** (the clear entry first, then the options) rather than options alone, so the keyboard, the highlight and the rendering all work on one index space. New i18n keys: `all_locations` ("Semua lokasi" / "All locations") and `all_categories` ("Semua kategori" / "All categories").
+
+  Wired into the homepage hero **location and category** pickers and into the `/jobs` **location** picker.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all four changed files PASS (0 warnings); `npm run build` PASS. Driven in headless Edge over the DevTools protocol with **real mouse events**:
+
+  | step | result |
+  |---|---|
+  | open the list | first row "Semua lokasi" with the `X` icon, `aria-selected="true"` (nothing chosen yet); the other rows follow |
+  | click "Badung" | the trigger reads "Badung"; the URL becomes `?q=chef&location=badung` on `/jobs` |
+  | reopen | "Semua lokasi" is still first and now **not** selected; the selected row is "Badung ✓" |
+  | click "Semua lokasi" | the trigger falls back to the "Lokasi" placeholder, the list closes, and on `/jobs` the URL loses the filter: `?q=chef&location=badung` → `?q=chef` |
+  | reopen | "Semua lokasi" is `aria-selected="true"` again |
+  | the same flow on the hero **category** picker | "Semua kategori" → select "Perhotelan & Pariwisata" → the trigger shows it → "Semua kategori" clears it back to the "Kategori" placeholder |
+
+  **Two bugs found while verifying the clear entry** — the clear worked locally but not on the deployed site, and the diagnostics found why:
+
+  | measurement on the live site | value |
+  |---|---|
+  | topmost element at the clear row's coordinates | `DIV.fixed inset-0 z-[100] …` — the **route-loading overlay**, not the option |
+  | `document.querySelector('[data-route-loading-overlay]')` | present |
+  | overlay z-index vs panel z-index | **100 vs 50** |
+
+  1. **The route-loading overlay sat on top of the dropdown.** It is a full-screen `fixed inset-0 z-[100]` scrim, while the portaled panel was `z-50`, so every click on an option was swallowed by the overlay. The panel is now `z-[110]`, above the overlay, so an open dropdown stays usable while a navigation is in flight.
+  2. **Re-picking the value that is already active started a dead navigation.** `applyFilters` pushed the URL that was already open. Such a navigation never commits, and the overlay only hides when it sees the URL change — so it appeared after its delay and then covered the page **for up to its 10-second safety timeout**, blocking every click. That is a bug of its own, independent of the dropdown: choosing "Badung" while "Badung" was already filtered froze the page for 10s. `applyFilters`, `setSort` and the hero search form now **skip the navigation when the target is the URL that is already open** (new helper `web/lib/route-navigation.ts`).
+
+  **Validation after the fix** — on the live site: the clear row is the topmost element at its coordinates (`isTheOption: true`, no overlay), and a real click clears it — the trigger falls back to the "Lokasi" placeholder and on `/jobs` the URL loses the filter (`?q=chef&location=badung` → `?q=chef`). The hero picker behaves the same way, and no overlay is raised at any point.
+
+- **Job search — one database RPC, server-side pagination, schema repair (2026-10-21)** — status: **IN PROGRESS** (implementation commit below; **migration `035_search_jobs_rpc.sql` is now LIVE in production** — verified below; the deploy itself is verified too).
+
+  **Objective & Implementation** — `/jobs?q=…` fetched up to 100 job rows and let the browser filter, sort and paginate them. The whole result set therefore landed in the Worker's memory and CPU budget on every request, and the page's "N jobs found" count was wrong whenever a filter was applied. The search is now one database round trip.
+
+  - **One RPC does the filtering, the ranking and the pagination** — `supabase/migrations/035_search_jobs_rpc.sql` adds `public.search_jobs(keyword, locations[], areas[], categories[], types[], work_modes[], experience[], education[], featured, sort, limit, offset)`. It matches the keyword against the `simple` tsvector, applies every filter, ranks by `ts_rank_cd` (a title match outranks a description match), and returns the page **together with the total number of matches** (`count(*) over ()`), so the pager and the "N jobs" count need no second query. It is **SECURITY INVOKER**, so the existing RLS policy (`status = 'PUBLISHED' and publication_end > now()`) decides what is visible — an unpublished or expired job can never be returned, and the visibility rule stays written in exactly one place.
+  - **Server-side pagination, 24 jobs a page** — `app/jobs/page.tsx` passes the limit and the offset; the browser no longer receives 100 cards and filters them. The page's own count now comes from the database, so it is correct under every filter combination.
+  - **Comma-separated keywords are OR-ed** — `chef,barista` returns **18** jobs (11 matching "chef" + 7 matching "barista"); `chef barista` stays AND-ed, which is what `websearch_to_tsquery` does. The rewrite happens on the **value**, never on a filter string, so a keyword can no longer break out of the query grammar.
+  - **A malformed keyword can no longer take the page down** — `websearch_to_tsquery` ignores what it cannot parse, so `?q=!!!`, `?q=%25%25` and `?q=x%,id.not.is.null` render "no results" instead of throwing. The repository also catches any search failure and degrades to an empty result set, so a database error never becomes an unhandled server-rendering exception.
+  - **Filters moved into the URL** — the filter panel's state now lives in the query string (`?category=a,b`), so a filtered page is linkable, shareable and server-rendered. The panel's own state became a plain callback (`setFilters: (next) => void`) instead of a React state setter, because the parent owns it.
+  - **`job_locations(slug, name)`** — the card projection did not select the location **slug**, only the name, so the location filter could not match. Fixed in the same projection.
+
+  **Also fixed: a fresh database could not be built at all** — `web/supabase/schema.sql` and `web/supabase/production-setup.sql` were missing the trailing comma that separates the 31 rows of the `job_categories` seed. That is a **syntax error**, so both files failed to apply from that point on: a database created from either file had **no categories, no locations, no job types, no system settings and no CMS pages**. The live database was built by hand, which is why the defect was invisible. Found by applying the real schema to a scratch PostgreSQL 16 (`scripts/local-test-db.ps1`), which now applies with **zero errors** and seeds 32 categories, 9 locations, 7 job types and 3 packages. `scripts/check-seed-commas.cjs` guards against a regression.
+
+  **Also fixed: migration 034 was never mirrored** — `034_job_skills_search.sql` (skills in the search vector) was live in production but missing from both setup files, so a rebuilt database would silently lose skill search. Both files now carry 034 **and** 035, and `schema.sql`'s generated vector folds the skills in.
+
+  **Deployment order** — the application calls `public.search_jobs`, so the migration has to be in the database before, or at the same time as, the deploy. To make the two independent in either order, `searchJobs()` falls back to the previous behaviour (the keyword, the filters, the ranking and the pagination applied in JavaScript) when PostgREST reports the function as missing, and logs a loud error naming the migration. The fallback is a deployment-order safety net, not a second implementation to keep: it can be deleted once 035 is applied everywhere. **Without the migration the app still works and still returns the right results — the RPC is what makes it fast.**
+
+  **Migration 035 is LIVE in production** — verified against the live database, not assumed. `scripts/prod-rpc-check.mjs` calls the deployed function and it answers with exactly the behaviour of the committed migration:
+
+  | call | result |
+  |---|---|
+  | `p_keyword => 'chef'` | 11 rows, `total_count` 11, first "Head Chef" |
+  | `p_keyword => 'chef,barista'` | **18 rows** (OR) |
+  | `p_keyword => 'chef, barista'` | **18 rows** (OR) |
+  | `p_categories => '{}'` (empty array) | 193 rows — an empty filter means "no filter" |
+  | `p_limit => 5000` | 100 rows — the limit is clamped |
+  | `p_keyword => '!!!'` | 0 rows, **no error** |
+  | `p_keyword => 'x%,id.not.is.null'` | 1 row — a plain FTS match, **no injection** |
+  | `p_locations => '{badung}'` | 107 rows |
+  | `p_featured => true` | 11 rows (the live paid placements) |
+
+  The empty-array and limit-clamping rows are the distinguishing checks: only the committed version handles them that way. **No redeploy is needed** for the migration to take effect — PostgREST reloads its schema cache on its own.
+
+  **A real bug found by measuring the deployed result** — `count(*) over ()` can only travel on a row, so a page number past the end of the result set came back **empty and the page said "0 jobs"** even for a keyword that matched 11 (`/jobs?q=chef&page=2`). The repository now asks for a single row when the page is empty to recover the real total, and the page shows the last page that has results instead of an empty grid. (A `redirect()` cannot be used: the component renders inside a Suspense boundary, so the response has already started streaming by the time the total is known and the status code can no longer be changed.)
+
+  **Validation** — `scripts/test-search-jobs.mjs` exercises the RPC against a scratch database loaded with the **193 real published jobs from production** (`scripts/seed-local-test-db.mjs`): **53/53 checks pass** (keyword matching, the comma/OR rule, the AND rule, 10 malformed/hostile keywords, the ranking, every filter, the four sort orders, the pagination, the limit clamping, the RLS visibility). `scripts/check-jobs-pages.mjs` renders 22 page variants against a dev server: **all 200, all counts correct** (chef 11, barista 7, waitress 12, `chef,barista` 18, housekeeping 17, badung 107, gianyar 33, Ubud 29, restaurant-fnb 66, Full-time 151, onsite 191, featured 11, 193 total). `npx tsc --noEmit` PASS; `npx eslint app lib components --max-warnings=0` PASS (0 warnings); `npm run build` PASS.
+
+  > **Status of the migration** — `035_search_jobs_rpc.sql` **is applied in production** and the deployed function was verified against the live database (table above). The application needs **no redeploy** for it to take effect.
+  >
+  > **Still open (owner):** confirm the Workers plan in the Cloudflare dashboard — Workers → Account → Plan. The API cannot read it (403), and the measurements show the account is *not* limited to 10 ms per invocation, so the plan decides whether the remaining work is "nice to have" or "required".
+
+- **CI build gate — Next.js 15 support window expired (2026-10-21)** — status: **DONE** (pushed with the search fix).
+
+  **Objective & Implementation** — pushing the search fix failed the deploy pipeline, and the cause was **not** the code change: `npm run build:cf` exited 1 with `ERROR Next.js version 15.5.25 is not supported by the Next.js team`. The check lives in `@opennextjs/aws` (`dist/build/helper.js` → `isNextVersionSupported()`) and compares `Date.now()` against a **hardcoded** table of Next.js major release dates plus two years: `{ 16: "2025-10-21", 15: "2024-10-21", … }`. Next 15's window therefore closed at **2026-10-21T00:00:00Z — midnight this morning** — and the check compares `now <= supportEndDate`, so it flipped from true to false exactly at that instant. Reproduced in isolation: `supported yesterday: true`, `supported now: false`. **Every build on `main` has been failing since 00:00 UTC**, independently of any commit.
+
+  Two changes unblock it:
+  - `next` / `eslint-config-next` **15.5.25 → 15.5.28** (the latest 15.x patch — keeps the app on the current major, so no framework migration is needed to ship the search fix).
+  - `build:cf` now passes `--dangerouslyUseUnsupportedNextVersion`, OpenNext's own documented escape hatch for this exact gate. It only relaxes the **date-based** policy check; it does not change how the app is built or deployed.
+
+  **The real fix is a Next.js 16 upgrade**, which this repo should schedule: 15 is now outside its support window, so it no longer receives security patches, and this gate will fail again on the next release of the check. A 15 → 16 migration is a framework-level change (async `params`/`searchParams` are already the case here, but 16 also changes caching defaults, `next/image` and middleware behaviour) and is deliberately **not** bundled into this search work.
+
+  **Validation**: `npm run build:cf` **PASS** locally (OpenNext bundle written, `inject-scheduled.mjs` applied) on next 15.5.28; `npx tsc --noEmit` PASS; `npx eslint app lib components --max-warnings=0` PASS (0 warnings).
+
+- **Job search — injection/404 fix, dropped-hit fix, skills coverage, taxonomy cache (2026-10-21)** — status: **IN PROGRESS** (implementation commit `0f8a852`, pushed to `main`; deployment blocked by the build-gate issue above, now fixed; **migration `034_job_skills_search.sql` is already live in production** — see the note in this entry).
+
+  **Objective & Implementation** — an audit of `/jobs?q=…` against production (Cloudflare `wrangler tail` + live Supabase probes) found four defects. All four are fixed here.
+  - **Filter injection → the search page threw (2026-10-21)** — `searchPublishedJobs()` interpolated the raw keyword into a PostgREST `.or()` filter (`title.ilike.%kw%,…`) for its substring fallback. A keyword containing a comma broke the filter grammar, and the thrown error was caught by the CMS catch-all, so **`/jobs?q=chef,barista` rendered the site's 404 view** (HTTP 200 with a `NEXT_HTTP_ERROR_FALLBACK;404` digest — verified in production). Worse, a crafted keyword **injected extra filter clauses and widened the result set**: `?q=x%,id.not.is.null` returned **100 rows** instead of the 3 that matched. The fallback is now an **index-backed prefix tsquery** (`to_tsquery` via PostgREST's `fts` operator, `'term':*` per token) that takes the keyword as a *value*, so it cannot escape into the filter grammar. Tokens are stripped to letters/digits and re-quoted as tsquery literals, and a keyword the parser still rejects now returns "no results" instead of taking the page down.
+  - **The client dropped valid search hits (2026-10-21)** — `jobs-view.tsx` re-filtered the server's result set with a *different, narrower* predicate (titles / company / category / skills) than the server used (title + extra titles + description + company). `?q=waitress` returned **12 rows from the database but rendered only 11** — "Cook" at Jero Jawi matched on its description and was filtered away. The client filter now only runs when the current input differs from the query the server already ran (i.e. while the visitor is refining the search locally); otherwise the server's set is authoritative. Verified: `?q=waitress` now renders **12** cards.
+  - **Skills were not searchable at all (§72)** — the generated `search_vector` (migration 025) indexed title + extra titles + description + company name but **not** `jobs.skills`, and the client-side filter read a `skills` field the list projection did not even select. Measured against the live database: **88 skill mentions across published postings were unreachable by the search box** (e.g. a "Butler" posting advertising "Housekeeping" / "Pelayanan Tamu" / "Bahasa Inggris"). `supabase/migrations/034_job_skills_search.sql` folds `skills` into the vector via an IMMUTABLE `array_to_string` wrapper (a generated column rejects the STABLE built-in with 42P17; slots are not an option because `skills` has no fixed upper bound), and the list projection now selects `skills` so the client filter works.
+
+    > **CORRECTION (2026-10-21, verified against production):** this entry previously said the owner still had to apply migration 034. **It is already applied in production** — verified three independent ways: (1) the RPC `public.immutable_text_array_to_string` (which only 034 creates) is present in the live PostgREST schema; (2) **76 published jobs carry a skill token in `search_vector` that appears in no other indexed column** (e.g. "Butler" → `'housekeeping':21 'bahasa':22`, "Therapist" → `'therapy'`, "Pastry & Bakery" → `'baking'`); (3) `fts(simple)` on `'housekeeping':*` returns 17 rows. **Skill search is therefore live in production today** — the 88 skill mentions the fix targeted are reachable. The remaining gap is *drift*, not application: **`034` was never mirrored into `web/supabase/schema.sql` or `web/supabase/production-setup.sql`**, so a database rebuilt from those files would silently lose skill indexing. Mirroring is tracked separately below.
+  - **Three uncached reference-data round trips per render** — `getPublicCategories()` / `getPublicLocations()` / `getPublicJobTypes()` re-read the same near-static tables on every public page render (measured **158 ms / 154 ms / 140 ms**). They are now `unstable_cache`d with the **cookie-free** public read client (`cookies()` inside a cache scope crashes the render — see 94e48d8), matching the pattern already used for banners/translations in `lib/repositories/public-content.ts`. This removes 3 of the 4 database round trips a `/jobs` render makes.
+
+  **Measured against production (Cloudflare `wrangler tail`, 2026-10-21)**:
+  - `/jobs?q=chef` → CPU **57–1054 ms** per invocation (median ~120 ms across 8 samples); `/jobs` (no keyword) → **152–917 ms**. The Workers **Free** plan's ceiling is **10 ms CPU per invocation**; this account is on the **Paid/Standard** usage model (`default_usage_model: standard` → 30 s per invocation, 30M CPU ms/month included), so these renders do not fail on their own — but the tracker's existing 1102 notes ("the failing invocations die … at exactly the 10 ms CPU floor") are the signature of the Free-plan ceiling being applied once the account's allowance is exhausted, and at that point **every** search fails.
+  - The substring fallback was a **sequential scan**: `ILIKE '%kw%'` on `description` measured **885 ms** against **223 ms** for the indexed query. The prefix tsquery is index-backed by the existing GIN index (`idx_jobs_search`).
+  - The account's allowance — not the per-request ceiling — is the binding constraint: 30M included CPU ms/month at ~120 ms per search render is ~250k searches/month before overage, and the burst testing itself is what tips the account over (see the 1102 note below).
+
+  **Validation**: `npx tsc --noEmit` PASS (exit 0); `npx eslint lib/repositories/public-jobs.ts components/jobs/jobs-view.tsx` PASS (exit 0, 0 warnings); `npm run build` PASS (exit 0). Behaviour verified end-to-end against the **live production database** through a local `next start` build: `?q=barista` 7 cards, `?q=waitress` **12** (was 11), `?q=chef` 11, `?q=bartend` 2 (prefix path), `?q=chef,barista` → empty state with **no** error boundary (production: React error boundary + 404 view), `?q=x%,id.not.is.null` → **0** cards (production: 100 cards), and 10 hostile keywords (`'`, `"`, `\`, `()`, `::`, `&&`, `!!!`, `a'b"c`, …) all render without throwing. A/B against production confirmed the pre-fix behaviour: `?q=chef,barista` and `?q=x%,id.not.is.null` both produced `$RX(…)` error-boundary digests in production and **zero** after the fix. Search-result parity for ordinary keywords is unchanged (barista 7, waitress 12, chef 11, kitchen 12, restoran 3 — identical to the pre-fix query).
+
+  **Remaining**: (a) the owner applies `034_job_skills_search.sql`; (b) deploy and re-run the live CPU burst against a fresh account allowance; (c) `/jobs` is still `force-dynamic`, so no search render is served from the R2 ISR cache — caching it (and the homepage) is the next large CPU lever, but it needs the language-variant decision already noted in the 1102 entry below.
+
+- **Public-list CPU cut — filtering moved from JavaScript into the database (2026-10-20)** — status: **IN PROGRESS** (implementation commit `b6ad6de`, deployed as run `39420238392` and serving correct content; the live CPU burst still has to be re-run against a fresh account allowance — see the live-verification note below).
+
+  **Objective & Implementation**:
+  - The 1102 fix (R2 incremental cache, `6ec5a08`) stopped the *cache* from thrashing, but the tracker already noted the underlying risk: "the home render rides close to the free plan's CPU budget". The render itself still downloaded **every published job with five JOINs** (189 rows / ~210 kB today) and then filtered in the browser, on every page that listed jobs. This change removes that waste: each public route now asks the database for exactly the rows it renders.
+  - **Homepage** (`app/page.tsx`): was `getPublishedJobs()` (all 189 rows, 5 JOINs) → now `getFeaturedJobs(6)` + `getLatestJobs(9)`. The featured query filters `featured_end > now()` **and** `job_packages.tier in (premium, featured)` — both are required, because `effectiveTier()` derives prominence from the *live* paid window, so `featured_end` alone would promote a BASIC row and the tier alone would resurrect an expired placement. Ordering is `job_packages(tier) DESC, publication_start DESC, created_at DESC`, which reproduces the old "premium first, then newest" grouping exactly.
+  - **Job detail** (`app/jobs/[slug]/page.tsx`): related jobs were `getPublishedJobs().filter(...)` (all 189 rows, mapped through `toPublicJob()`, then mostly discarded) → now `getRelatedJobs()`: a `category_slugs` overlap filter pushed into the query, capped at 6 rows.
+  - **Category pages**: `/categories` fetched every published job only to *count* them per tile → now `getPublishedCategoryCounts()` reads a single narrow column. `/categories/[slug]` fetched every published job to filter one category → now `getPublishedJobsByCategory(slug)`.
+  - **Location pages**: `/locations/[slug]` fetched every published job to filter one regency → now `getPublishedJobsByLocation(slug)`.
+  - **Sitemap** (`app/sitemap.ts`): was `getPublishedJobs()` (full rows, 5 JOINs) → now `getPublishedJobIndex()` (slug + date + category membership; ~149 kB → ~41 kB). This also **lifts the 400-row cap**: a sitemap must list *every* published job, so older postings no longer silently drop out of search results as the site grows.
+  - **Request-scoped de-duplication** via React `cache()`: every detail page reads its data **twice** per request — once in `generateMetadata()` (title/description/social card) and once in the page body. `/jobs/[slug]` ran the job query + its 5 JOINs twice; `/categories/[slug]` and `/locations/[slug]` fetched the whole taxonomy twice; `/companies/[slug]`, `/events/[slug]` and the CMS pages did the same. `cache()` is the mechanism Next.js documents for this ("fetch requests inside generateMetadata are automatically memoized … React cache can be used if fetch is unavailable"). It is per-request, not a persistent cache, so a newly published job still appears immediately.
+  - **Projection trim**: the list projection (`jobCardSelect`) no longer selects the columns only detail pages read (`poster_url`, `companies.website/instagram/description`, `job_locations.slug/areas`, `status`).
+
+  **Parity with the old behaviour (verified against the live production database, 189 published jobs)**:
+  - Homepage featured set: **identical** (same 6 job ids, same order) — the DB query reproduces the old "filter → premium-first stable sort → slice(0,6)" exactly.
+  - Homepage latest set: **identical** (same 9 job ids).
+  - Category pages: **0 mismatches across all 32 categories** — each category's row set is exactly what the old JavaScript filter returned.
+  - Category counts: **identical** for every category (the same effective-category rule, including the legacy `category_id` fallback for rows written before migration 026).
+  - Location pages: **0 mismatches across all 9 locations** (regency match *or* area-in-regency, which is what the old filter did).
+  - Sitemap index: same 189 slugs, ~3.7x smaller payload.
+
+  **Query-count measurement** (instrumented dev server, one request per route, counting the queries this module issues):
+  | Route | before | after |
+  |---|---|---|
+  | `/jobs/[slug]` | 3 (job ×2 + all-jobs for related) | **2** (job ×1 + related) |
+  | `/categories/[slug]` | 3 (taxonomy ×2 + all-jobs) | **2** (category row ×1 + category query) |
+  | `/locations/[slug]` | 3 (taxonomy ×2 + all-jobs) | **2** (location row ×1 + location query) |
+  | `/` | 3 (one 189-row/5-JOIN query + 2 taxonomies) | **4** (2 tiny queries of 6 + 9 rows + 2 taxonomies) |
+  | `/categories` | 2 (one 189-row/5-JOIN query + taxonomy) | **2** (narrow count query + taxonomy) |
+  | `/sitemap.xml` | 4 (one 189-row/5-JOIN query + 3) | **4** (narrow index query + 3) |
+  The homepage trades one query for two, but the two are index-backed and return 15 rows instead of 189 with five JOINs each.
+
+  **Rendered-output check** (dev server, against the live database): `/categories/restaurant-fnb` renders **65** job links, `/locations/badung` **105**, `/locations/gianyar` **33** — exactly the row counts the old JavaScript filters produced; the homepage renders **15** cards (6 featured: 4 premium + 2 featured, and 9 latest) with the same tier mix; `/categories` renders the same per-category counts (e.g. hospitality-tourism 36, hotel-villa 33, administration 18).
+
+  **Live verification after deploy (`b6ad6de`, run `39420238392`)** — deployed and serving correctly, but the CPU burst could **not** be completed as a clean pass, and the reason is **not** this change:
+  - All routes return the correct content in production: `/categories/restaurant-fnb` 65 job links, `/locations/badung` 105, `/locations/gianyar` 33, `/jobs/[slug]` correct title + 3 related jobs, `/` 15 cards (6 featured: 4 premium + 2 featured, + 9 latest), `/categories` the same per-category counts, `/sitemap.xml` **190** job URLs (the 400-row cap is gone, so no posting can silently drop out of search results).
+  - The 18-way parallel burst (the shape that reproduced the original 1102) **did** reproduce `exceededCpu` — but the failures are **not** a per-invocation overrun from this change, they are an exhausted **account allowance**:
+    - the failing invocations die in **12–18 ms wall time at exactly the 10 ms CPU floor** — before any Supabase query, render or serialization could run;
+    - they hit routes this change never touched, identically: `/favicon.ico`, `/robots.txt` and `/admin/categories` on `bali-kerja.com` were failing at the same moment, including while real visitors were on the site;
+    - when the account was not saturated, the homepage rendered fine at **547 ms CPU** and `/companies/komorebi` at **381 ms** — inside the range the tracker already recorded for the previous deployment (**max cpu 697 ms, avg 150 ms**), so the render did not get more expensive;
+    - the burst itself is what exhausted the allowance, and the site recovered on its own once it drained (sequential requests returned 200 again).
+  - **Remaining**: re-run the live burst when the account allowance is fresh (do not run it while other traffic is live — it is what triggers the 1102). The real lever is that the homepage is `export const dynamic = "force-dynamic"`, so it is **never** served from the R2 ISR cache and every visit pays a full render — and `components/home/seo-content-section.tsx` reads `cookies()`, which would keep the route dynamic even if that flag were dropped. Making the homepage cacheable needs a language-variant decision for that SEO block (it is the only server component on the page that reads a cookie) plus a warmer entry; `revalidatePath("/")` is already called on **every** content change (job approve/reject/publish/delete, banners, settings, packages, categories, locations, companies, events, notifications, CMS pages), so the cache would stay fresh. **Recommendation: move the account to the Workers Paid plan** — on the free plan a single homepage render costs a large slice of the daily CPU allowance, so any traffic spike can 1102 the whole site regardless of how the query layer is optimised.
+
+  **Validation**: `npx tsc --noEmit` PASS (exit 0); `npx eslint app lib components --max-warnings=0` PASS (exit 0); `npm run build` PASS (exit 0, "Compiled successfully"). Production-parity probes run against the live Supabase project with the six checks above, plus a check that PostgREST's `eq.{}` on a `text[]` really means "equals the empty array" (the legacy branch of the category rule) — verified on a column that does hold empty arrays. All temporary instrumentation was removed before commit. Implementation commit: `b6ad6de`.
+
+- **Error 1102 (Worker CPU) diagnosed — incremental cache moved from Supabase to R2 (2026-10-20)** — status: **DONE** (deployed as `6ec5a08`, verified live — zero `exceededCpu` across 122 invocations incl. the reproducing burst).
+
+  **Objective & Implementation**:
+  - Owner hit Cloudflare **Error 1102** (~1h after the KV→Supabase cache migration went live). Diagnosis with `wrangler tail`: root chain = owner approved a job at 05:28:41 UTC (`approveJob` → 6 × `revalidatePath`, which **wrote 6 rows to `next_cache_tags` — first live proof of `writeTags` in production**, closing the last matrix cell of the KV migration) → home page cache invalidated → the 05:29:40 visit forced a cold full render → **`outcome: exceededCpu`, exception "Worker exceeded CPU time limit."** Reproduced once under a 6-way parallel burst (1/33 invocations exceeded, all `GET /`; 21 serial + 18 concurrent checks otherwise 200).
+  - **Context**: 1102 is pre-existing (tracker 2026-09-22 "Cloudflare Worker 1102 mitigation" release) — the home render rides close to the free plan's CPU budget. The Supabase migration added a per-read tax (HTTP round-trip + JSON envelope parse ≈ 1–2 ms × 6–8 `unstable_cache` reads per render) plus a one-time cold-cache window at cutover; the migration itself worked (write quota solved, `next_cache_entries` + `next_cache_tags` both verified live).
+  - **Fix**: swap the incremental cache to the adapter's native **`r2IncrementalCache`** — R2 is a binding, so I/O wait is off the CPU budget (KV-era CPU parity) with the same `incremental-cache/<buildId>/<sha256>.<type>` key format, strong consistency, and free tier (10 GB / 1M Class A / 10M Class B per month — usage is orders of magnitude below). Owner enabled R2; bucket `balikerja-inc-cache` created; binding `NEXT_INC_CACHE_R2_BUCKET` added to `wrangler.jsonc`.
+  - **Kept on Supabase**: the tag cache (`lib/cache/supabase-tag-cache.ts` / `next_cache_tags`) — tiny rows, batched + request-memoized reads, proven live. `next_cache_entries` is no longer written; retained as rollback safety and cleaned by the existing daily purge (`lib/cache/purge.ts`, docblock updated). Deleted `lib/cache/supabase-incremental-cache.ts` and its helpers from `supabase-cache-db.ts`.
+  - **Validation**: `npx tsc --noEmit`: PASS (exit 0). Targeted ESLint on `lib/cache` + config + cron route: PASS. `npm run build:cf`: PASS (bundle contains `cf-r2-incremental-cache` + `NEXT_INC_CACHE_R2_BUCKET`, zero `supabase-incremental-cache`/`next_cache_entries` references). `wrangler deploy --dry-run`: PASS (bindings list shows `env.NEXT_INC_CACHE_R2_BUCKET (balikerja-inc-cache) R2 Bucket`). **Deploy + live verification**: deploy run `39379293215` SUCCESS (commit `6ec5a08`); deploy log shows `Populating remote R2 incremental cache... Successfully populated cache with 4 entries` + `env.NEXT_INC_CACHE_R2_BUCKET (balikerja-inc-cache) R2 Bucket` binding. `wrangler r2 bucket info`: 8 objects / 259 kB (4 seeded + 4 from live renders). Warm-up (`/`, `/jobs`, `/pricing`, `/post-job`, `/cv`, `/guide` serial) + the exact 18-hit parallel burst that reproduced the original 1102, all under `wrangler tail --format json`: **122/122 `ok`, 0 × `exceededCpu`** (max cpu 697 ms, avg 150 ms — vs the pre-fix 1/33 `exceededCpu`). Remaining: delete the two old empty KV namespaces from the dashboard (ids in `web/wrangler.jsonc`); drop `next_cache_entries` rows/table once confident (daily purge keeps it clean meanwhile).
+
+- **Workers KV write quota migration — OpenNext ISR cache moved to Supabase (2026-10-20)** — status: **DONE** (implementation commit `f07ab0c`; deployed + verified in production).
+
+  **Objective & Implementation**:
+  - Owner hit the Workers KV **free-tier 1,000 writes/day** cap. Diagnosis (repo scan): no application code touched KV — every write came from the OpenNext adapter's stock overrides selected in `web/open-next.config.ts`: `kvIncrementalCache` (`NEXT_INC_CACHE_KV`, ~1,720 writes/day — rendered ISR page snapshots + `unstable_cache` entries, format `{ value, lastModified }` under `incremental-cache/<buildId>/<sha256>.<type>`) and `kvNextTagCache` (`NEXT_TAG_CACHE_KV`, ~142 writes/day — `revalidatePath` tag timestamps, format `{ revalidatedAt, stale, expire }` under `<buildId>/<tag>`).
+  - **Decision confirmed with owner**: reads AND writes of both caches moved together to Supabase (a cache that writes to Supabase but reads from KV would serve stale snapshots forever; KV reads were never the bottleneck). Postgres is also strongly consistent, replacing KV's 60s eventual-consistency penalty.
+  - **New code**: custom OpenNext overrides `web/lib/cache/supabase-incremental-cache.ts` + `web/lib/cache/supabase-tag-cache.ts` (mirror the adapter's KV semantics exactly — same key derivation, same JSON payloads, errors swallowed into cache misses, per-request in-memory tag dedupe via the OpenNext ALS request cache), shared plumbing in `web/lib/cache/supabase-cache-db.ts` (lazy service-role client — must stay lazy because config modules evaluate before the first request populates `process.env`; dev-mode no-op so `next dev` never writes to the shared Supabase project), wired in `web/open-next.config.ts`.
+  - **Schema**: `web/supabase/migrations/033_next_cache_supabase.sql` — `next_cache_entries` (cache_key PK, build_id, cache_type, value jsonb, updated_at) + `next_cache_tags` (cache_key PK, tag, revalidated_at, stale, expire, updated_at), indexes for the daily purge, RLS enabled with no policies (service-role only). Added to `build-prod-sql.ps1` (header + concat list).
+  - **Row cleanup**: build id is embedded in keys, so rows from old deploys go stale and nothing in cache logic deletes them (KV had the same leak). New `web/lib/cache/purge.ts` deletes rows not updated in 7 days; called best-effort from the daily cron `/api/cron/maintenance` route (failure logs `CRON_CACHE_PURGE_FAILED` without failing maintenance).
+  - **Config**: `kv_namespaces` (NEXT_INC_CACHE_KV / NEXT_TAG_CACHE_KV) removed from `web/wrangler.jsonc` with an explanatory comment; old namespaces deletable from the dashboard once the deploy is verified. Runtime env confirmed sufficient: the adapter's `populateProcessEnv` copies CF secrets (`SUPABASE_SERVICE_ROLE_KEY`) into `process.env`, falling back to `.env.local` values baked at build (`NEXT_PUBLIC_SUPABASE_URL`).
+  - **Rollout note**: `deploy-cloudflare.yml` auto-deploys on push to main — apply migration 033 to the Supabase project backing the Worker BEFORE merging/pushing, or the first deploys run uncached (harmless: cache misses only).
+  - **Known limitation**: PostgREST payload limits are far below KV's 25 MB value cap; an unusually large page snapshot would log a failed write and serve uncached rather than break (same failure mode as a KV write error).
+  - **Validation**: `npx tsc --noEmit` in `web/`: PASS (exit 0). Targeted `npx eslint` on all new/touched files: PASS (exit 0). `npm run build:cf`: PASS (OpenNext worker bundle built; `server-functions/default/open-next.config.mjs` contains the Supabase overrides + both `next_cache_*` tables and zero `NEXT_*_CACHE_KV` references). `npx wrangler deploy --dry-run`: PASS. **Production rollout (2026-10-20)**: owner applied migration 033 to the PRODUCTION project (`gahusuy...`); implementation pushed as `f07ab0c`; deploy workflow run `39372092771` green; `bali-kerja.com` serving 200 on `/` and `/jobs`; `next_cache_entries` receiving rows in the production project with the exact KV-equivalent payload shape (`{ value: { kind: "FETCH", ... }, lastModified }`, keys `incremental-cache/<buildId>/<sha256>.fetch`); `next_cache_tags` still empty (writeTags only fires on revalidatePath — expected). **Payload-limit assumption tested empirically**: probe inserts of 0.5/1/10 MB into `next_cache_entries` all returned 201 (then deleted) — the largest real snapshot here (~0.5 MB HTML) is far below that, so it is NOT a blocker; even a pathological oversized write would only log a cache miss. Both old KV namespaces (`97c30337...`, `5b4240d9...`) deleted via wrangler after verification.
 
 - **Main page Hero Section CV CTA banner (2026-10-19)** — status: **DONE**.
 
@@ -1679,3 +2091,30 @@ pm run build succeeds |
 | 5 | Migrations | NONE REQUIRED | The Snap redirect URL is rebuilt from the existing `payments.provider_ref` (`{host}/snap/v4/redirection/{token}`), so no new column/table was needed — 018/019/020 remain the only pending migrations. |
 | 6 | Validation | PASS (build) / PARTIAL (runtime) | `npx tsc --noEmit` clean; eslint clean on every changed file (the single `packagesRaw` warning in `manage-job-view.tsx` is pre-existing); `npm run build` succeeds. Sandbox E2E of resume + switch-method still to be run. |
 - **Pricing copy: hard-coded Rp5000 -> 'murah' across homepage + /guide + public SEO/meta (2026-09-22, staging)**: owner request -- replace all public-facing static 'Rp5.000' price copy with 'murah' wording. Reworded hero badge/sub-line/CTA in how-it-works, seo-content-section, guide-view, about-view, legal-view; page <title>/<description> meta on /post-job and /pricing; siteDescriptionId/siteDescriptionEn (lib/seo.ts); and 'pricing_sub' id+en in lib/i18n/translations.ts. Hero-search desktop Category/Location selector confirmed already grouped adjacently (one sibling flex group, no gap) -- no layout change needed. Validation: npx tsc --noEmit clean (web/), eslint clean on touched files. (commit 601600d)
+
+- **Admin moderation email notification when a paid job is ready for review (2026-10-27)**: owner request — whenever a paid job-post payment settles and the job moves to `PENDING_REVIEW`, the admin receives an email with a direct link to `/admin/moderation`, so they can approve/reject right away.
+
+  **Change** — new spec §37 notification type `job_moderation_notify`:
+  - `web/lib/email/template-defaults.ts`: added `job_moderation_notify` built-in template (bilingual id+en) with placeholders `{{job_title}}`, `{{company_name}}`, `{{job_location}}`, `{{moderation_url}}`, `{{site_name}}`; added `TEMPLATE_META` entry and `SAMPLE_VARS`.
+  - `web/lib/email/notifications.ts`: new `sendModerationNotificationEmail(jobId)` — reads the recipient from `system_settings.moderation_notification_email` (default `admin@bali-kerja.com`), enqueues a `notifications` row, sends inline via Resend, marks SENT/FAILED. Deduped: one moderation-notify email per job (by `template_key` + `payload->>job_id`). Never throws. Registered in `processQueuedNotifications()` so the maintenance cron can retry QUEUED/FAILED rows.
+  - `web/lib/payment/settle.ts`: calls `sendModerationNotificationEmail(jobId)` right after the job transitions `PENDING_PAYMENT` → `PENDING_REVIEW` (same shared settlement path used by both the Midtrans webhook and internal zero-total checkout, fire-and-safe alongside the existing manage-link email).
+  - `web/app/admin/(dashboard)/settings/page.tsx` + `SettingsForm.tsx`: new "Moderation notification email" input in the Site Details section of `/admin/settings`, writing to `system_settings.moderation_notification_email`.
+  - `web/app/admin/(dashboard)/actions.ts`: `updateSettingsAction` saves `moderation_notification_email` to `system_settings` with email-format validation.
+  - `web/supabase/schema.sql` + `web/supabase/production-setup.sql`: seed default `"admin@bali-kerja.com"`.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all changed files PASS; `npm run build` PASS.
+
+- **Staging-only: extra job titles 5→10, multi-type checklist, optional multiple locations (2026-10-28, staging)**: owner request — three posting-form enhancements, all O(1)–O(n) on tiny arrays (max 10 titles / 4 types / 5 locations), zero heavy scripts.
+
+  **1. Extra titles cap 5 → 10** — `web/lib/job-titles.ts` `MAX_EXTRA_TITLES = 10`; migration `036_job_extra_titles_10.sql` raises the DB `CHECK jobs_extra_titles_max` from `<= 5` to `<= 10`, rebuilds `search_vector` to fold in slots 6..10, and (fixed during this pass) preserves `immutable_text_array_to_string(skills)` that migration 034 had added — the original 036 dropped the skills term from the vector. `schema.sql` mirrored: `<= 10` check + `[1..10]` slots. The shared `ExtraTitlesField` now offers up to 10 rows on every form (public wizard, `/admin/jobs/new`, `/admin/jobs/[id]`, employer re-edit) via one constant. i18n hint updated ("Maximum 10 roles" / "Maksimal 10 role").
+
+  **2. Job type: single dropdown → multiple-choice checklist** — `PostForm` + `JobInput` carry `typeIds: string[]`; `job-info-step.tsx` renders active job types as checkboxes (same pattern as `CategorySelector`), capped at 4; `route.ts` resolves names→IDs and writes both `type_id` (primary) + `type_ids` (all); migration `037_job_multi_type_location.sql` adds `type_ids uuid[]` + `CHECK <= 4` + GIN `idx_jobs_type_ids` + backfill. Card shows primary type + count; detail page lists all.
+
+  **3. Location: single → optional multiple branches (with area/sub-district per branch)** — `PostForm` + `JobInput` carry `locationIds: string[]` + `branches: JobBranch[]`; first row is the required primary location (cascading regency→area), "+ Add location" appends optional regency+area rows (max 5); `route.ts` writes `location_id` (primary), `location_ids` (all), `area` (primary), `location_branches` (branch details with area); migration 037 adds `location_ids uuid[]` + `CHECK <= 5` + `location_branches jsonb` + GIN `idx_jobs_location_ids` + backfill. Detail page lists all branch locations with area.
+
+  **Schema-file fixes during implementation:**
+  - `schema.sql`: `extra_titles` check `<= 5`→`<= 10`, `search_vector` extended `[1..10]`, added `idx_jobs_type_ids` + `idx_jobs_location_ids` GIN indexes (names match migration 037 so `IF NOT EXISTS` dedupes on fresh installs) and `idx_jobs_type` B-tree on `type_id`.
+  - `build-prod-sql.ps1`: extended migration list + header to include 034–037; `production-setup.sql` regenerated (2392 lines).
+  - Migration 036 `search_vector`: added missing `public.immutable_text_array_to_string(skills)` term.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all touched files PASS (cleaned pre-existing unused imports `getJobTypeByName`/`getLocationBySlug` in `route.ts` + `job-validation.ts`, unused `currentLocation` in `NewJobForm.tsx` + `JobReviewForm.tsx`, unused `regency` in `job-info-step.tsx`; fixed pre-existing TS strict null-check errors `loc?.areas.length` → `loc && loc.areas.length > 0` across 4 form files + missing `branches` in `NewJobForm` reset-all); `npm run build` PASS (Compiled successfully, 45/45 routes).

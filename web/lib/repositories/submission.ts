@@ -2,6 +2,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getPackageByCode, generateUniqueSlug } from "@/lib/repositories/posting";
 import { resolvePackagePricing } from "@/lib/package-promo";
+import type { JobBranch } from "@/types/database";
 
 /**
  * Writes for the employer submission journey (spec §10–14, §56):
@@ -109,7 +110,13 @@ export interface CreateSubmissionInput {
   categoryId: string;
   categorySlugs: string[];
   typeId: string;
+  /** All selected job type ids (max 4); `typeId` is the primary/first one. */
+  typeIds: string[];
   locationId: string;
+  /** All selected branch location ids (max 5); `locationId` is the primary/first one. */
+  locationIds: string[];
+  /** Detailed branches with area per location (max 5). */
+  locationBranches?: JobBranch[];
   area: string;
   applyWhatsapp: string | null;
   applyEmail: string | null;
@@ -171,6 +178,7 @@ export async function createJobSubmission(
       category_id: input.categoryId,
       category_slugs: input.categorySlugs,
       type_id: input.typeId,
+      type_ids: input.typeIds,
       description: input.description.trim(),
       responsibilities: input.responsibilities,
       requirements: input.requirements,
@@ -186,6 +194,8 @@ export async function createJobSubmission(
       work_mode: input.workMode,
       deadline: input.deadline,
       location_id: input.locationId,
+      location_ids: input.locationIds,
+      location_branches: input.locationBranches ?? [],
       area: input.area,
       apply_whatsapp: input.applyWhatsapp,
       apply_email: input.applyEmail,
