@@ -28,11 +28,15 @@ function DetailRow({
   label,
   value,
   onClick,
+  expandable = false,
+  expanded = false,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   value: string;
   onClick?: () => void;
+  expandable?: boolean;
+  expanded?: boolean;
 }) {
   const valueRef = useRef<HTMLParagraphElement>(null);
   const [clippable, setClippable] = useState(false);
@@ -57,7 +61,7 @@ function DetailRow({
   return (
     <div
       className={`flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors ${
-        clippable ? "cursor-pointer select-none hover:bg-accent/40 active:bg-accent/60" : ""
+        (clippable || expandable) ? "cursor-pointer select-none hover:bg-accent/40 active:bg-accent/60" : ""
       }`}
       onClick={
         onClick
@@ -67,8 +71,14 @@ function DetailRow({
           : undefined
       }
       role={clippable ? "button" : undefined}
-      aria-expanded={clippable ? open : undefined}
-      aria-label={clippable ? (open ? label : `${label}: ${value}`) : undefined}
+      aria-expanded={clippable ? open : expandable ? expanded : undefined}
+      aria-label={
+        clippable || expandable
+          ? open || expanded
+            ? label
+            : `${label}: ${value}`
+          : undefined
+      }
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-primary">
         <Icon className="h-4 w-4" />
@@ -79,16 +89,16 @@ function DetailRow({
           <p
             ref={valueRef}
             className={`text-sm font-semibold leading-snug text-foreground transition-all duration-200 ${
-              open ? "break-words" : "truncate"
+              open || expanded ? "break-words" : "truncate"
             }`}
           >
             {value}
           </p>
         </div>
-        {clippable && (
+        {(clippable || expandable) && (
           <ChevronDown
             className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ${
-              open ? "rotate-180" : ""
+              (open || expanded) ? "rotate-180" : ""
             }`}
           />
         )}
@@ -146,7 +156,8 @@ export default function JobDetailView({
         ? t("negotiable")
         : t("not_specified");
 
-  const [expandedDetails, setExpandedDetails] = useState(false);
+  const [expandedLocation, setExpandedLocation] = useState(false);
+  const [expandedType, setExpandedType] = useState(false);
 
   const wa = waLink(job, lang);
   const mailLink = job.applyMethods?.email ? `mailto:${job.applyMethods.email}?subject=${encodeURIComponent("Lamaran: " + job.title)}` : null;
@@ -154,14 +165,14 @@ export default function JobDetailView({
 
   const related = relatedJobs.filter((j) => j.id !== job.id).slice(0, 3);
   const locationLabel = job.area ? `${job.area}, ${job.regency}` : job.regency;
-  const allLocationLabels = expandedDetails && job.locationNames && job.locationNames.length > 1
+  const allLocationLabels = expandedLocation && job.locationNames && job.locationNames.length > 1
     ? job.locationNames.join(" • ")
     : job.branches && job.branches.length > 1
     ? job.branches.map((b) => (b.area ? `${b.area}, ${b.regency}` : b.regency)).join(" • ")
     : job.locationIds && job.locationIds.length > 1
     ? `${locationLabel} +${job.locationIds.length - 1}`
     : locationLabel;
-  const allTypesLabel = expandedDetails && job.typeNames && job.typeNames.length > 1
+  const allTypesLabel = expandedType && job.typeNames && job.typeNames.length > 1
     ? job.typeNames.join(" • ")
     : job.typeIds && job.typeIds.length > 1
     ? `${job.type} +${job.typeIds.length - 1}`
@@ -254,19 +265,17 @@ const handleShare = async () => {
                   icon={MapPin}
                   label={t("location")}
                   value={allLocationLabels}
-                  onClick={() => {
-                    if (job.locationNames && job.locationNames.length > 1)
-                      setExpandedDetails(!expandedDetails);
-                  }}
+                  expandable={job.locationNames && job.locationNames.length > 1}
+                  expanded={expandedLocation}
+                  onClick={() => setExpandedLocation((v) => !v)}
                 />
                 <DetailRow
                   icon={Briefcase}
                   label={t("job_type")}
                   value={allTypesLabel}
-                  onClick={() => {
-                    if (job.typeNames && job.typeNames.length > 1)
-                      setExpandedDetails(!expandedDetails);
-                  }}
+                  expandable={job.typeNames && job.typeNames.length > 1}
+                  expanded={expandedType}
+                  onClick={() => setExpandedType((v) => !v)}
                 />
                 <DetailRow icon={Wallet} label={t("salary")} value={salary} />
                 <DetailRow icon={Clock} label={t("posted_on")} value={formatPostedTime(job.publishedAt, job.publishedDaysAgo, lang)} />
