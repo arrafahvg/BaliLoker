@@ -41,6 +41,7 @@ $header = @'
 --   web/supabase/migrations/035_search_jobs_rpc.sql      (one search RPC: filter, rank, paginate in SQL)
 --   web/supabase/migrations/036_job_extra_titles_10.sql   (raise extra-titles cap from 5 to 10)
 --   web/supabase/migrations/037_job_multi_type_location.sql (multiple job types + multiple locations per posting)
+--   web/supabase/migrations/038_search_jobs_multi_filter.sql (fix multi-type + multi-location filtering in search RPC)
 --
 -- After running, still do the NON-SQL steps:
 --   1) Authentication > Users > Add user (your admin email/password) to create the
@@ -66,7 +67,7 @@ foreach ($f in @(
   '007_midtrans_transaction_refs', '008_closed_jobs', '009_companies_public_read',
   '010_announcement_banners', '011_web_apply_cv', '012_apply_contact_optional',
   '013_package_promo', '014_settings_rls', '015_legal_pages_seed', '016_announcement_colors',
-  '017_banners_public_read', '022_job_posters', '023_events', '024_event_maps_url', '025_job_extra_titles', '026_job_multiple_categories', '027_location_areas_enrichment', '028_event_end_date', '029_categories_enrichment', '030_package_duration_90', '031_faq_duration_copy', '032_faq_duration_copy_en', '033_next_cache_supabase', '034_job_skills_search', '035_search_jobs_rpc', '036_job_extra_titles_10', '037_job_multi_type_location')) {
+  '017_banners_public_read', '022_job_posters', '023_events', '024_event_maps_url', '025_job_extra_titles', '026_job_multiple_categories', '027_location_areas_enrichment', '028_event_end_date', '029_categories_enrichment', '030_package_duration_90', '031_faq_duration_copy', '032_faq_duration_copy_en', '033_next_cache_supabase', '034_job_skills_search', '035_search_jobs_rpc', '036_job_extra_titles_10', '037_job_multi_type_location', '038_search_jobs_multi_filter')) {
   Add-Content -Path $out -Value $("`n/* ========================== migrations/$f.sql ========================== */") -Encoding UTF8
   Get-Content (Join-Path $root "migrations\$f.sql") | Add-Content -Path $out -Encoding UTF8
 }

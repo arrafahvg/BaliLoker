@@ -137,6 +137,7 @@ export interface Job {
   category_id: string;
   type_id: string;
   type_ids: string[];
+  type_names?: string[];
   description: string;
   responsibilities: string[];
   requirements: string[];
@@ -153,6 +154,7 @@ export interface Job {
   deadline: string | null;
   location_id: string;
   location_ids: string[];
+  location_names?: string[];
   location_branches?: JobBranch[];
   area: string;
   apply_whatsapp: string | null;

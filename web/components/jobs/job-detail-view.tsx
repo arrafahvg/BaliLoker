@@ -23,7 +23,17 @@ import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import type { Job } from "@/types";
 import { jobTitles } from "@/lib/job-titles";
 
-function DetailRow({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
+function DetailRow({
+  icon: Icon,
+  label,
+  value,
+  onClick,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+  onClick?: () => void;
+}) {
   const valueRef = useRef<HTMLParagraphElement>(null);
   const [clippable, setClippable] = useState(false);
   const [open, setOpen] = useState(false);
@@ -49,7 +59,13 @@ function DetailRow({ icon: Icon, label, value }: { icon: React.ComponentType<{ c
       className={`flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors ${
         clippable ? "cursor-pointer select-none hover:bg-accent/40 active:bg-accent/60" : ""
       }`}
-      onClick={clippable ? () => setOpen((v) => !v) : undefined}
+      onClick={
+        onClick
+          ? () => onClick()
+          : clippable
+          ? () => setOpen((v) => !v)
+          : undefined
+      }
       role={clippable ? "button" : undefined}
       aria-expanded={clippable ? open : undefined}
       aria-label={clippable ? (open ? label : `${label}: ${value}`) : undefined}
@@ -130,18 +146,24 @@ export default function JobDetailView({
         ? t("negotiable")
         : t("not_specified");
 
+  const [expandedDetails, setExpandedDetails] = useState(false);
+
   const wa = waLink(job, lang);
   const mailLink = job.applyMethods?.email ? `mailto:${job.applyMethods.email}?subject=${encodeURIComponent("Lamaran: " + job.title)}` : null;
   const urlLink = job.applyMethods?.url || null;
 
   const related = relatedJobs.filter((j) => j.id !== job.id).slice(0, 3);
   const locationLabel = job.area ? `${job.area}, ${job.regency}` : job.regency;
-  const allLocationLabels = job.branches && job.branches.length > 1
+  const allLocationLabels = expandedDetails && job.locationNames && job.locationNames.length > 1
+    ? job.locationNames.join(" • ")
+    : job.branches && job.branches.length > 1
     ? job.branches.map((b) => (b.area ? `${b.area}, ${b.regency}` : b.regency)).join(" • ")
     : job.locationIds && job.locationIds.length > 1
     ? `${locationLabel} +${job.locationIds.length - 1}`
     : locationLabel;
-  const allTypesLabel = job.typeIds && job.typeIds.length > 1
+  const allTypesLabel = expandedDetails && job.typeNames && job.typeNames.length > 1
+    ? job.typeNames.join(" • ")
+    : job.typeIds && job.typeIds.length > 1
     ? `${job.type} +${job.typeIds.length - 1}`
     : job.type;
 const handleShare = async () => {
@@ -228,8 +250,24 @@ const handleShare = async () => {
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <DetailRow icon={MapPin} label={t("location")} value={allLocationLabels} />
-                <DetailRow icon={Briefcase} label={t("job_type")} value={allTypesLabel} />
+                <DetailRow
+                  icon={MapPin}
+                  label={t("location")}
+                  value={allLocationLabels}
+                  onClick={() => {
+                    if (job.locationNames && job.locationNames.length > 1)
+                      setExpandedDetails(!expandedDetails);
+                  }}
+                />
+                <DetailRow
+                  icon={Briefcase}
+                  label={t("job_type")}
+                  value={allTypesLabel}
+                  onClick={() => {
+                    if (job.typeNames && job.typeNames.length > 1)
+                      setExpandedDetails(!expandedDetails);
+                  }}
+                />
                 <DetailRow icon={Wallet} label={t("salary")} value={salary} />
                 <DetailRow icon={Clock} label={t("posted_on")} value={formatPostedTime(job.publishedAt, job.publishedDaysAgo, lang)} />
                 {job.deadline ? (<DetailRow icon={Calendar} label={t("deadline")} value={job.deadline} />) : null}

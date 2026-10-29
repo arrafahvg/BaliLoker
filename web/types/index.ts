@@ -72,6 +72,10 @@ export interface Job {
   regency: string;
   /** All selected branch location ids (max 5). Optional for seed/partial data. */
   locationIds?: string[];
+  /** All job type names for the selected types. */
+  typeNames?: string[];
+  /** All branch location names for the selected locations. */
+  locationNames?: string[];
   /** Detailed branches with area/sub-district per location (max 5). */
   branches?: JobBranch[];
   area: string;
