@@ -309,6 +309,10 @@ type SearchJobRow = {
   category_slug: string | null;
   type_name: string | null;
   location_name: string | null;
+  type_ids: string[] | null;
+  location_ids: string[] | null;
+  type_names: string[] | null;
+  location_names: string[] | null;
   total_count: number;
 };
 
@@ -342,6 +346,10 @@ function toPublicSearchJob(row: SearchJobRow): Job {
     type: row.type_name ?? "",
     regency: row.location_name ?? "",
     area: row.area,
+    typeIds: row.type_ids ?? [],
+    locationIds: row.location_ids ?? [],
+    typeNames: row.type_names ?? [],
+    locationNames: row.location_names ?? [],
     salaryMin: row.salary_min ?? 0,
     salaryMax: row.salary_max ?? 0,
     salaryVisible: row.salary_visible,

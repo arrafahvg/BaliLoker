@@ -35,6 +35,7 @@
 --   web/supabase/migrations/035_search_jobs_rpc.sql      (one search RPC: filter, rank, paginate in SQL)
 --   web/supabase/migrations/036_job_extra_titles_10.sql   (raise extra-titles cap from 5 to 10)
 --   web/supabase/migrations/037_job_multi_type_location.sql (multiple job types + multiple locations per posting)
+--   web/supabase/migrations/038_search_jobs_multi_filter.sql (fix multi-type + multi-location filtering in search RPC)
 --
 -- After running, still do the NON-SQL steps:
 --   1) Authentication > Users > Add user (your admin email/password) to create the
@@ -2591,3 +2592,166 @@ set location_branches = jsonb_build_array(
   )
 )
 where location_branches = '[]'::jsonb and location_id is not null;
+
+/* ========================== migrations/038_search_jobs_multi_filter.sql ========================== */
+-- ============================================================================
+  p_keyword    text default null,
+  p_locations  text[] default null,
+  p_areas      text[] default null,
+  p_categories text[] default null,
+  p_types      text[] default null,
+  p_work_modes text[] default null,
+  p_experience text[] default null,
+  p_education  text[] default null,
+  p_featured   boolean default false,
+  p_sort       text default 'recommended',
+  p_limit      int default 24,
+  p_offset     int default 0
+)
+returns table (
+  id                uuid,
+  slug              text,
+  title             text,
+  extra_titles      text[],
+  company_name      text,
+  company_logo_url  text,
+  salary_min        integer,
+  salary_max        integer,
+  salary_visible    boolean,
+  experience        text,
+  education         text,
+  positions         integer,
+  work_mode         text,
+  deadline          date,
+  area              text,
+  apply_whatsapp    text,
+  apply_web         boolean,
+  publication_start timestamptz,
+  created_at        timestamptz,
+  category_slugs    text[],
+  skills            text[],
+  featured_end      timestamptz,
+  package_tier      text,
+  category_name     text,
+  category_slug     text,
+  type_name         text,
+  location_name     text,
+  type_ids          text[],
+  location_ids      text[],
+  type_names        text[],
+  location_names    text[],
+  total_count       bigint
+)
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+  v_keyword    text := nullif(btrim(coalesce(p_keyword, '')), '');
+  v_locations  text[] := public.search_filter_array(p_locations);
+  v_areas      text[] := public.search_filter_array(p_areas);
+  v_categories text[] := public.search_filter_array(p_categories);
+  v_types      text[] := public.search_filter_array(p_types);
+  v_work_modes text[] := public.search_filter_array(p_work_modes);
+  v_experience text[] := public.search_filter_array(p_experience);
+  v_education  text[] := public.search_filter_array(p_education);
+  v_sort       text := lower(coalesce(p_sort, 'recommended'));
+  v_limit      int  := greatest(1, least(coalesce(p_limit, 100), 100));
+  v_offset     int  := greatest(0, coalesce(p_offset, 0));
+  v_tsq        tsquery;
+begin
+  if v_keyword is not null then
+    v_tsq := websearch_to_tsquery('simple', replace(v_keyword, ',', ' OR '));
+  end if;
+
+  return query
+  select
+    j.id, j.slug, j.title, j.extra_titles, j.company_name, j.company_logo_url,
+    j.salary_min, j.salary_max, j.salary_visible, j.experience, j.education,
+    j.positions, j.work_mode, j.deadline, j.area, j.apply_whatsapp,
+    j.apply_web, j.publication_start, j.created_at, j.category_slugs, j.skills,
+    j.featured_end,
+    pkg.tier   as package_tier,
+    cat.name   as category_name,
+    cat.slug   as category_slug,
+    typ.name   as type_name,
+    loc.name   as location_name,
+    -- Multi-type / multi-location arrays with names for client-side rendering
+    coalesce((
+      select array_agg(typ2.name order by typ2.sort_order)
+      from unnest(j.type_ids) as tid
+      left join public.job_types typ2 on typ2.id = tid
+    ), array[]::text[]) as type_names,
+    coalesce((
+      select array_agg(loc2.name order by loc2.sort_order)
+      from unnest(j.location_ids) as lid
+      left join public.job_locations loc2 on loc2.id = lid
+    ), array[]::text[]) as location_names,
+    j.type_ids,
+    j.location_ids,
+    count(*) over () as total_count
+  from public.jobs j
+  left join public.job_packages  pkg on pkg.id = j.package_id
+  left join public.job_categories cat on cat.id = j.category_id
+  left join public.job_types      typ on typ.id = j.type_id
+  left join public.job_locations  loc on loc.id = j.location_id
+  where
+    j.status = 'PUBLISHED'
+    and (v_tsq is null or j.search_vector @@ v_tsq)
+    and (
+      v_locations is null
+      or loc.slug = any(v_locations)
+      or (j.location_ids is not null and j.location_ids && v_locations::uuid[])
+      or (v_areas is not null and j.area = any(v_areas))
+    )
+    and (v_areas is null or j.area = any(v_areas))
+    and (
+      v_categories is null
+      or j.category_slugs && v_categories
+      or (
+        coalesce(array_length(j.category_slugs, 1), 0) = 0
+        and cat.slug = any(v_categories)
+      )
+    )
+    and (
+      v_types is null
+      or typ.name = any(v_types)
+      or (j.type_ids is not null and j.type_ids && v_types::uuid[])
+    )
+    and (v_work_modes is null or j.work_mode = any(v_work_modes))
+    and (v_experience is null or j.experience = any(v_experience))
+    and (v_education is null or j.education = any(v_education))
+    and (
+      not coalesce(p_featured, false)
+      or (j.featured_end > now() and pkg.tier in ('premium', 'featured'))
+    )
+  order by
+    case when v_sort = 'recommended' then
+      case
+        when j.featured_end > now() and pkg.tier = 'premium' then 0
+        when j.featured_end > now() and pkg.tier = 'featured' then 1
+        else 2
+      end
+    end asc nulls last,
+    case when v_sort = 'recommended' and v_tsq is not null
+      then ts_rank_cd(j.search_vector, v_tsq) end desc nulls last,
+    case when v_sort = 'newest' then j.publication_start end desc nulls last,
+    case when v_sort = 'salary_high' then coalesce(j.salary_max, 0) end desc nulls last,
+    case when v_sort = 'salary_low' then coalesce(j.salary_min, 2147483647) end asc nulls last,
+    j.publication_start desc nulls last,
+    j.created_at desc nulls last,
+    j.id
+  limit v_limit offset v_offset;
+end;
+$$;
+-- 038 â€” Fix search_jobs RPC to filter on type_ids + location_ids arrays
+-- ============================================================================
+-- The current search_jobs RPC (migration 035) only filters on the PRIMARY
+-- job type (type_id â†’ typ.name) and PRIMARY location (location_id â†’ loc.slug).
+-- Multi-type and multi-location filtering doesn't work when type_ids/
+-- location_ids contain additional selections but type_id/location_id don't
+-- match. This migration alters the function to also check the array columns.
+-- Idempotent: safe to re-run; mirrors schema.sql / production-setup.sql.
+-- ============================================================================
+
+create or replace function public.search_jobs(
