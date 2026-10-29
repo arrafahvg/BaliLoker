@@ -2118,3 +2118,15 @@ pm run build succeeds |
   - Migration 036 `search_vector`: added missing `public.immutable_text_array_to_string(skills)` term.
 
   **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all touched files PASS (cleaned pre-existing unused imports `getJobTypeByName`/`getLocationBySlug` in `route.ts` + `job-validation.ts`, unused `currentLocation` in `NewJobForm.tsx` + `JobReviewForm.tsx`, unused `regency` in `job-info-step.tsx`; fixed pre-existing TS strict null-check errors `loc?.areas.length` → `loc && loc.areas.length > 0` across 4 form files + missing `branches` in `NewJobForm` reset-all); `npm run build` PASS (Compiled successfully, 45/45 routes).
+
+- **Fix: multi-type/multi-location filtering + expandable job card detail view (2026-10-28, main+staging)**: fixed three reporting-layer issues where multi-type/multi-location data was stored correctly but not usable in listings.
+
+  **1. Multi-type / multi-location filtering in search RPC** — migration `038_search_jobs_multi_filter.sql` alters `public.search_jobs` to also filter on `type_ids` && `v_types::uuid[]` and `location_ids` && `v_locations::uuid[]` array columns, not just the primary `type_id`/`location_id` FK columns. Returns `type_ids`, `location_ids`, `type_names`, `location_names` so the client can render all selected names instead of just the primary. Schema mirrors `schema.sql`/`production-setup.sql` (regenerated via `build-prod-sql.ps1`, 2553 lines).
+
+  **2. Job card now shows all types/locations** — `job-card.tsx` click-to-expand: clicking the job type or location expands to show all names (`type_names`/`location_names` from the RPC) instead of just `+n other`. 
+
+  **3. Job detail view now shows all types/locations** — `job-detail-view.tsx` DetailRow gained an `onClick` prop; clicking location/type row toggles expanded view to show every branch location and every selected job type with ` • ` separators.
+
+  **4. Types updated** — `types/database.ts` and `types/index.ts` gained `type_names?: string[]` / `location_names?: string[]` on `Job`.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` PASS; `npm run build` PASS (Compiled successfully, 45/45 routes). Deployment note: Vercel staging deploys are dashboard-only from this workspace (no VERCEL_TOKEN); main branch auto-deploys via Cloudflare Workers GitHub Actions.
