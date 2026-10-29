@@ -2130,3 +2130,11 @@ pm run build succeeds |
   **4. Types updated** — `types/database.ts` and `types/index.ts` gained `type_names?: string[]` / `location_names?: string[]` on `Job`.
 
   **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` PASS; `npm run build` PASS (Compiled successfully, 45/45 routes). Deployment note: Vercel staging deploys are dashboard-only from this workspace (no VERCEL_TOKEN); main branch auto-deploys via Cloudflare Workers GitHub Actions.
+
+- **Fix: expandable location/job type rows on detail page (2026-10-28, main+staging)**: fixed the job detail page where Location and Job Type rows showed condensed "+n other" without any way to expand and see all names.
+
+  **DetailRow** gained `expandable` and `expanded` props: shows a ChevronDown indicator when multiple values exist, rotates 180° when expanded, and switches value text from truncated to break-words. Clicking an expandable row toggles its own state — location and type are now independent.
+
+  **JobDetailView** now uses separate `expandedLocation` / `expandedType` states instead of one shared `expandedDetails`, so clicking Location doesn't toggle Job Type and vice versa. Each DetailRow passes `expandable` (based on whether multiple names exist) and the matching expanded state.
+
+  **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` PASS; `npm run build` PASS (Compiled successfully, 45/45 routes).
