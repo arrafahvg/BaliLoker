@@ -53,6 +53,7 @@ stable
 security invoker
 set search_path = public
 as $$
+declare
   v_keyword    text := nullif(btrim(coalesce(p_keyword, '')), '');
   v_locations  text[] := public.search_filter_array(p_locations);
   v_areas      text[] := public.search_filter_array(p_areas);
