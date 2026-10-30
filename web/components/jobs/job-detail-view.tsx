@@ -247,34 +247,32 @@ const handleShare = async () => {
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {/* Location as bullet-separated text */}
                 {job.locationNames && job.locationNames.length > 0 && (
-                  <div className="flex flex-wrap items-start gap-1.5">
+                  <div className="flex flex-col gap-1">
                     <span className="text-xs font-medium text-muted-foreground">
-                      {t("location")}
-                    </span>{": "}
-                    {job.locationNames.map((name, i) => (
-                      <span
-                        key={`loc-${i}`}
-                        className="text-xs font-medium text-foreground"
-                      >
-                        {i === 0 ? name : ` • ${name}`}
-                      </span>
-                    ))}
+                      {t("location")}{": "}
+                    </span>
+                    <span className="text-sm font-semibold text-foreground">
+                      {job.locationNames.map((name, i) => (
+                        <span key={`loc-${i}`}>
+                          {i === 0 ? name : ` • ${name}`}
+                        </span>
+                      ))}
+                    </span>
                   </div>
                 )}
                 {/* Job type as bullet-separated text */}
                 {job.typeNames && job.typeNames.length > 0 && (
-                  <div className="flex flex-wrap items-start gap-1.5">
+                  <div className="flex flex-col gap-1">
                     <span className="text-xs font-medium text-muted-foreground">
-                      {t("job_type")}
-                    </span>{": "}
-                    {job.typeNames.map((name, i) => (
-                      <span
-                        key={`type-${i}`}
-                        className="text-xs font-medium text-foreground"
-                      >
-                        {i === 0 ? name : ` • ${name}`}
-                      </span>
-                    ))}
+                      {t("job_type")}{": "}
+                    </span>
+                    <span className="text-sm font-semibold text-foreground">
+                      {job.typeNames.map((name, i) => (
+                        <span key={`type-${i}`}>
+                          {i === 0 ? name : ` • ${name}`}
+                        </span>
+                      ))}
+                    </span>
                   </div>
                 )}
                 <DetailRow icon={Wallet} label={t("salary")} value={salary} />

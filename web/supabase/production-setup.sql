@@ -2680,6 +2680,8 @@ begin
     typ.name   as type_name,
     loc.name   as location_name,
     -- Multi-type / multi-location arrays with names for client-side rendering
+    j.type_ids::text[],
+    j.location_ids::text[],
     coalesce((
       select array_agg(typ2.name order by typ2.sort_order)
       from unnest(j.type_ids) as tid
@@ -2690,8 +2692,6 @@ begin
       from unnest(j.location_ids) as lid
       left join public.job_locations loc2 on loc2.id = lid
     ), array[]::text[]) as location_names,
-    j.type_ids::text[],
-    j.location_ids::text[],
     count(*) over () as total_count
   from public.jobs j
   left join public.job_packages  pkg on pkg.id = j.package_id
