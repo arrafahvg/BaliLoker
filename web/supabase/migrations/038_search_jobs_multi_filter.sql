@@ -1,3 +1,5 @@
+drop function if exists public.search_jobs(text, text[], text[], text[], text[], text[], text[], text[], boolean, text, integer, integer);
+
 create or replace function public.search_jobs(
   p_keyword    text default null,
   p_locations  text[] default null,
