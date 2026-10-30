@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
-  MapPin, Briefcase, Wallet, Clock, Calendar, GraduationCap, Users, Globe,
+  Wallet, Clock, Calendar, GraduationCap, Users, Globe,
   Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft, FileText,
   ChevronDown, Maximize2,
 } from "lucide-react";
@@ -156,27 +156,12 @@ export default function JobDetailView({
         ? t("negotiable")
         : t("not_specified");
 
-  const [expandedLocation, setExpandedLocation] = useState(false);
-  const [expandedType, setExpandedType] = useState(false);
-
   const wa = waLink(job, lang);
   const mailLink = job.applyMethods?.email ? `mailto:${job.applyMethods.email}?subject=${encodeURIComponent("Lamaran: " + job.title)}` : null;
   const urlLink = job.applyMethods?.url || null;
 
   const related = relatedJobs.filter((j) => j.id !== job.id).slice(0, 3);
   const locationLabel = job.area ? `${job.area}, ${job.regency}` : job.regency;
-  const allLocationLabels = expandedLocation && job.locationNames && job.locationNames.length > 1
-    ? job.locationNames.join(" • ")
-    : job.branches && job.branches.length > 1
-    ? job.branches.map((b) => (b.area ? `${b.area}, ${b.regency}` : b.regency)).join(" • ")
-    : job.locationIds && job.locationIds.length > 1
-    ? `${locationLabel} +${job.locationIds.length - 1}`
-    : locationLabel;
-  const allTypesLabel = expandedType && job.typeNames && job.typeNames.length > 1
-    ? job.typeNames.join(" • ")
-    : job.typeIds && job.typeIds.length > 1
-    ? `${job.type} +${job.typeIds.length - 1}`
-    : job.type;
 const handleShare = async () => {
     try {
       if (navigator.share) {
@@ -261,22 +246,38 @@ const handleShare = async () => {
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <DetailRow
-                  icon={MapPin}
-                  label={t("location")}
-                  value={allLocationLabels}
-                  expandable={job.locationNames && job.locationNames.length > 1}
-                  expanded={expandedLocation}
-                  onClick={() => setExpandedLocation((v) => !v)}
-                />
-                <DetailRow
-                  icon={Briefcase}
-                  label={t("job_type")}
-                  value={allTypesLabel}
-                  expandable={job.typeNames && job.typeNames.length > 1}
-                  expanded={expandedType}
-                  onClick={() => setExpandedType((v) => !v)}
-                />
+                {/* Location as capsules/pills */}
+                {job.locationNames && job.locationNames.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("location")}
+                    </span>
+                    {job.locationNames.map((name, i) => (
+                      <span
+                        key={`loc-pill-${i}`}
+                        className="rounded-full border border-border bg-secondary/50 px-2.5 py-0.5 text-[10px] font-medium text-foreground"
+                      >
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {/* Job type as capsules/pills */}
+                {job.typeNames && job.typeNames.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("job_type")}
+                    </span>
+                    {job.typeNames.map((name, i) => (
+                      <span
+                        key={`type-pill-${i}`}
+                        className="rounded-full border border-border bg-secondary/50 px-2.5 py-0.5 text-[10px] font-medium text-foreground"
+                      >
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <DetailRow icon={Wallet} label={t("salary")} value={salary} />
                 <DetailRow icon={Clock} label={t("posted_on")} value={formatPostedTime(job.publishedAt, job.publishedDaysAgo, lang)} />
                 {job.deadline ? (<DetailRow icon={Calendar} label={t("deadline")} value={job.deadline} />) : null}

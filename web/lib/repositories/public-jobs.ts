@@ -140,7 +140,10 @@ function effectiveTier(purchasedTier: Job["tier"] | null | undefined, featuredEn
   if (Number.isNaN(end)) return "normal";
   return end > Date.now() ? purchasedTier : "normal";
 }
-export function toPublicJob(row: PublicJobRow): Job {
+export function toPublicJob(
+  row: PublicJobRow,
+  opts?: { typeNames?: string[]; locationNames?: string[] },
+): Job {
   const category = one(row.job_categories);
   const type = one(row.job_types);
   const location = one(row.job_locations);
@@ -156,6 +159,8 @@ export function toPublicJob(row: PublicJobRow): Job {
     categorySlugs: row.category_slugs?.length ? row.category_slugs : (category?.slug ? [category.slug] : []),
     category: category?.name ?? "", type: type?.name ?? "", regency: location?.name ?? "", area: row.area,
     typeIds: row.type_ids ?? [], locationIds: row.location_ids ?? [],
+    typeNames: opts?.typeNames ?? [],
+    locationNames: opts?.locationNames ?? [],
     branches: (row.location_branches as JobBranch[] | null) ?? [],
     salaryMin: row.salary_min ?? 0, salaryMax: row.salary_max ?? 0, salaryVisible: row.salary_visible,
     experience: row.experience ?? "", education: row.education ?? "", positions: row.positions,
@@ -207,7 +212,7 @@ export async function getFeaturedJobs(limit = 6): Promise<Job[]> {
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw new Error(`PUBLIC_FEATURED_JOBS_FAILED: ${error.message}`);
-  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+  return (data as unknown as PublicJobRow[]).map((row) => toPublicJob(row));
 }
 
 /**
@@ -228,7 +233,7 @@ export async function getLatestJobs(limit = 9): Promise<Job[]> {
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw new Error(`PUBLIC_LATEST_JOBS_FAILED: ${error.message}`);
-  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+  return (data as unknown as PublicJobRow[]).map((row) => toPublicJob(row));
 }
 
 export async function getPublishedJobs(options?: { limit?: number }): Promise<Job[]> {
@@ -246,7 +251,7 @@ export async function getPublishedJobs(options?: { limit?: number }): Promise<Jo
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw new Error(`PUBLIC_JOBS_FAILED: ${error.message}`);
-  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+  return (data as unknown as PublicJobRow[]).map((row) => toPublicJob(row));
 }
 
 /**
@@ -460,7 +465,7 @@ async function searchJobsFallback(
 
   const sorted = sortJobRows(filtered, filters.sort ?? "recommended");
   return {
-    jobs: sorted.slice(offset, offset + limit).map(toPublicJob),
+    jobs: sorted.slice(offset, offset + limit).map((row) => toPublicJob(row)),
     total: sorted.length,
   };
 }
@@ -474,6 +479,7 @@ function matchesJobFilters(row: PublicJobRow, filters: JobSearchFilters): boolea
   if (filters.locations?.length) {
     const inLocation =
       filters.locations.includes(location?.slug ?? "") ||
+      (row.location_ids?.some((id) => filters.locations!.includes(id)) ?? false) ||
       (filters.areas?.length ? filters.areas.includes(row.area) : false);
     if (!inLocation) return false;
   }
@@ -482,7 +488,12 @@ function matchesJobFilters(row: PublicJobRow, filters: JobSearchFilters): boolea
     const slugs = row.category_slugs?.length ? row.category_slugs : category?.slug ? [category.slug] : [];
     if (!slugs.some((s) => filters.categories!.includes(s))) return false;
   }
-  if (filters.types?.length && !filters.types.includes(type?.name ?? "")) return false;
+  if (filters.types?.length) {
+    const inType =
+      filters.types.includes(type?.name ?? "") ||
+      (row.type_ids?.some((id) => filters.types!.includes(id)) ?? false);
+    if (!inType) return false;
+  }
   if (filters.workModes?.length && !filters.workModes.includes(row.work_mode)) return false;
   if (filters.experience?.length && !filters.experience.includes(row.experience ?? "")) return false;
   if (filters.education?.length && !filters.education.includes(row.education ?? "")) return false;
@@ -637,17 +648,43 @@ async function fetchPublishedJobBySlug(
   slug: string
 ): Promise<{ job: Job | null; closed: boolean }> {
   const supabase = await publicClient();
-  // Closed (EXPIRED) jobs stay reachable via direct link/old URLs and render
-  // with a "job closed" state; they never appear in listings (§48).
-  const { data, error } = await supabase
-    .from("jobs")
-    .select(jobSelect)
-    .eq("slug", slug)
-    .in("status", ["PUBLISHED", "EXPIRED"])
-    .maybeSingle();
-  if (error) throw new Error(`PUBLIC_JOB_FAILED: ${error.message}`);
-  if (!data) return { job: null, closed: false };
-  return { job: toPublicJob(data as unknown as PublicJobRow), closed: (data as unknown as PublicJobRow & { status?: string }).status === "EXPIRED" };
+  // Fetch job data plus all job types and locations in parallel so we can
+  // map type_ids/location_ids to their names for display.
+  const [jobResult, typesResult, locationsResult] = await Promise.all([
+    supabase
+      .from("jobs")
+      .select(jobSelect)
+      .eq("slug", slug)
+      .in("status", ["PUBLISHED", "EXPIRED"])
+      .maybeSingle(),
+    supabase.from("job_types").select("id, name"),
+    supabase.from("job_locations").select("id, name"),
+  ]);
+  if (jobResult.error) throw new Error(`PUBLIC_JOB_FAILED: ${jobResult.error.message}`);
+  if (!jobResult.data) return { job: null, closed: false };
+
+  const jobData = jobResult.data as unknown as PublicJobRow;
+  const typeMap = new Map(
+    (typesResult.data ?? []).map(
+      (t: { id: string; name: string }) => [t.id, t.name] as [string, string],
+    ),
+  );
+  const locationMap = new Map(
+    (locationsResult.data ?? []).map(
+      (l: { id: string; name: string }) => [l.id, l.name] as [string, string],
+    ),
+  );
+  const typeNames = (jobData.type_ids ?? [])
+    .map((id) => typeMap.get(id))
+    .filter((id): id is string => id !== undefined);
+  const locationNames = (jobData.location_ids ?? [])
+    .map((id) => locationMap.get(id))
+    .filter((id): id is string => id !== undefined);
+
+  return {
+    job: toPublicJob(jobData, { typeNames, locationNames }),
+    closed: jobData.status === "EXPIRED",
+  };
 }
 
 /**
@@ -702,7 +739,7 @@ export async function getRelatedJobs(
     console.error("[public-jobs] getRelatedJobs failed:", error.message);
     return [];
   }
-  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+  return (data as unknown as PublicJobRow[]).map((row) => toPublicJob(row));
 }
 
 /**
@@ -736,7 +773,7 @@ export async function getPublishedJobsByCategory(category: PublicCategory): Prom
     .order("publication_start", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw new Error(`PUBLIC_CATEGORY_JOBS_FAILED: ${error.message}`);
-  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+  return (data as unknown as PublicJobRow[]).map((row) => toPublicJob(row));
 }
 
 /**
@@ -771,7 +808,7 @@ export async function getPublishedJobsByLocation(location: PublicLocation): Prom
     .order("publication_start", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw new Error(`PUBLIC_LOCATION_JOBS_FAILED: ${error.message}`);
-  return (data as unknown as PublicJobRow[]).map(toPublicJob);
+  return (data as unknown as PublicJobRow[]).map((row) => toPublicJob(row));
 }
 
 /**
@@ -1027,6 +1064,6 @@ export const getCompanyPublicPage = cache(async (slug: string) => {
   return {
     company,
     canonicalSlug: companySlug(company.name),
-    jobs: (jobRows as unknown as PublicJobRow[]).map(toPublicJob),
+    jobs: (jobRows as unknown as PublicJobRow[]).map((row) => toPublicJob(row)),
   };
 });
