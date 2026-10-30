@@ -2690,8 +2690,8 @@ begin
       from unnest(j.location_ids) as lid
       left join public.job_locations loc2 on loc2.id = lid
     ), array[]::text[]) as location_names,
-    j.type_ids,
-    j.location_ids,
+    j.type_ids::text[],
+    j.location_ids::text[],
     count(*) over () as total_count
   from public.jobs j
   left join public.job_packages  pkg on pkg.id = j.package_id
