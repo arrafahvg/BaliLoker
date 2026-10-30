@@ -105,7 +105,6 @@ begin
     and (
       v_locations is null
       or loc.slug = any(v_locations)
-      or (j.location_ids is not null and j.location_ids && v_locations::uuid[])
       or (v_areas is not null and j.area = any(v_areas))
     )
     and (v_areas is null or j.area = any(v_areas))
@@ -120,7 +119,6 @@ begin
     and (
       v_types is null
       or typ.name = any(v_types)
-      or (j.type_ids is not null and j.type_ids && v_types::uuid[])
     )
     and (v_work_modes is null or j.work_mode = any(v_work_modes))
     and (v_experience is null or j.experience = any(v_experience))

@@ -477,9 +477,13 @@ function matchesJobFilters(row: PublicJobRow, filters: JobSearchFilters): boolea
   const type = one(row.job_types);
 
   if (filters.locations?.length) {
+    const locationSlug = location?.slug ?? "";
+    // Match primary location slug, or any branch regency name (case-insensitive)
     const inLocation =
-      filters.locations.includes(location?.slug ?? "") ||
-      (row.location_ids?.some((id) => filters.locations!.includes(id)) ?? false) ||
+      filters.locations.includes(locationSlug) ||
+      (row.location_branches?.some((b) =>
+        filters.locations!.some((f) => f.toLowerCase() === b.regency.toLowerCase()),
+      ) ?? false) ||
       (filters.areas?.length ? filters.areas.includes(row.area) : false);
     if (!inLocation) return false;
   }
@@ -489,10 +493,7 @@ function matchesJobFilters(row: PublicJobRow, filters: JobSearchFilters): boolea
     if (!slugs.some((s) => filters.categories!.includes(s))) return false;
   }
   if (filters.types?.length) {
-    const inType =
-      filters.types.includes(type?.name ?? "") ||
-      (row.type_ids?.some((id) => filters.types!.includes(id)) ?? false);
-    if (!inType) return false;
+    if (!filters.types.includes(type?.name ?? "")) return false;
   }
   if (filters.workModes?.length && !filters.workModes.includes(row.work_mode)) return false;
   if (filters.experience?.length && !filters.experience.includes(row.experience ?? "")) return false;

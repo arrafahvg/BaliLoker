@@ -245,7 +245,7 @@ const handleShare = async () => {
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {/* Location as capsules/pills matching "Other roles" style */}
+                {/* Location as bullet-separated list */}
                 {job.locationNames && job.locationNames.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     <span className="text-xs font-medium text-muted-foreground">
@@ -253,15 +253,15 @@ const handleShare = async () => {
                     </span>
                     {job.locationNames.map((name, i) => (
                       <span
-                        key={`loc-pill-${i}`}
-                        className="rounded-full border border-border bg-secondary/50 px-2.5 py-1 text-[10px] font-medium text-foreground text-center whitespace-nowrap"
+                        key={`loc-${i}`}
+                        className="text-xs font-medium text-foreground"
                       >
-                        {name}
+                        {i === 0 ? name : ` • ${name}`}
                       </span>
                     ))}
                   </div>
                 )}
-                {/* Job type as capsules/pills matching "Other roles" style */}
+                {/* Job type as bullet-separated list */}
                 {job.typeNames && job.typeNames.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     <span className="text-xs font-medium text-muted-foreground">
@@ -269,10 +269,10 @@ const handleShare = async () => {
                     </span>
                     {job.typeNames.map((name, i) => (
                       <span
-                        key={`type-pill-${i}`}
-                        className="rounded-full border border-border bg-secondary/50 px-2.5 py-1 text-[10px] font-medium text-foreground text-center whitespace-nowrap"
+                        key={`type-${i}`}
+                        className="text-xs font-medium text-foreground"
                       >
-                        {name}
+                        {i === 0 ? name : ` • ${name}`}
                       </span>
                     ))}
                   </div>
