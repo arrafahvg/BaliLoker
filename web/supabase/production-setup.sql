@@ -2594,7 +2594,9 @@ set location_branches = jsonb_build_array(
 where location_branches = '[]'::jsonb and location_id is not null;
 
 /* ========================== migrations/038_search_jobs_multi_filter.sql ========================== */
--- ============================================================================
+drop function if exists public.search_jobs(text, text[], text[], text[], text[], text[], text[], text[], boolean, text, integer, integer);
+
+create or replace function public.search_jobs(
   p_keyword    text default null,
   p_locations  text[] default null,
   p_areas      text[] default null,
@@ -2647,6 +2649,7 @@ stable
 security invoker
 set search_path = public
 as $$
+declare
   v_keyword    text := nullif(btrim(coalesce(p_keyword, '')), '');
   v_locations  text[] := public.search_filter_array(p_locations);
   v_areas      text[] := public.search_filter_array(p_areas);
@@ -2701,7 +2704,6 @@ begin
     and (
       v_locations is null
       or loc.slug = any(v_locations)
-      or (j.location_ids is not null and j.location_ids && v_locations::uuid[])
       or (v_areas is not null and j.area = any(v_areas))
     )
     and (v_areas is null or j.area = any(v_areas))
@@ -2716,7 +2718,6 @@ begin
     and (
       v_types is null
       or typ.name = any(v_types)
-      or (j.type_ids is not null and j.type_ids && v_types::uuid[])
     )
     and (v_work_modes is null or j.work_mode = any(v_work_modes))
     and (v_experience is null or j.experience = any(v_experience))
@@ -2753,5 +2754,3 @@ $$;
 -- match. This migration alters the function to also check the array columns.
 -- Idempotent: safe to re-run; mirrors schema.sql / production-setup.sql.
 -- ============================================================================
-
-create or replace function public.search_jobs(
