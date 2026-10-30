@@ -174,7 +174,7 @@ export default function JobCard({ job, className, featured = false }: { job: Job
             : 0) > 0
             ? ` +${job.locationIds && job.locationIds.length > 1
               ? job.locationIds.length - 1
-              : job.locationNames.length - 1}`
+              : (job.locationNames?.length ?? 0) - 1}`
             : ""}
         </span>
         {job.type && (
