@@ -167,8 +167,14 @@ export default function JobCard({ job, className, featured = false }: { job: Job
                 </span>
               ))
             : `${job.area ? `${job.area}, ` : ""}${job.regency}`}
-          {job.locationIds && job.locationIds.length > 1
-            ? ` +${job.locationIds.length - 1}`
+          {(job.locationIds && job.locationIds.length > 1
+            ? job.locationIds.length - 1
+            : job.locationNames && job.locationNames.length > 1
+            ? job.locationNames.length - 1
+            : 0) > 0
+            ? ` +${job.locationIds && job.locationIds.length > 1
+              ? job.locationIds.length - 1
+              : job.locationNames.length - 1}`
             : ""}
         </span>
         {job.type && (
@@ -176,6 +182,8 @@ export default function JobCard({ job, className, featured = false }: { job: Job
             <Briefcase className="h-3.5 w-3.5" />
             {job.typeIds && job.typeIds.length > 1
               ? `${job.type} +${job.typeIds.length - 1}`
+              : job.typeNames && job.typeNames.length > 1
+              ? `${job.type} +${job.typeNames.length - 1}`
               : job.type}
           </span>
         )}

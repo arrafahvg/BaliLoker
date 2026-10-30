@@ -245,12 +245,12 @@ const handleShare = async () => {
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {/* Location as bullet-separated list */}
+                {/* Location as bullet-separated text */}
                 {job.locationNames && job.locationNames.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-start gap-1.5">
                     <span className="text-xs font-medium text-muted-foreground">
                       {t("location")}
-                    </span>
+                    </span>{": "}
                     {job.locationNames.map((name, i) => (
                       <span
                         key={`loc-${i}`}
@@ -261,12 +261,12 @@ const handleShare = async () => {
                     ))}
                   </div>
                 )}
-                {/* Job type as bullet-separated list */}
+                {/* Job type as bullet-separated text */}
                 {job.typeNames && job.typeNames.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-start gap-1.5">
                     <span className="text-xs font-medium text-muted-foreground">
                       {t("job_type")}
-                    </span>
+                    </span>{": "}
                     {job.typeNames.map((name, i) => (
                       <span
                         key={`type-${i}`}

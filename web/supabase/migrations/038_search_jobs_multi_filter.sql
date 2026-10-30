@@ -1,4 +1,4 @@
--- ============================================================================
+create or replace function public.search_jobs(
   p_keyword    text default null,
   p_locations  text[] default null,
   p_areas      text[] default null,
@@ -155,5 +155,3 @@ $$;
 -- match. This migration alters the function to also check the array columns.
 -- Idempotent: safe to re-run; mirrors schema.sql / production-setup.sql.
 -- ============================================================================
-
-create or replace function public.search_jobs(
