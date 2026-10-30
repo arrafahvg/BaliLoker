@@ -648,9 +648,9 @@ async function fetchPublishedJobBySlug(
   slug: string
 ): Promise<{ job: Job | null; closed: boolean }> {
   const supabase = await publicClient();
-  // Fetch job data plus all job types and locations in parallel so we can
-  // map type_ids/location_ids to their names for display.
-  const [jobResult, typesResult, locationsResult] = await Promise.all([
+  // Fetch job data plus all job types in parallel so we can
+  // map type_ids to their names for display.
+  const [jobResult, typesResult] = await Promise.all([
     supabase
       .from("jobs")
       .select(jobSelect)
@@ -658,7 +658,6 @@ async function fetchPublishedJobBySlug(
       .in("status", ["PUBLISHED", "EXPIRED"])
       .maybeSingle(),
     supabase.from("job_types").select("id, name"),
-    supabase.from("job_locations").select("id, name"),
   ]);
   if (jobResult.error) throw new Error(`PUBLIC_JOB_FAILED: ${jobResult.error.message}`);
   if (!jobResult.data) return { job: null, closed: false };
@@ -669,17 +668,13 @@ async function fetchPublishedJobBySlug(
       (t: { id: string; name: string }) => [t.id, t.name] as [string, string],
     ),
   );
-  const locationMap = new Map(
-    (locationsResult.data ?? []).map(
-      (l: { id: string; name: string }) => [l.id, l.name] as [string, string],
-    ),
-  );
   const typeNames = (jobData.type_ids ?? [])
     .map((id) => typeMap.get(id))
     .filter((id): id is string => id !== undefined);
-  const locationNames = (jobData.location_ids ?? [])
-    .map((id) => locationMap.get(id))
-    .filter((id): id is string => id !== undefined);
+  // Build location names as "area, regency" from location_branches
+  const locationNames = (jobData.location_branches ?? [])
+    .map((b: JobBranch) => (b.area ? `${b.area}, ${b.regency}` : b.regency))
+    .filter(Boolean);
 
   return {
     job: toPublicJob(jobData, { typeNames, locationNames }),

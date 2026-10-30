@@ -161,7 +161,6 @@ export default function JobDetailView({
   const urlLink = job.applyMethods?.url || null;
 
   const related = relatedJobs.filter((j) => j.id !== job.id).slice(0, 3);
-  const locationLabel = job.area ? `${job.area}, ${job.regency}` : job.regency;
 const handleShare = async () => {
     try {
       if (navigator.share) {
@@ -246,7 +245,7 @@ const handleShare = async () => {
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {/* Location as capsules/pills */}
+                {/* Location as capsules/pills matching "Other roles" style */}
                 {job.locationNames && job.locationNames.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     <span className="text-xs font-medium text-muted-foreground">
@@ -255,14 +254,14 @@ const handleShare = async () => {
                     {job.locationNames.map((name, i) => (
                       <span
                         key={`loc-pill-${i}`}
-                        className="rounded-full border border-border bg-secondary/50 px-2.5 py-0.5 text-[10px] font-medium text-foreground"
+                        className="rounded-full border border-border bg-secondary/50 px-2.5 py-1 text-[10px] font-medium text-foreground text-center whitespace-nowrap"
                       >
                         {name}
                       </span>
                     ))}
                   </div>
                 )}
-                {/* Job type as capsules/pills */}
+                {/* Job type as capsules/pills matching "Other roles" style */}
                 {job.typeNames && job.typeNames.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     <span className="text-xs font-medium text-muted-foreground">
@@ -271,7 +270,7 @@ const handleShare = async () => {
                     {job.typeNames.map((name, i) => (
                       <span
                         key={`type-pill-${i}`}
-                        className="rounded-full border border-border bg-secondary/50 px-2.5 py-0.5 text-[10px] font-medium text-foreground"
+                        className="rounded-full border border-border bg-secondary/50 px-2.5 py-1 text-[10px] font-medium text-foreground text-center whitespace-nowrap"
                       >
                         {name}
                       </span>

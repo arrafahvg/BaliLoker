@@ -43,7 +43,6 @@ function TierBadge({ tier, prominent = false }: { tier: Job["tier"]; prominent?:
 export default function JobCard({ job, className, featured = false }: { job: Job; className?: string; featured?: boolean }) {
   const { t, lang } = useLang();
   const [copied, setCopied] = useState(false);
-  const [expanded, setExpanded] = useState(false);
 
   /**
    * Share URL, resolved lazily inside the click handler. Reading `window` while
@@ -161,42 +160,23 @@ export default function JobCard({ job, className, featured = false }: { job: Job
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <MapPin className="h-3.5 w-3.5" />
-          {job.area ? `${job.area}, ` : ""}
-          {job.regency}
+          {job.locationNames && job.locationNames.length > 0
+            ? job.locationNames.map((name, i) => (
+                <span key={`loc-${i}`} className="truncate max-w-[8rem]">
+                  {name}
+                </span>
+              ))
+            : `${job.area ? `${job.area}, ` : ""}${job.regency}`}
           {job.locationIds && job.locationIds.length > 1
             ? ` +${job.locationIds.length - 1}`
             : ""}
-          {expanded && job.locationNames && job.locationNames.length > 1 && (
-            <>
-              <br />
-              {job.locationNames
-                .slice(1)
-                .map((name, i) => (
-                  <span key={`loc-${i}`} className="ml-6 text-[10px]">
-                    • {name}
-                  </span>
-                ))}
-            </>
-          )}
         </span>
         {job.type && (
-          <span className="inline-flex items-center gap-1 cursor-pointer select-none" onClick={() => setExpanded(!expanded)}>
+          <span className="inline-flex items-center gap-1 truncate max-w-[8rem]">
             <Briefcase className="h-3.5 w-3.5" />
             {job.typeIds && job.typeIds.length > 1
               ? `${job.type} +${job.typeIds.length - 1}`
               : job.type}
-            {expanded && job.typeNames && job.typeNames.length > 1 && (
-              <>
-                <br />
-                {job.typeNames
-                  .slice(1)
-                  .map((name, i) => (
-                    <span key={`type-${i}`} className="ml-6 text-[10px]">
-                      • {name}
-                    </span>
-                  ))}
-              </>
-            )}
           </span>
         )}
         {job.workMode && (
