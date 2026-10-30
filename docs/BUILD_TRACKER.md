@@ -2138,3 +2138,7 @@ pm run build succeeds |
   **JobDetailView** now uses separate `expandedLocation` / `expandedType` states instead of one shared `expandedDetails`, so clicking Location doesn't toggle Job Type and vice versa. Each DetailRow passes `expandable` (based on whether multiple names exist) and the matching expanded state.
 
   **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` PASS; `npm run build` PASS (Compiled successfully, 45/45 routes).
+
+- **Fix: search_jobs RPC returning UUIDs instead of location/type names on /jobs (2026-10-30, main+staging)**: the `returns table` column order did not match the SELECT column order. PostgreSQL matches `return query select` columns by position, so `location_names` received `j.location_ids::text[]` (UUID strings) and `type_names` received `j.type_ids::text[]` — jobs showed UUIDs instead of names. Fixed by reordering the SELECT clause to match the return table; also added `::text[]` casts. Updated `production-setup.sql` via `build-prod-sql.ps1`. **Validation** — re-run migration 038 (idempotent); /jobs cards now show names matching home page.
+
+- **Fix: detail page label/colon alignment (2026-10-30, main+staging)**: Location/Job Type rows rendered `": "` as a floating text node, causing misalignment. Refactored to `flex flex-col gap-1` with label+colon in one span, values below — colon stays glued to label, multi-value names wrap cleanly with `•` separators. **Validation** — tsc PASS, eslint PASS, build PASS.
