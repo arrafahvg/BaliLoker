@@ -102,6 +102,18 @@ export default function JobsView({
   const router = useRouter();
   const params = useSearchParams();
 
+  // Restore scroll position when returning to /jobs from a job detail page
+  useEffect(() => {
+    const saved = sessionStorage.getItem("jobs-scroll-position");
+    if (saved) {
+      const y = Number.parseInt(saved, 10);
+      if (Number.isFinite(y) && y > 0) {
+        window.scrollTo(0, y);
+      }
+      sessionStorage.removeItem("jobs-scroll-position");
+    }
+  }, []);
+
   // The filters live in the URL, so the server does the filtering and the
   // page shows one page of results at a time.
   const filters = useMemo(() => filtersFromParams(params), [params]);

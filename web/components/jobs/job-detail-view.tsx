@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Wallet, Clock, Calendar, GraduationCap, Users, Globe,
@@ -144,6 +145,7 @@ export default function JobDetailView({
   preview?: boolean;
 }) {
   const { t, lang } = useLang();
+  const router = useRouter();
   const [applyOpen, setApplyOpen] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -233,9 +235,16 @@ export default function JobDetailView({
   return (
     <div>
       <div className="container-page pt-5">
-        <Link href="/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary">
+        <button
+          type="button"
+          onClick={() => {
+            sessionStorage.setItem("jobs-scroll-position", window.scrollY.toString());
+            router.push("/jobs");
+          }}
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
+        >
           <ArrowLeft className="h-4 w-4" /> {t("nav_jobs")}
-        </Link>
+        </button>
       </div>
 
       <div className="container-page py-6">
