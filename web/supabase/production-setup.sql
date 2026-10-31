@@ -2704,6 +2704,12 @@ begin
     and (
       v_locations is null
       or loc.slug = any(v_locations)
+      or exists (
+        select 1
+        from unnest(j.location_ids) as lid
+        join public.job_locations jl on jl.id = lid
+        where jl.slug = any(v_locations)
+      )
       or (v_areas is not null and j.area = any(v_areas))
     )
     and (v_areas is null or j.area = any(v_areas))
@@ -2718,6 +2724,12 @@ begin
     and (
       v_types is null
       or typ.name = any(v_types)
+      or exists (
+        select 1
+        from unnest(j.type_ids) as tid
+        join public.job_types jt on jt.id = tid
+        where jt.name = any(v_types)
+      )
     )
     and (v_work_modes is null or j.work_mode = any(v_work_modes))
     and (v_experience is null or j.experience = any(v_experience))
@@ -2747,10 +2759,10 @@ end;
 $$;
 -- 038 â€” Fix search_jobs RPC to filter on type_ids + location_ids arrays
 -- ============================================================================
--- The current search_jobs RPC (migration 035) only filters on the PRIMARY
+-- The search_jobs RPC (migration 035) only filtered on the PRIMARY
 -- job type (type_id â†’ typ.name) and PRIMARY location (location_id â†’ loc.slug).
--- Multi-type and multi-location filtering doesn't work when type_ids/
--- location_ids contain additional selections but type_id/location_id don't
--- match. This migration alters the function to also check the array columns.
--- Idempotent: safe to re-run; mirrors schema.sql / production-setup.sql.
+-- Extra branches live in location_ids (uuid[]) / type_ids (uuid[]). The page
+-- filter sends location SLUGS and type NAMES, so `location_ids && v_locations::uuid[]`
+-- never matches. This function also EXISTS-joins those arrays to the taxonomy
+-- tables. Idempotent: safe to re-run; mirrors schema.sql / production-setup.sql.
 -- ============================================================================

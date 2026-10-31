@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Wallet, Clock, Calendar, GraduationCap, Users, Globe,
   Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft, FileText,
-  ChevronDown, Maximize2,
+  ChevronDown, Maximize2, Heart,
 } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
@@ -146,6 +146,18 @@ export default function JobDetailView({
   const { t, lang } = useLang();
   const [applyOpen, setApplyOpen] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("bk:saved-jobs");
+      const ids: string[] = raw ? JSON.parse(raw) : [];
+      setSaved(ids.includes(job.id));
+    } catch {
+      setSaved(false);
+    }
+  }, [job.id]);
+
   const applyWeb = job.applyMethods?.web === true;
   const posterUrl = job.posterUrl ?? "";
 
@@ -161,7 +173,17 @@ export default function JobDetailView({
   const urlLink = job.applyMethods?.url || null;
 
   const related = relatedJobs.filter((j) => j.id !== job.id).slice(0, 3);
-const handleShare = async () => {
+
+  const locationLine =
+    job.locationNames && job.locationNames.length > 0
+      ? job.locationNames.join(" • ")
+      : [job.area, job.regency].filter(Boolean).join(", ");
+  const typeLine =
+    job.typeNames && job.typeNames.length > 0
+      ? job.typeNames.join(" • ")
+      : job.type;
+
+  const handleShare = async () => {
     try {
       if (navigator.share) {
         await navigator.share({ title: job.title, text: `${job.title} — ${job.company}`, url: window.location.href });
@@ -173,6 +195,39 @@ const handleShare = async () => {
         await copyText(window.location.href);
       }
     }
+  };
+
+  const toggleSave = () => {
+    try {
+      const raw = window.localStorage.getItem("bk:saved-jobs");
+      const ids: string[] = raw ? JSON.parse(raw) : [];
+      const next = saved ? ids.filter((id) => id !== job.id) : [...ids, job.id];
+      window.localStorage.setItem("bk:saved-jobs", JSON.stringify(next));
+      setSaved(!saved);
+    } catch {
+      /* private-mode / disabled storage — keep the button silent */
+    }
+  };
+
+  const handleApplyNow = () => {
+    if (preview || closed) return;
+    if (applyWeb) {
+      setApplyOpen(true);
+      return;
+    }
+    if (wa) {
+      window.open(wa, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (mailLink) {
+      window.location.href = mailLink;
+      return;
+    }
+    if (urlLink) {
+      window.open(urlLink, "_blank", "noopener,noreferrer");
+      return;
+    }
+    document.getElementById("job-apply")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
@@ -196,23 +251,28 @@ const handleShare = async () => {
               otherwise force this mobile column wider than the viewport. */}
           <div className="min-w-0">
             <div className={`rounded-2xl border bg-card p-5 sm:p-6 ${job.tier === "premium" ? "border-amber-300/60" : job.tier === "featured" ? "border-primary/30" : "border-border"}`}>
-              <div className="flex items-start gap-4">
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-border bg-secondary">
-                  <LogoImage src={job.logo} alt={job.company} name={job.company} icon={categoryIcon(job.categorySlug)} />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex min-w-0 flex-1 items-start gap-4">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-border bg-secondary">
+                    <LogoImage src={job.logo} alt={job.company} name={job.company} icon={categoryIcon(job.categorySlug)} />
+                  </div>
+                  <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     {job.tier === "premium" && (
-                      <span className="rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                      <span className="rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
                         PREMIUM
                       </span>
                     )}
                     {job.tier === "featured" && (
-                      <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">
+                      <span className="rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-primary-foreground shadow-sm">
                         FEATURED
                       </span>
                     )}
-                    <span>{job.type}</span>
+                    {job.category && (
+                      <span className="inline-flex items-center rounded-full border border-border bg-secondary/50 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                        {job.category}
+                      </span>
+                    )}
                   </div>
                   <h1 className="mt-1.5 break-words font-heading text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">
                     {job.title}
@@ -244,37 +304,31 @@ const handleShare = async () => {
                 </div>
               </div>
 
+                {!preview && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                    <Button size="sm" onClick={handleApplyNow} disabled={closed}>
+                      {closed ? t("job_closed") : t("apply_now")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={toggleSave}
+                      aria-pressed={saved}
+                      aria-label={t(saved ? "saved_job" : "save_job")}
+                    >
+                      <Heart className={`h-4 w-4 ${saved ? "fill-primary text-primary" : ""}`} />
+                      <span className="hidden sm:inline">{t(saved ? "saved_job" : "save_job")}</span>
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={handleShare} aria-label={t("share")}>
+                      <Share2 className="h-4 w-4" />
+                      <span className="hidden sm:inline">{t("share")}</span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {/* Location as bullet-separated text */}
-                {job.locationNames && job.locationNames.length > 0 && (
-                  <div className="flex flex-col gap-1">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {t("location")}{": "}
-                    </span>
-                    <span className="text-sm font-semibold text-foreground">
-                      {job.locationNames.map((name, i) => (
-                        <span key={`loc-${i}`}>
-                          {i === 0 ? name : ` • ${name}`}
-                        </span>
-                      ))}
-                    </span>
-                  </div>
-                )}
-                {/* Job type as bullet-separated text */}
-                {job.typeNames && job.typeNames.length > 0 && (
-                  <div className="flex flex-col gap-1">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {t("job_type")}{": "}
-                    </span>
-                    <span className="text-sm font-semibold text-foreground">
-                      {job.typeNames.map((name, i) => (
-                        <span key={`type-${i}`}>
-                          {i === 0 ? name : ` • ${name}`}
-                        </span>
-                      ))}
-                    </span>
-                  </div>
-                )}
                 <DetailRow icon={Wallet} label={t("salary")} value={salary} />
                 <DetailRow icon={Clock} label={t("posted_on")} value={formatPostedTime(job.publishedAt, job.publishedDaysAgo, lang)} />
                 {job.deadline ? (<DetailRow icon={Calendar} label={t("deadline")} value={job.deadline} />) : null}
@@ -311,9 +365,25 @@ const handleShare = async () => {
               )}
 
               <div className="mt-6 space-y-6">
-                <div>
+                {(locationLine || typeLine) && (
+                  <div className="space-y-1.5 text-sm">
+                    {locationLine ? (
+                      <p className="min-w-0 break-words">
+                        <span className="text-slate-500">{t("location")}: </span>
+                        <span className="font-medium text-slate-800">{locationLine}</span>
+                      </p>
+                    ) : null}
+                    {typeLine ? (
+                      <p className="min-w-0 break-words">
+                        <span className="text-slate-500">{t("job_type")}: </span>
+                        <span className="font-medium text-slate-800">{typeLine}</span>
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+                <div className="min-w-0">
                   <h2 className="mb-2 font-heading text-lg font-bold text-foreground">{t("job_description")}</h2>
-                  <RichContent html={job.description} />
+                  <RichContent html={job.description} className="min-w-0 break-words whitespace-pre-wrap" />
                 </div>
                 <Section title={t("responsibilities")}>{job.responsibilities}</Section>
                 <Section title={t("requirements")}>{job.requirements}</Section>
@@ -345,7 +415,7 @@ const handleShare = async () => {
                 content flow, right below the job specification card, so it never
                 overlaps the fixed bottom navigation (Task 1). Desktop and
                 tablet use the sidebar apply box instead. */}
-            <div className="mt-6 rounded-2xl border border-primary/20 bg-card p-5 md:hidden">
+            <div id="job-apply" className="mt-6 rounded-2xl border border-primary/20 bg-card p-5 md:hidden">
               {closed ? (
                 <Button disabled className="w-full bg-amber-500 text-white">
                   {t("job_closed")}
@@ -398,7 +468,7 @@ const handleShare = async () => {
                 <p className="mt-2 text-sm text-amber-800/80 dark:text-amber-300/80">{t("job_closed_note")}</p>
               </div>
             ) : (
-            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <div id="job-apply-sidebar" className="rounded-2xl border border-border bg-card p-5 shadow-sm">
               {/* Apply buttons live in the inline mobile CTA below the spec card
                   (<md); on sm+ screens this sidebar box takes over. */}
               <div className="hidden md:block">

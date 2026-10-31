@@ -100,6 +100,14 @@ export default function JobCard({ job, className, featured = false }: { job: Job
     extraCount > 0
       ? `${titles[0]} ${t(extraCount === 1 ? "more_positions_one" : "more_positions_many").replace("{n}", String(extraCount))}`
       : titles[0];
+  const extraLocations = Math.max(
+    0,
+    (job.locationIds?.length || job.locationNames?.length || (job.regency ? 1 : 0)) - 1,
+  );
+  const primaryLocation =
+    job.area && job.regency
+      ? `${job.area}, ${job.regency}`
+      : job.regency || job.locationNames?.[0] || "";
 
   return (
     <Link
@@ -158,24 +166,12 @@ export default function JobCard({ job, className, featured = false }: { job: Job
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          <MapPin className="h-3.5 w-3.5" />
-          {job.locationNames && job.locationNames.length > 0
-            ? job.locationNames.map((name, i) => (
-                <span key={`loc-${i}`} className="truncate max-w-[8rem]">
-                  {name}
-                </span>
-              ))
-            : `${job.area ? `${job.area}, ` : ""}${job.regency}`}
-          {(job.locationIds && job.locationIds.length > 1
-            ? job.locationIds.length - 1
-            : job.locationNames && job.locationNames.length > 1
-            ? job.locationNames.length - 1
-            : 0) > 0
-            ? ` +${job.locationIds && job.locationIds.length > 1
-              ? job.locationIds.length - 1
-              : (job.locationNames?.length ?? 0) - 1}`
-            : ""}
+        <span className="inline-flex max-w-full items-center gap-1">
+          <MapPin className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            {primaryLocation}
+            {extraLocations > 0 ? ` +${extraLocations}` : ""}
+          </span>
         </span>
         {job.type && (
           <span className="inline-flex items-center gap-1 truncate max-w-[8rem]">

@@ -21,9 +21,13 @@ export function RichContent({ html, className }: { html: string; className?: str
   const value = String(html ?? "");
   if (!value) return null;
   if (isRichHtml(value)) {
-    return <RichHtml html={value} className={cn("richtext-content", className)} />;
+    return <RichHtml html={value} className={cn("richtext-content min-w-0 break-words", className)} />;
   }
-  return <p className={cn("richtext-content whitespace-pre-line", className)}>{value}</p>;
+  return (
+    <p className={cn("richtext-content min-w-0 break-words whitespace-pre-wrap", className)}>
+      {value}
+    </p>
+  );
 }
 
 export default RichContent;

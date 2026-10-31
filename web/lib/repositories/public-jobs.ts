@@ -478,12 +478,11 @@ function matchesJobFilters(row: PublicJobRow, filters: JobSearchFilters): boolea
 
   if (filters.locations?.length) {
     const locationSlug = location?.slug ?? "";
-    // Match primary location slug, or any branch regency name (case-insensitive)
+    const wanted = new Set(filters.locations.map((f) => f.toLowerCase()));
+    // Primary FK, extra location_ids (resolved via branch names), or area shortcut.
     const inLocation =
-      filters.locations.includes(locationSlug) ||
-      (row.location_branches?.some((b) =>
-        filters.locations!.some((f) => f.toLowerCase() === b.regency.toLowerCase()),
-      ) ?? false) ||
+      wanted.has(locationSlug.toLowerCase()) ||
+      (row.location_branches?.some((b) => wanted.has((b.regency ?? "").toLowerCase())) ?? false) ||
       (filters.areas?.length ? filters.areas.includes(row.area) : false);
     if (!inLocation) return false;
   }
@@ -493,7 +492,9 @@ function matchesJobFilters(row: PublicJobRow, filters: JobSearchFilters): boolea
     if (!slugs.some((s) => filters.categories!.includes(s))) return false;
   }
   if (filters.types?.length) {
-    if (!filters.types.includes(type?.name ?? "")) return false;
+    const wanted = new Set(filters.types.map((f) => f.toLowerCase()));
+    const primary = (type?.name ?? "").toLowerCase();
+    if (!wanted.has(primary)) return false;
   }
   if (filters.workModes?.length && !filters.workModes.includes(row.work_mode)) return false;
   if (filters.experience?.length && !filters.experience.includes(row.experience ?? "")) return false;
