@@ -114,6 +114,7 @@ export default function JobCard({ job, className, featured = false }: { job: Job
       href={`/jobs/${job.slug}`}
       onClick={() => {
         sessionStorage.setItem("jobs-scroll-position", window.scrollY.toString());
+        sessionStorage.setItem("jobs-return-url", window.location.href);
       }}
       className={cn(
         "group relative flex min-w-0 w-full flex-col rounded-2xl border border-border bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 sm:p-5",

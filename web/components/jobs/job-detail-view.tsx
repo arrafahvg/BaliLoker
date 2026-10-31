@@ -239,9 +239,10 @@ export default function JobDetailView({
           type="button"
           onClick={() => {
             sessionStorage.setItem("jobs-scroll-position", window.scrollY.toString());
-            router.push("/jobs");
+            const returnUrl = sessionStorage.getItem("jobs-return-url") || "/jobs";
+            router.push(returnUrl);
           }}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
+          className="inline-flex items-center gap-1 cursor-pointer text-sm text-muted-foreground hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" /> {t("nav_jobs")}
         </button>
