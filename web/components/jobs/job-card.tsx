@@ -139,21 +139,6 @@ export default function JobCard({ job, className, featured = false }: { job: Job
           </h3>
           <p className="truncate text-sm text-muted-foreground">{job.company}</p>
         </div>
-        {waLink && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              window.open(waLink!, "_blank", "noopener,noreferrer");
-            }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#25D366]/10 text-[#25D366] transition-colors hover:bg-[#25D366] hover:text-white"
-            aria-label={t("quick_apply")}
-            title={t("quick_apply")}
-          >
-            <MessageCircle className="h-4 w-4" />
-          </button>
-        )}
         <button
           type="button"
           onClick={handleShare}

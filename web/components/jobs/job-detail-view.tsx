@@ -306,20 +306,6 @@ export default function JobDetailView({
 
                 {!preview && (
                   <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-                    <Button size="sm" onClick={handleApplyNow} disabled={closed}>
-                      {closed ? t("job_closed") : t("apply_now")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={toggleSave}
-                      aria-pressed={saved}
-                      aria-label={t(saved ? "saved_job" : "save_job")}
-                    >
-                      <Heart className={`h-4 w-4 ${saved ? "fill-primary text-primary" : ""}`} />
-                      <span className="hidden sm:inline">{t(saved ? "saved_job" : "save_job")}</span>
-                    </Button>
                     <Button type="button" variant="outline" size="sm" onClick={handleShare} aria-label={t("share")}>
                       <Share2 className="h-4 w-4" />
                       <span className="hidden sm:inline">{t("share")}</span>
