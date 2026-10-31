@@ -112,6 +112,10 @@ export default function JobCard({ job, className, featured = false }: { job: Job
   return (
     <Link
       href={`/jobs/${job.slug}`}
+      onClick={() => {
+        sessionStorage.setItem("jobs-scroll-position", window.scrollY.toString());
+        sessionStorage.setItem("jobs-return-url", window.location.href);
+      }}
       className={cn(
         "group relative flex min-w-0 w-full flex-col rounded-2xl border border-border bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 sm:p-5",
         job.tier === "premium" && "border-amber-300/60 bg-amber-50/40",
@@ -139,21 +143,6 @@ export default function JobCard({ job, className, featured = false }: { job: Job
           </h3>
           <p className="truncate text-sm text-muted-foreground">{job.company}</p>
         </div>
-        {waLink && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              window.open(waLink!, "_blank", "noopener,noreferrer");
-            }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#25D366]/10 text-[#25D366] transition-colors hover:bg-[#25D366] hover:text-white"
-            aria-label={t("quick_apply")}
-            title={t("quick_apply")}
-          >
-            <MessageCircle className="h-4 w-4" />
-          </button>
-        )}
         <button
           type="button"
           onClick={handleShare}

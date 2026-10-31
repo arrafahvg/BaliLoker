@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Wallet, Clock, Calendar, GraduationCap, Users, Globe,
@@ -144,6 +145,7 @@ export default function JobDetailView({
   preview?: boolean;
 }) {
   const { t, lang } = useLang();
+  const router = useRouter();
   const [applyOpen, setApplyOpen] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -233,9 +235,17 @@ export default function JobDetailView({
   return (
     <div>
       <div className="container-page pt-5">
-        <Link href="/jobs" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary">
+        <button
+          type="button"
+          onClick={() => {
+            sessionStorage.setItem("jobs-scroll-position", window.scrollY.toString());
+            const returnUrl = sessionStorage.getItem("jobs-return-url") || "/jobs";
+            router.push(returnUrl);
+          }}
+          className="inline-flex items-center gap-1 cursor-pointer text-sm text-muted-foreground hover:text-primary"
+        >
           <ArrowLeft className="h-4 w-4" /> {t("nav_jobs")}
-        </Link>
+        </button>
       </div>
 
       <div className="container-page py-6">
@@ -306,20 +316,6 @@ export default function JobDetailView({
 
                 {!preview && (
                   <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-                    <Button size="sm" onClick={handleApplyNow} disabled={closed}>
-                      {closed ? t("job_closed") : t("apply_now")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={toggleSave}
-                      aria-pressed={saved}
-                      aria-label={t(saved ? "saved_job" : "save_job")}
-                    >
-                      <Heart className={`h-4 w-4 ${saved ? "fill-primary text-primary" : ""}`} />
-                      <span className="hidden sm:inline">{t(saved ? "saved_job" : "save_job")}</span>
-                    </Button>
                     <Button type="button" variant="outline" size="sm" onClick={handleShare} aria-label={t("share")}>
                       <Share2 className="h-4 w-4" />
                       <span className="hidden sm:inline">{t("share")}</span>

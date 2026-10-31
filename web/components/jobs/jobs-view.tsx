@@ -102,6 +102,27 @@ export default function JobsView({
   const router = useRouter();
   const params = useSearchParams();
 
+  // Restore scroll position when returning to /jobs from a job detail page.
+  // Next.js App Router auto-scrolls-to-top on client navigation, so we must
+  // set scrollRestoration='manual' and restore after the DOM has painted.
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.history.scrollRestoration = "manual";
+    }
+    const saved = sessionStorage.getItem("jobs-scroll-position");
+    if (saved) {
+      const y = Number.parseInt(saved, 10);
+      if (Number.isFinite(y) && y > 0) {
+        // Use setTimeout so Next.js finishes its own scroll-to-top first,
+        // then we scroll back to the saved position.
+        setTimeout(() => {
+          window.scrollTo(0, y);
+        }, 0);
+      }
+      sessionStorage.removeItem("jobs-scroll-position");
+    }
+  }, []);
+
   // The filters live in the URL, so the server does the filtering and the
   // page shows one page of results at a time.
   const filters = useMemo(() => filtersFromParams(params), [params]);
