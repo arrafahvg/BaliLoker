@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import CvPrintView from "@/components/cv/cv-print-view";
 import CvExpiredView from "@/components/cv/cv-expired-view";
-import { getCvDocumentByToken, hasPaidCvPayment, isCvAccessExpired, recordCvExport, repairCvPurchaseStatus } from "@/lib/cv/repository";
+import { getCvDocumentByToken, getCvExportPricing, hasPaidCvPayment, isCvAccessExpired, recordCvExport, repairCvPurchaseStatus } from "@/lib/cv/repository";
 import { emptyCvData, parseCvData } from "@/lib/cv/resume";
 
 /**
@@ -43,6 +43,11 @@ export default async function CvPrintPage({ params }: { params: Promise<{ token:
   if (!purchased && row.id) {
     purchased = await hasPaidCvPayment(String(row.id));
     if (purchased) await repairCvPurchaseStatus(String(row.id));
+  }
+  // Free / 100%-discount product: bypass the paywall entirely.
+  if (!purchased) {
+    const pricing = await getCvExportPricing();
+    if (pricing && pricing.finalPrice <= 0) purchased = true;
   }
   if (!purchased) redirect(`/cv/${token}?unpaid=1`);
 

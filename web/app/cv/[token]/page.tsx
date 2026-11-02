@@ -44,6 +44,12 @@ export default async function CvEditorPage({
     purchased = await hasPaidCvPayment(String(row.id));
     if (purchased) await repairCvPurchaseStatus(String(row.id));
   }
+  // Free / 100%-discount product: treat as already purchased so the download
+  // button is available without going through the payment flow.
+  if (!purchased) {
+    const freePricing = await getCvExportPricing();
+    if (freePricing && freePricing.finalPrice <= 0) purchased = true;
+  }
 
   // Repair anything stored by an older/partial payload instead of crashing.
   const parsed = parseCvData(row.data);
