@@ -211,7 +211,7 @@ export default function NewJobForm({ categories, jobTypes, locations, packages }
 
                     const updateBranches = (next: Array<{ regency: string; area: string }>) => {
                       set("branches", next);
-                      set("locationIds", next.map((b) => b.regency).filter(Boolean));
+                      set("locationIds", [...new Set(next.map((b) => b.regency).filter(Boolean))]);
                       set("regency", next[0]?.regency ?? "");
                       set("area", next[0]?.area ?? "");
                     };

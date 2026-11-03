@@ -79,8 +79,8 @@ export function parseJobBody(body: Record<string, unknown>): { data?: JobInput; 
     : rawLocationIds.map((loc, i) => ({ regency: loc, area: i === 0 ? str("area") : "" }));
 
   const locationIds = branches.length > 0
-    ? branches.map((b) => b.regency)
-    : rawLocationIds;
+    ? [...new Set(branches.map((b) => b.regency).filter(Boolean))]
+    : [...new Set(rawLocationIds)];
 
   const locationSlug = branches[0]?.regency || str("regency");
   const area = branches[0]?.area || str("area");

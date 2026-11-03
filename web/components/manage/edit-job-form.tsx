@@ -93,7 +93,7 @@ export default function EditJobForm({ token, job, categories, types, locations }
           typeIds: typeIds.map((id) => types.find((t) => t.id === id)?.name ?? "").filter(Boolean),
           regency: primaryLoc?.name ?? "",
           area: primaryBranch?.area ?? "",
-          locationIds: branches.map((b) => locations.find((l) => l.id === b.locationId)?.name ?? "").filter(Boolean),
+          locationIds: [...new Set(branches.map((b) => locations.find((l) => l.id === b.locationId)?.name ?? "").filter(Boolean))],
           branches: branches
             .map((b) => {
               const l = locations.find((locItem) => locItem.id === b.locationId);
