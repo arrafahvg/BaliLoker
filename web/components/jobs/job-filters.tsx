@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useLang } from "@/lib/i18n/context";
 import { categoryLabel } from "@/lib/category-label";
 import { experienceLevels, educationLevels, workModes } from "@/data/seed";
@@ -89,6 +90,7 @@ export function FilterContent({
   jobTypes: string[];
 }) {
   const { t, lang } = useLang();
+  const [expandedSet, setExpandedSet] = useState<Set<string>>(new Set());
   const selectedLocation = locations.find((l) => l.slug === filters.locations[0]);
   // The parent owns the filter state, so every change is a new state object
   // handed back to it.
@@ -107,43 +109,82 @@ export function FilterContent({
       </FilterGroup>
 
       <FilterGroup label={t("location")}>
-        <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
-          {locations.map((l) => (
-            <CheckRow
-              key={l.slug}
-              label={l.name}
-              checked={filters.locations.includes(l.slug)}
-              onChange={() =>
-                set("locations", filters.locations.includes(l.slug)
-                  ? filters.locations.filter((v) => v !== l.slug)
-                  : [...filters.locations, l.slug])
-              }
-            />
-          ))}
+        <div className="max-h-64 space-y-1 overflow-y-auto pr-1">
+          {locations.map((l) => {
+            const regencyChecked = filters.locations.includes(l.slug);
+            const regencyAreas = l.areas ?? [];
+            const selectedAreaCount = regencyAreas.filter((a) => filters.areas.includes(a)).length;
+            const allAreasSelected = regencyAreas.length > 0 && selectedAreaCount === regencyAreas.length;
+            const someAreasSelected = selectedAreaCount > 0 && !allAreasSelected;
+            const expanded = expandedSet.has(l.slug);
+            const parentChecked = regencyChecked || allAreasSelected;
+            const parentIndeterminate = !parentChecked && (someAreasSelected || (regencyChecked === false && selectedAreaCount > 0));
+            return (
+              <div key={l.slug} className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    ref={(el) => {
+                      if (el) el.indeterminate = parentIndeterminate;
+                    }}
+                    checked={parentChecked}
+                    onChange={() => {
+                      if (parentChecked) {
+                        set("locations", filters.locations.filter((v) => v !== l.slug));
+                        set("areas", filters.areas.filter((a) => !regencyAreas.includes(a)));
+                      } else {
+                        set("locations", [...filters.locations, l.slug]);
+                        // regency-level: drop its specific areas so it means "all"
+                        set("areas", filters.areas.filter((a) => !regencyAreas.includes(a)));
+                      }
+                    }}
+                    className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = new Set(expandedSet);
+                      if (next.has(l.slug)) next.delete(l.slug);
+                      else next.add(l.slug);
+                      setExpandedSet(next);
+                    }}
+                    className="flex flex-1 items-center justify-between text-sm text-foreground"
+                    aria-expanded={expanded}
+                  >
+                    <span className="capitalize">{l.name}</span>
+                    {regencyAreas.length > 0 && (
+                      <span className="text-xs text-muted-foreground">
+                        {expanded ? "▾" : "▸"} {regencyAreas.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+                {expanded && regencyAreas.length > 0 && (
+                  <div className="ml-6 space-y-1.5">
+                    {regencyAreas.map((area) => (
+                      <label key={area} className="flex cursor-pointer items-center gap-2.5 text-sm text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={filters.areas.includes(area)}
+                          onChange={() =>
+                            set(
+                              "areas",
+                              filters.areas.includes(area)
+                                ? filters.areas.filter((v) => v !== area)
+                                : [...filters.areas, area],
+                            )
+                          }
+                          className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                        />
+                        <span className="capitalize">{area}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
-      </FilterGroup>
-
-      <FilterGroup label={t("area_filter")}>
-        {filters.locations.length !== 1 || !selectedLocation || selectedLocation.areas.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            {filters.locations.length === 1 ? t("area_hint_none") : t("area_hint_pick")}
-          </p>
-        ) : (
-          <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
-            {selectedLocation.areas.map((area) => (
-              <CheckRow
-                key={area}
-                label={area}
-                checked={filters.areas.includes(area)}
-                onChange={() =>
-                  set("areas", filters.areas.includes(area)
-                      ? filters.areas.filter((v) => v !== area)
-                      : [...filters.areas, area])
-                }
-              />
-            ))}
-          </div>
-        )}
       </FilterGroup>
 
       <FilterGroup label={t("category")}>

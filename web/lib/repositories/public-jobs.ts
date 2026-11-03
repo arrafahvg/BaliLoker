@@ -486,7 +486,13 @@ function matchesJobFilters(row: PublicJobRow, filters: JobSearchFilters): boolea
       (filters.areas?.length ? filters.areas.includes(row.area) : false);
     if (!inLocation) return false;
   }
-  if (filters.areas?.length && !filters.areas.includes(row.area)) return false;
+  if (filters.areas?.length) {
+    const wantedAreas = new Set(filters.areas);
+    const inArea =
+      wantedAreas.has(row.area) ||
+      (row.location_branches?.some((b) => wantedAreas.has(b.area ?? "")) ?? false);
+    if (!inArea) return false;
+  }
   if (filters.categories?.length) {
     const slugs = row.category_slugs?.length ? row.category_slugs : category?.slug ? [category.slug] : [];
     if (!slugs.some((s) => filters.categories!.includes(s))) return false;
