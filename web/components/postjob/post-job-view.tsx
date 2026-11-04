@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Copy, CreditCard, Loader2, ShieldAlert } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { useTurnstileToken, TurnstileMount } from "@/components/ui/turnstile-widget";
@@ -171,6 +172,8 @@ const startPayment = async (submissionId: string, managementToken: string): Prom
 
 export default function PostJobView({ packages }: { packages: Package[] }) {
   const { t } = useLang();
+  const router = useRouter();
+
   const turnstile = useTurnstileToken();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<PostForm>(emptyForm);
@@ -345,17 +348,8 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
       }
 
       // 2) Start payment (Midtrans Snap when configured; dev = skip)
-      const outcome = await startPayment(data.submissionId, data.managementToken);
-      if (outcome.mode === "redirect") {
-        setPendingRedirect({
-          url: outcome.url,
-          submissionId: data.submissionId,
-          managementToken: data.managementToken,
-        });
-        return;
-      }
-      setResult({ managementToken: data.managementToken, submissionId: data.submissionId });
-      if (outcome.mode === "error") setPaymentError(outcome.message);
+      router.push(`/manage/job/${data.managementToken}`);
+      return;
     } catch {
       showServerError("SUBMIT_FAILED");
     } finally {
