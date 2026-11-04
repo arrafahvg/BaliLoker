@@ -48,7 +48,7 @@ async function getNumericSetting(key: string, fallback: number): Promise<number>
 }
 
 /** How long a closed (EXPIRED) job stays publicly visible before archiving. */
-const DEFAULT_ARCHIVE_AFTER_DAYS = 90;
+const DEFAULT_ARCHIVE_AFTER_DAYS = 180;
 
 /**
  * Closed (EXPIRED) jobs leave the active listings immediately, but their

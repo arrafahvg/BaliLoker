@@ -47,7 +47,7 @@ export default async function SettingsPage() {
     contactAddress: String(readSetting(cms, "contact_address", "")),
     contactWhatsapp: String(readSetting(cms, "contact_whatsapp", "")),
     contactInstagram: String(readSetting(cms, "contact_instagram", "")),
-    jobArchiveAfterDays: readSetting(sys, "job_archive_after_days", 90),
+    jobArchiveAfterDays: readSetting(sys, "job_archive_after_days", 180),
     paymentExpiryHours: readSetting(sys, "payment_expiry_hours", 24),
     postingMaxActivePerCompany: readSetting(sys, "posting_max_active_per_company", 50),
     postingMaxPositions: readSetting(sys, "posting_max_positions", 99),
