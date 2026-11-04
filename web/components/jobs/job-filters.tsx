@@ -148,13 +148,21 @@ export function FilterContent({
                       else next.add(l.slug);
                       setExpandedSet(next);
                     }}
-                    className="flex flex-1 items-center justify-between text-sm text-foreground"
+                    className="flex flex-1 items-center justify-between gap-2 rounded-md px-1 py-0.5 text-sm text-foreground transition-colors hover:bg-secondary"
                     aria-expanded={expanded}
                   >
-                    <span className="capitalize">{l.name}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className={`inline-block text-xs text-muted-foreground transition-transform ${expanded ? "rotate-90" : ""}`}
+                        aria-hidden
+                      >
+                        ▸
+                      </span>
+                      <span className="capitalize">{l.name}</span>
+                    </span>
                     {regencyAreas.length > 0 && (
                       <span className="text-xs text-muted-foreground">
-                        {expanded ? "▾" : "▸"} {regencyAreas.length}
+                        {regencyAreas.length} {t("areas") ?? "areas"}
                       </span>
                     )}
                   </button>
