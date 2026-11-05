@@ -146,6 +146,9 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
           <div className="rounded-2xl border border-border bg-card p-5">
             <h2 className="font-heading text-xl font-bold">{titlesLabel(allTitles(j.title, (j.extra_titles ?? []) as string[]))}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t("manage_status_label")}: {j.status}</p>
+            <div className="mt-3">
+              <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`}>Preview</a>
+            </div>
           </div>
 
           {j.status === "CHANGES_REQUESTED" && j.rejection_reason && (
