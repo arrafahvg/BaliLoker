@@ -117,7 +117,7 @@ export default function EditJobForm({ token, job, categories, types, locations }
         setError(json?.issues?.map((i: { code: string }) => i.code).join(", ") || json?.error || t("edit_error_generic"));
       } else {
         setDone(true);
-        router.refresh();
+        router.push(`/manage/job/${token}?resubmitted=true`);
       }
     } catch {
       setError(t("edit_error_offline"));

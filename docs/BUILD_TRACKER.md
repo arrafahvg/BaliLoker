@@ -1,5 +1,18 @@
 # BaliKerja Build Tracker
 
+- **Fix 404 on resubmitting edited job from /manage/job/[token]/edit (2026-11-05)** - status: **DONE** (fixed edit form redirect, manage view resubmitted banner, and edit page guard).
+
+  **Objective** - When employer clicked "Kirim ulang untuk ditinjau" on `/manage/job/[token]/edit`, the page threw a 404 (halaman tidak ditemukan).
+
+  **Cause** - When the form submitted successfully, `PUT /api/manage/[token]` updated the job status to `PENDING_REVIEW`. The client component then called `router.refresh()` which reloaded `/manage/job/[token]/edit`. Because the edit page guarded against non-editable statuses with `notFound()`, the newly transitioned `PENDING_REVIEW` status triggered a 404.
+
+  **Fix** -
+  1. In `web/app/manage/job/[token]/edit/page.tsx`, changed the guard from `notFound()` to `redirect(`/manage/job/${token}`)` for any non-editable status, ensuring valid tokens are never 404'd.
+  2. In `web/components/manage/edit-job-form.tsx`, replaced `router.refresh()` with `router.push(`/manage/job/${token}?resubmitted=true`)` on successful submission.
+  3. In `web/app/manage/job/[token]/page.tsx` and `web/components/manage/manage-job-view.tsx`, added a `resubmitted` query handler and banner to confirm "Perubahan Terkirim: Lowongan Anda telah dikirim ulang untuk ditinjau" on the management dashboard.
+
+  **Validation** - Ran `npm run build` in `web/`: Next.js 15.5.28 compiled successfully, type checking and linting passed, and all 45 static/dynamic routes generated without errors.
+
 - **Fix 404 on /manage/job/[token]/edit for CHANGES_REQUESTED jobs (2026-11-05)** - status: **DONE** (fixed edit page, preview page, edit form and PUT route).
 
   **Objective** - When employer clicked "Edit job" from the change request banner on `/manage/job/[token]`, the edit page returned 404 (halaman tidak ditemukan).

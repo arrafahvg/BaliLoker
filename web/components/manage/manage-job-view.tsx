@@ -42,9 +42,9 @@ interface Applicant {
   created_at: string;
 }
 
-interface ManageJobPageProps { token: string; lang?: Lang; }
+interface ManageJobPageProps { token: string; lang?: Lang; resubmitted?: boolean; }
 
-export default async function ManageJobView({ token, lang = "id" }: ManageJobPageProps) {
+export default async function ManageJobView({ token, lang = "id", resubmitted }: ManageJobPageProps) {
   const t = (key: string) => translations[lang]?.[key] ?? key;
   const { data: job } = await supabaseAdmin
     .from("jobs")
@@ -113,6 +113,12 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
       />
       <div className="container-page py-8">
         <div className="mx-auto max-w-2xl space-y-5">
+          {resubmitted && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center">
+              <h3 className="font-heading text-base font-bold text-emerald-800">{t("edit_done_title")}</h3>
+              <p className="mt-1 text-sm text-emerald-700">{t("edit_done_body")}</p>
+            </div>
+          )}
           <div className="rounded-2xl border border-border bg-card p-5">
             <h2 className="font-heading text-xl font-bold">{titlesLabel(allTitles(j.title, (j.extra_titles ?? []) as string[]))}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t("manage_status_label")}: {j.status}</p>

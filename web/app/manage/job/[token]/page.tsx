@@ -65,5 +65,6 @@ export default async function ManageJobPage({
     .from("jobs").select("id").eq("management_token", token).maybeSingle();
   if (!job) notFound();
   const lang = ((await cookies()).get("balikerja_lang")?.value === "en" ? "en" : "id") as Lang;
-  return <ManageJobView token={token} lang={lang} />;
+  const resubmitted = query.resubmitted === "true" || query.updated === "true";
+  return <ManageJobView token={token} lang={lang} resubmitted={resubmitted} />;
 }
