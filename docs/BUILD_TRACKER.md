@@ -1,5 +1,16 @@
 # BaliKerja Build Tracker
 
+- **Show all selected locations and job types in previews and moderation (2026-11-05)** - status: **DONE**.
+
+  **Objective** - Ensure multi-location and multi-type job submissions show every selected branch and type before submission and throughout employer/admin previews and moderation.
+
+  **Fix** -
+  1. Removed single-line truncation from the submission preview so every selected location and job type remains visible.
+  2. Updated the shared employer/admin job preview loader to resolve every selected type ID and render each stored branch (including its area), with legacy fallbacks to the primary relations.
+  3. Updated the moderation queue and admin job list to resolve and display all types and locations rather than only the primary foreign-key relations.
+
+  **Validation** - `npx tsc --noEmit`, ESLint on all changed TypeScript files, and `npm run build` in `web/` passed. The build reported pre-existing unused-variable warnings in unrelated components.
+
 - **Fix multiple branches in same regency error on /post-job (2026-11-05)** - status: **DONE** (deduplicated locationIds in POST /api/post-job).
 
   **Objective** - When employers selected multiple branches located in the same regency (e.g. Badung - Canggu and Badung - Seminyak), form submission failed with `err_taxonomy` ("Kategori, tipe, atau lokasi tidak valid. Silakan pilih ulang.").

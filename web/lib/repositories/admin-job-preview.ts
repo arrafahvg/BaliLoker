@@ -2,7 +2,7 @@ import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { toPublicJob } from "@/lib/repositories/public-jobs";
-import type { Job } from "@/types";
+import type { Job, JobBranch } from "@/types";
 
 /**
  * The job a moderator wants to preview — read with the SERVICE ROLE, because
@@ -30,7 +30,7 @@ const previewSelect = `
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
   apply_whatsapp, apply_email, apply_url, apply_web, company_name, company_logo_url, poster_url,
   extra_titles, publication_start, created_at, category_slugs, featured_end,
-  type_ids, location_ids,
+  type_ids, location_ids, location_branches,
   job_categories(slug, name), job_types(name), job_locations(slug, name, areas),
   job_packages(tier, featured_days),
   companies(description, logo_url, website, instagram)
@@ -39,6 +39,13 @@ const previewSelect = `
 function one<T>(value: T | T[] | null | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
   return value ?? null;
+}
+
+function relationNames(
+  value: { name: string } | { name: string }[] | null | undefined,
+): string[] {
+  const rows = Array.isArray(value) ? value : value ? [value] : [];
+  return rows.map((row) => row.name).filter(Boolean);
 }
 
 /**
@@ -56,22 +63,38 @@ export async function getJobForAdminPreview(id: string): Promise<Job | null> {
   if (error) throw new Error(`ADMIN_JOB_PREVIEW_FAILED: ${error.message}`);
   if (!data) return null;
 
-  // Safe extraction - handle if job_types/job_locations are not arrays
-  // (database may return single object, null, or undefined instead of array)
-  function getJobNames(prop: { name: string }[] | { name: string } | null | undefined, isLocation: boolean = false): string[] {
-    if (!prop) return [];
-    if (Array.isArray(prop)) return prop.map((item: { name: string }) => item.name);
-    // Single object case
-    return prop.name ? [prop.name] : [];
-  }
+  const typeIds = Array.isArray(data.type_ids) ? (data.type_ids as string[]) : [];
+  const locationIds = Array.isArray(data.location_ids) ? (data.location_ids as string[]) : [];
+  const [typesResult, locationsResult] = await Promise.all([
+    typeIds.length
+      ? supabaseAdmin.from("job_types").select("id, name").in("id", typeIds)
+      : Promise.resolve({ data: [], error: null }),
+    locationIds.length
+      ? supabaseAdmin.from("job_locations").select("id, name").in("id", locationIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (typesResult.error) throw new Error(`ADMIN_JOB_PREVIEW_TYPES_FAILED: ${typesResult.error.message}`);
+  if (locationsResult.error) throw new Error(`ADMIN_JOB_PREVIEW_LOCATIONS_FAILED: ${locationsResult.error.message}`);
 
-  const typeNames = getJobNames(data.job_types),
-    locationNames = getJobNames(data.job_locations, true);
+  const typeMap = new Map((typesResult.data ?? []).map((type) => [type.id, type.name]));
+  const resolvedTypeNames = typeIds.map((id) => typeMap.get(id)).filter((name): name is string => Boolean(name));
+  const typeNames = resolvedTypeNames.length ? resolvedTypeNames : relationNames(data.job_types);
 
-  const job = toPublicJob(data as unknown as PreviewRow, {
-    typeNames,
-    locationNames,
-  });
+  const branches = Array.isArray(data.location_branches) ? data.location_branches as JobBranch[] : [];
+  const branchNames = branches
+    .map((branch) => (branch.area ? `${branch.area}, ${branch.regency}` : branch.regency))
+    .filter(Boolean);
+  const locationMap = new Map((locationsResult.data ?? []).map((location) => [location.id, location.name]));
+  const resolvedLocationNames = locationIds
+    .map((id) => locationMap.get(id))
+    .filter((name): name is string => Boolean(name));
+  const locationNames = branchNames.length
+    ? branchNames
+    : resolvedLocationNames.length
+      ? resolvedLocationNames
+      : relationNames(data.job_locations);
+
+  const job = toPublicJob(data as unknown as PreviewRow, { typeNames, locationNames });
 
   // Prominence of a pending job comes from the package that was paid for — the
   // public mapping cannot know it, because `featured_end` is only stamped

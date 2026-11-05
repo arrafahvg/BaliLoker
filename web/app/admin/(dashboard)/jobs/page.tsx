@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import AdminDashboardLayout from "../admin-shell";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import JobsList from "./JobsList";
+import type { JobBranch } from "@/types";
 
 export const metadata: Metadata = {
   title: "Job Management — BaliKerja Admin",
@@ -27,7 +28,7 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
   let query = supabaseAdmin
     .from("jobs")
     .select(
-      "id, title, extra_titles, slug, company_name, area, status, created_at, updated_at, publication_start, publication_end, featured_end, package_id, management_token, job_categories(name), job_locations(name), job_packages(code, tier)",
+      "id, title, extra_titles, slug, company_name, area, status, location_id, location_ids, location_branches, created_at, updated_at, publication_start, publication_end, featured_end, package_id, management_token, job_categories(name), job_locations(name), job_packages(code, tier)",
       { count: "exact" }
     )
     .order("updated_at", { ascending: false })
@@ -44,6 +45,13 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
   const { data, error, count } = await query;
 
   if (error) throw new Error(`JOBS_LOAD_FAILED: ${error.message}`);
+  const rows = data ?? [];
+  const locationIds = [...new Set(rows.flatMap((job) => Array.isArray(job.location_ids) ? job.location_ids as string[] : []))];
+  const { data: locationsData, error: locationsError } = locationIds.length
+    ? await supabaseAdmin.from("job_locations").select("id, name").in("id", locationIds)
+    : { data: [], error: null };
+  if (locationsError) throw new Error(`JOBS_LOCATIONS_LOAD_FAILED: ${locationsError.message}`);
+  const locationNamesById = new Map((locationsData ?? []).map((location) => [location.id, location.name]));
 
   // Draft count for the "waiting to be published" banner (independent of the
   // current filter/pagination so it is always visible on /admin/jobs).
@@ -53,7 +61,7 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
     .eq("status", "DRAFT");
 
   // Open risk flags (§26) for the jobs on this page, batched in one query.
-  const jobIds = (data ?? []).map((job) => job.id);
+  const jobIds = rows.map((job) => job.id);
   const flagsByJob: Record<string, { count: number; high: boolean; label: string }> = {};
   if (jobIds.length > 0) {
     const { data: allFlags } = await supabaseAdmin
@@ -70,10 +78,22 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
     }
   }
 
-  const jobs = (data ?? []).map((job) => {
+  const jobs = rows.map((job) => {
     const category = Array.isArray(job.job_categories) ? job.job_categories[0] : job.job_categories;
     const location = Array.isArray(job.job_locations) ? job.job_locations[0] : job.job_locations;
     const pkg = Array.isArray(job.job_packages) ? job.job_packages[0] : job.job_packages;
+    const branches = Array.isArray(job.location_branches) ? job.location_branches as JobBranch[] : [];
+    const branchNames = branches
+      .map((branch) => (branch.area ? `${branch.area}, ${branch.regency}` : branch.regency))
+      .filter(Boolean);
+    const resolvedLocationNames = (Array.isArray(job.location_ids) ? job.location_ids as string[] : [])
+      .map((id) => locationNamesById.get(id))
+      .filter((name): name is string => Boolean(name));
+    const locationNames = branchNames.length
+      ? branchNames
+      : resolvedLocationNames.length
+        ? resolvedLocationNames.map((name) => name === location?.name && job.area ? `${job.area}, ${name}` : name)
+        : [location?.name ? [job.area, location.name].filter(Boolean).join(", ") : ""].filter(Boolean);
     return {
       id: job.id,
       title: job.title,
@@ -82,7 +102,7 @@ export default async function JobsPage({ searchParams }: JobsPageProps) {
       slug: job.slug,
       company: job.company_name,
       category: category?.name ?? "Uncategorized",
-      location: [job.area, location?.name].filter(Boolean).join(", "),
+      location: locationNames.join(" • "),
       status: job.status,
       packageCode: pkg?.code ?? "Unknown",
       tier: pkg?.tier ?? "normal",

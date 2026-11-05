@@ -95,7 +95,7 @@ function PreviewItem({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-secondary/50 px-3 py-2">
       <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className="truncate text-sm font-semibold text-foreground">{value}</p>
+      <p className="break-words text-sm font-semibold text-foreground">{value}</p>
     </div>
   );
 }
