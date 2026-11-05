@@ -236,19 +236,21 @@ export default function JobDetailView({
 
   return (
     <div>
-      <div className="container-page pt-5">
-        <button
-          type="button"
-          onClick={() => {
-            sessionStorage.setItem("jobs-scroll-position", window.scrollY.toString());
-            const returnUrlValue =
-(returnUrl ?? sessionStorage.getItem("jobs-return-url")) || "/jobs";
-          }}
-          className="inline-flex items-center gap-1 cursor-pointer text-sm text-muted-foreground hover:text-primary"
-        >
-          <ArrowLeft className="h-4 w-4" /> {t("nav_jobs")}
-        </button>
-      </div>
+      {!preview && (
+        <div className="container-page pt-5">
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.setItem("jobs-scroll-position", window.scrollY.toString());
+              const targetUrl = (returnUrl ?? sessionStorage.getItem("jobs-return-url")) || "/jobs";
+              router.push(targetUrl);
+            }}
+            className="inline-flex items-center gap-1 cursor-pointer text-sm text-muted-foreground hover:text-primary"
+          >
+            <ArrowLeft className="h-4 w-4" /> {t("nav_jobs")}
+          </button>
+        </div>
+      )}
 
       <div className="container-page py-6">
         {closed && (

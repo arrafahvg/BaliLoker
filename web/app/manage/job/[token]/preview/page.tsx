@@ -34,14 +34,33 @@ export default async function ManageJobPreviewPage({ params }: { params: Promise
           <p className="text-sm text-amber-900 dark:text-amber-200">
             This is how the listing will look to job seekers. It is not published yet.
           </p>
-          {(job.status === "PENDING_PAYMENT" || job.status === "CHANGES_REQUESTED") && (
-            <Link href={`/manage/job/${token}/edit`} className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-amber-900 underline hover:text-amber-700 dark:text-amber-200">
-              Edit job
+          <div className="ml-auto flex items-center gap-3">
+            <Link
+              href={`/manage/job/${token}`}
+              className="inline-flex items-center gap-1 text-sm font-medium text-amber-900 underline hover:text-amber-700 dark:text-amber-200"
+            >
+              <ArrowLeft className="h-4 w-4" /> Back to job management
             </Link>
-          )}
+            {(job.status === "PENDING_PAYMENT" || job.status === "CHANGES_REQUESTED") && (
+              <Link
+                href={`/manage/job/${token}/edit`}
+                className="inline-flex items-center gap-1 text-sm font-medium text-amber-900 underline hover:text-amber-700 dark:text-amber-200"
+              >
+                Edit job
+              </Link>
+            )}
+          </div>
         </div>
       </div>
-      <JobDetailView job={preview} relatedJobs={[]} preview returnUrl={`/manage/job/${token}`} />
+      <div className="container-page pt-5">
+        <Link
+          href={`/manage/job/${token}`}
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back to job management
+        </Link>
+      </div>
+      <JobDetailView job={preview} relatedJobs={[]} preview />
     </>
   );
 }

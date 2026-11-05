@@ -1,5 +1,20 @@
 # BaliKerja Build Tracker
 
+- **Fix back button on /jobs/[slug], remove public button on preview, and add "Back to job management" (2026-11-05)** - status: **DONE** (updated job-detail-view and preview page).
+
+  **Objective** - Fix the non-functioning back button on `/jobs/[slug]`, remove the public navigation `<button>... Lowongan</button>` on `/manage/job/[token]/preview`, and add "Back to job management" on the preview page.
+
+  **Cause** -
+  1. In `JobDetailView`, commit `3d88c87` accidentally omitted `router.push(...)` inside the back button click handler, leaving it doing nothing on `/jobs/[slug]`.
+  2. `JobDetailView` unconditionally rendered the public `← Lowongan` back button even when `preview={true}`, and the preview page lacked a return navigation button to the management screen.
+
+  **Fix** -
+  1. In `web/components/jobs/job-detail-view.tsx`, restored `router.push(targetUrl)` so clicking the back button navigates back to `/jobs` or the saved search/filter query on `/jobs/[slug]`.
+  2. Guarded the button with `{!preview && ...}` so it does not render on preview pages.
+  3. In `web/app/manage/job/[token]/preview/page.tsx`, added "Back to job management" links in both the top sticky preview bar and the container above the job detail view.
+
+  **Validation** - Ran `npm run build` in `web/`: Next.js 15.5.28 compiled successfully, type checking and linting passed, and all 45 static/dynamic routes generated without errors.
+
 - **Fix 404 on resubmitting edited job from /manage/job/[token]/edit (2026-11-05)** - status: **DONE** (fixed edit form redirect, manage view resubmitted banner, and edit page guard).
 
   **Objective** - When employer clicked "Kirim ulang untuk ditinjau" on `/manage/job/[token]/edit`, the page threw a 404 (halaman tidak ditemukan).
