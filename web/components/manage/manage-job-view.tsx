@@ -156,13 +156,18 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
           )}
 
           {j.status === "PENDING_PAYMENT" || j.status === "CHANGES_REQUESTED" ? (
-            <EditJobForm
-              token={token}
-              job={jobData}
-              categories={(categories ?? []) as JobCategory[]}
-              types={(types ?? []) as JobType[]}
-              locations={(locations ?? []) as JobLocation[]}
-            />
+            <details className="rounded-2xl border border-border bg-card p-5">
+              <summary className="cursor-pointer font-heading text-base font-bold">Edit job</summary>
+              <div className="mt-4">
+                <EditJobForm
+                  token={token}
+                  job={jobData}
+                  categories={(categories ?? []) as JobCategory[]}
+                  types={(types ?? []) as JobType[]}
+                  locations={(locations ?? []) as JobLocation[]}
+                />
+              </div>
+            </details>
           ) : (
             <div className="rounded-2xl border border-border bg-card p-5 space-y-2 text-sm">
               <p><strong>{t("manage_status_label")}:</strong> {j.status}</p>
@@ -177,7 +182,7 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
               {j.publication_end && <p><strong>{t("manage_ends")}:</strong> {new Date(j.publication_end).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
               {j.rejection_reason && j.status === "REJECTED" && <p><strong>{t("manage_rejection_reason")}:</strong> {j.rejection_reason}</p>}
               {j.status !== "PUBLISHED" && (
-                <a className="inline-block text-primary underline" href={`/manage/job/${token}/preview`}>{t("manage_preview")}</a>
+                <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`}>Preview</a>
               )}
               {j.status === "PUBLISHED" && (
                 <a className="inline-block text-primary underline" href={`/jobs/${j.slug}`}>{t("manage_view_listing")}</a>
