@@ -57,9 +57,9 @@ export async function getJobForAdminPreview(id: string): Promise<Job | null> {
 
   // Safe extraction - handle if job_types/job_locations are not arrays
   // (database may return single object, null, or undefined instead of array)
-  function getJobNames(prop: any, isLocation: boolean = false): string[] {
+  function getJobNames(prop: { name: string }[] | { name: string } | null | undefined, isLocation: boolean = false): string[] {
     if (!prop) return [];
-    if (Array.isArray(prop)) return prop.map((item: any) => item.name);
+    if (Array.isArray(prop)) return prop.map((item: { name: string }) => item.name);
     // Single object case
     return prop.name ? [prop.name] : [];
   }
