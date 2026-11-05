@@ -3,17 +3,28 @@ import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import EditJobForm from "@/components/manage/edit-job-form";
 import type { JobCategory, JobLocation, JobType } from "@/types/database";
-
 export const metadata: Metadata = { title: "Edit job — BaliKerja", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+interface JobRow {
+  id: string; slug: string; title: string; status: string; rejection_reason: string | null;
+  management_token: string; publication_start: string | null; publication_end: string | null; created_at: string;
+  description: string | null; responsibilities: string[] | null; requirements: string[] | null; benefits: string[] | null;
+  skills: string[] | null; languages: string[] | null; salary_min: number | null; salary_max: number | null;
+  salary_visible: boolean; experience: string | null; education: string | null; positions: number;
+  work_mode: string; deadline: string | null; area: string | null; apply_whatsapp: string | null;
+  apply_email: string | null; apply_url: string | null; apply_web: boolean; company_name: string | null;
+  extra_titles: string[] | null; category_id: string; type_id: string; location_id: string;
+  job_submissions?: Array<{ id: string; contact_name?: string; contact_email?: string; contact_phone?: string }> | null;
+}
 
 export default async function ManageJobEditPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const { data: job } = await supabaseAdmin.from("jobs").select(`id, slug, title, status, rejection_reason, management_token, publication_start, publication_end, created_at, description, responsibilities, requirements, benefits, skills, languages, salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area, apply_whatsapp, apply_email, apply_url, apply_web, company_name, extra_titles, category_id, type_id, location_id, job_submissions!job_submissions_job_id_fkey(id, contact_name, contact_email, contact_phone)`).eq("management_token", token).maybeSingle();
   if (!job) notFound();
-  if (job.status !== "PENDING_PAYMENT") notFound();
-  const j = job as any;
+  const j = job as JobRow;
+  if (j.status !== "PENDING_PAYMENT") notFound();
   const subs = Array.isArray(j.job_submissions) ? j.job_submissions : (j.job_submissions ? [j.job_submissions] : []);
   const submission = subs[0] ?? null;
   const [{ data: categories }, { data: types }, { data: locations }] = await Promise.all([
