@@ -155,7 +155,7 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
             </div>
           )}
 
-          {j.status === "CHANGES_REQUESTED" ? (
+          {j.status === "PENDING_PAYMENT" || j.status === "CHANGES_REQUESTED" ? (
             <EditJobForm
               token={token}
               job={jobData}
@@ -176,6 +176,9 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
               {j.publication_start && <p><strong>{t("manage_published_since")}:</strong> {new Date(j.publication_start).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
               {j.publication_end && <p><strong>{t("manage_ends")}:</strong> {new Date(j.publication_end).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
               {j.rejection_reason && j.status === "REJECTED" && <p><strong>{t("manage_rejection_reason")}:</strong> {j.rejection_reason}</p>}
+              {j.status !== "PUBLISHED" && (
+                <a className="inline-block text-primary underline" href={`/manage/job/${token}/preview`}>{t("manage_preview")}</a>
+              )}
               {j.status === "PUBLISHED" && (
                 <a className="inline-block text-primary underline" href={`/jobs/${j.slug}`}>{t("manage_view_listing")}</a>
               )}
