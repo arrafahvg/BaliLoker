@@ -38,3 +38,5 @@ dist-ssr
 .vite
 base44/.app.jsonc
 banners-*.json
+.vercel
+.env*

@@ -1,5 +1,15 @@
 # BaliKerja Build Tracker
 
+- **Fix Vercel deployment build error: remove client hook useRouter from server component (2026-11-05)** - status: **DONE** (fixed web/app/manage/job/[token]/edit/page.tsx).
+
+  **Objective** - Vercel build failed on staging during npm run build due to useRouter imported in a server component.
+
+  **Cause** - web/app/manage/job/[token]/edit/page.tsx is an async Next.js Server Component that fetches data via supabaseAdmin and exports metadata. An unused useRouter import and const router = useRouter(); call were mistakenly present.
+
+  **Fix** - Removed useRouter from next/navigation import and removed the unused const router = useRouter(); declaration in web/app/manage/job/[token]/edit/page.tsx.
+
+  **Validation** - Ran npm run build in web/: Next.js 15.5.28 compiled successfully, type checking and linting passed, and all 45 static/dynamic routes generated without errors.
+
 - **R2 incremental-cache bucket — a 30-day expiry rule so the cache can never grow without bound (2026-10-22)** — status: **DONE** (bucket configuration change; no code, no deploy, no migration).
 
   **Objective** — the `balikerja-inc-cache` R2 bucket holds the OpenNext incremental cache under `incremental-cache/`. Nothing in the platform ever deleted those objects: the only lifecycle rule was Cloudflare's default *"abort incomplete multipart uploads"* rule, the daily cron (`lib/cache/purge.ts`) only cleans the **Supabase** tables, and `revalidatePath()` overwrites a key rather than deleting it. So every deploy left a whole `incremental-cache/<buildId>/` folder behind forever.
