@@ -136,7 +136,7 @@ export default function EditJobForm({ token, job, categories, types, locations }
 
   return (
     <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-5 space-y-4">
-      <p className="text-sm text-muted-foreground">{t("edit_intro")}</p>
+
       <Field label={t("job_title")} required>
         <Input value={title} onChange={(e) => setTitle(e.target.value)} />
       </Field>

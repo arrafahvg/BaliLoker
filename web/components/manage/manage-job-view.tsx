@@ -150,7 +150,7 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
               {j.status === "PUBLISHED" ? (
               <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/jobs/${j.slug}`} target="_blank" rel="noopener noreferrer">View Live Job</a>
             ) : (
-              <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`} target="_blank" rel="noopener noreferrer">Preview</a>
+              <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`} target="_blank" rel="noopener noreferrer">Preview & Edit</a>
             )}
             </div>
           </div>
@@ -184,7 +184,7 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
               {j.status === "PUBLISHED" ? (
                 <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/jobs/${j.slug}`} target="_blank" rel="noopener noreferrer">View Live Job</a>
               ) : (
-                <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`} target="_blank" rel="noopener noreferrer">Preview</a>
+                <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`} target="_blank" rel="noopener noreferrer">Preview & Edit</a>
               )}
               {j.status === "PUBLISHED" && (
                 <a className="inline-block text-primary underline" href={`/jobs/${j.slug}`}>{t("manage_view_listing")}</a>
