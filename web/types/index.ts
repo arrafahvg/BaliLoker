@@ -78,6 +78,8 @@ export interface Job {
   locationNames?: string[];
   /** Detailed branches with area/sub-district per location (max 5). */
   branches?: JobBranch[];
+  /** Total selected branches, including multiple areas in the same regency. */
+  locationCount?: number;
   area: string;
   salaryMin: number;
   salaryMax: number;

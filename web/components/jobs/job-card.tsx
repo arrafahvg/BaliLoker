@@ -100,10 +100,8 @@ export default function JobCard({ job, className, featured = false }: { job: Job
     extraCount > 0
       ? `${titles[0]} ${t(extraCount === 1 ? "more_positions_one" : "more_positions_many").replace("{n}", String(extraCount))}`
       : titles[0];
-  const extraLocations = Math.max(
-    0,
-    (job.locationIds?.length || job.locationNames?.length || (job.regency ? 1 : 0)) - 1,
-  );
+  const locationCount = job.locationCount ?? job.branches?.length ?? job.locationNames?.length ?? job.locationIds?.length ?? (job.regency ? 1 : 0);
+  const extraLocations = Math.max(0, locationCount - 1);
   const primaryLocation =
     job.area && job.regency
       ? `${job.area}, ${job.regency}`

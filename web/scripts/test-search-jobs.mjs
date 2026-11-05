@@ -133,6 +133,64 @@ check("an empty filter array means no filter", emptyArr.length, 100);
 const emptyTypes = await search({ types: [], limit: 200 });
 check("an empty types array means no filter", emptyTypes.length, 100);
 
+console.log("\n== branch counts for job cards ==");
+const { rows: branchCountMigration } = await client.query(`
+  select
+    exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'jobs' and column_name = 'location_branches'
+    ) as has_location_branches,
+    pg_get_function_result(
+      'public.search_jobs(text, text[], text[], text[], text[], text[], text[], text[], boolean, text, integer, integer)'::regprocedure
+    ) like '%branch_count%' as has_branch_count
+`);
+if (branchCountMigration[0].has_location_branches && branchCountMigration[0].has_branch_count) {
+  const branchCountJobs = await search({ limit: 100 });
+  const branchIds = branchCountJobs.map((job) => job.id);
+  const { rows: branchRows } = await client.query(
+    "select id, location_branches, location_ids, location_id from public.jobs where id = any($1::uuid[])",
+    [branchIds],
+  );
+  const branchRowsById = new Map(branchRows.map((job) => [job.id, job]));
+  for (const job of branchCountJobs) {
+    const stored = branchRowsById.get(job.id);
+    const branches = Array.isArray(stored?.location_branches) ? stored.location_branches : [];
+    const expected = branches.length || stored?.location_ids?.length || (stored?.location_id ? 1 : 0);
+    check(`branch_count for ${job.slug}`, Number(job.branch_count), expected);
+  }
+  const sameRegencyBranches = branchCountJobs.find((job) => {
+    const branches = branchRowsById.get(job.id)?.location_branches;
+    if (!Array.isArray(branches)) return false;
+    return new Set(branches.map((branch) => branch.regency)).size < branches.length;
+  });
+  if (sameRegencyBranches) {
+    const branches = branchRowsById.get(sameRegencyBranches.id).location_branches;
+    check("same-regency branches are counted separately", Number(sameRegencyBranches.branch_count), branches.length);
+  } else {
+    const fixture = branchCountJobs[0];
+    if (fixture) {
+      await client.query("begin");
+      try {
+        await client.query(
+          "update public.jobs set location_branches = $2::jsonb where id = $1",
+          [fixture.id, JSON.stringify([
+            { regency: "Karangasem", area: "Mangkun" },
+            { regency: "Karangasem", area: "Candidasa" },
+            { regency: "Jembrana", area: "Pengambengan" },
+          ])],
+        );
+        const simulated = await search({ limit: 100 });
+        const simulatedJob = simulated.find((job) => job.id === fixture.id);
+        check("three branches including two areas in one regency count as three", Number(simulatedJob?.branch_count), 3);
+      } finally {
+        await client.query("rollback");
+      }
+    }
+  }
+} else {
+  console.log("  skip migration 040 not applied to this local database");
+}
+
 console.log("\n== sorting ==");
 const newest = await search({ sort: "newest", limit: 50 });
 const dates = newest.map((r) => new Date(r.publication_start).getTime());

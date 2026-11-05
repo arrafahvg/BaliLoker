@@ -151,6 +151,7 @@ export function toPublicJob(
   const company = one(row.companies);
   const publishedAt = new Date(row.publication_start ?? row.created_at).getTime();
   const publishedDaysAgo = Math.max(0, Math.floor((Date.now() - publishedAt) / 86_400_000));
+  const branches = (row.location_branches as JobBranch[] | null) ?? [];
   return {
     id: row.id, slug: row.slug, title: row.title, company: row.company_name,
     /** All advertised roles, primary first — cards show every one of them. */
@@ -161,7 +162,8 @@ export function toPublicJob(
     typeIds: row.type_ids ?? [], locationIds: row.location_ids ?? [],
     typeNames: opts?.typeNames ?? [],
     locationNames: opts?.locationNames ?? [],
-    branches: (row.location_branches as JobBranch[] | null) ?? [],
+    branches,
+    locationCount: branches.length || row.location_ids?.length || (location?.name ? 1 : 0),
     salaryMin: row.salary_min ?? 0, salaryMax: row.salary_max ?? 0, salaryVisible: row.salary_visible,
     experience: row.experience ?? "", education: row.education ?? "", positions: row.positions,
     workMode: row.work_mode, tier: effectiveTier(pkg?.tier, row.featured_end), publishedAt: row.publication_start ?? row.created_at, publishedDaysAgo, deadline: row.deadline ?? "",
@@ -318,6 +320,7 @@ type SearchJobRow = {
   location_ids: string[] | null;
   type_names: string[] | null;
   location_names: string[] | null;
+  branch_count: number;
   total_count: number;
 };
 
@@ -355,6 +358,7 @@ function toPublicSearchJob(row: SearchJobRow): Job {
     locationIds: row.location_ids ?? [],
     typeNames: row.type_names ?? [],
     locationNames: row.location_names ?? [],
+    locationCount: row.branch_count,
     salaryMin: row.salary_min ?? 0,
     salaryMax: row.salary_max ?? 0,
     salaryVisible: row.salary_visible,

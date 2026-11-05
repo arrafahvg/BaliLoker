@@ -1,5 +1,15 @@
 # BaliKerja Build Tracker
 
+- **Count multi-area branches correctly on `/jobs` cards (2026-11-05)** - status: **IN PROGRESS** (code pushed to staging; staging database migration and live verification pending).
+
+  **Objective** - Show the number of additional selected locations based on submitted branches, not unique regency IDs. Multiple areas within the same regency are separate locations.
+
+  **Cause** - `/jobs` cards calculated the `+N` count from `location_ids`, which stores unique regency IDs and therefore collapsed two areas in one regency into one location.
+
+  **Fix** - Added `locationCount` to the job-card model. The search RPC now returns the stored branch count (with legacy fallbacks to location IDs and the primary location), and cards use that count. Non-RPC job mappings derive it directly from `location_branches`. Added migration `040_search_jobs_branch_count.sql`, included it and migration 039 in the generated production setup, and added coverage to `scripts/test-search-jobs.mjs`.
+
+  **Validation** - `npx tsc --noEmit`, changed-file ESLint, and `npm run build` in `web/` passed. Applied migrations 037–040 to the local `balikerja_test` database; all 100 returned rows matched their stored branch count, and a rollback-only fixture with Mangkun and Candidasa in Karangasem plus Pengambengan in Jembrana returned `branch_count = 3`. The broader search script has one unrelated existing ranking-fixture failure (153/154 checks passed). Apply migration 040 to the staging database and verify a live job card before marking DONE.
+
 - **Show all selected locations and job types in previews and moderation (2026-11-05)** - status: **DONE**.
 
   **Objective** - Ensure multi-location and multi-type job submissions show every selected branch and type before submission and throughout employer/admin previews and moderation.
