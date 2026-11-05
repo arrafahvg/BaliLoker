@@ -1,5 +1,15 @@
 # BaliKerja Build Tracker
 
+- **Fix multiple branches in same regency error on /post-job (2026-11-05)** - status: **DONE** (deduplicated locationIds in POST /api/post-job).
+
+  **Objective** - When employers selected multiple branches located in the same regency (e.g. Badung - Canggu and Badung - Seminyak), form submission failed with `err_taxonomy` ("Kategori, tipe, atau lokasi tidak valid. Silakan pilih ulang.").
+
+  **Cause** - `web/app/api/post-job/route.ts` derived `locationIds = branches.map((b) => b.regency)` without deduplication. When querying the `job_locations` table with multiple branches in the same regency, Postgres returned 1 unique row for the regency, causing `locations.length !== locationIds.length` to fail and return `LOCATION_INVALID`.
+
+  **Fix** - In `web/app/api/post-job/route.ts`, deduplicated `locationIds` with `[...new Set(branches.map((b) => b.regency).filter(Boolean))]` (matching `lib/job-validation.ts`), ensuring `locations.length === locationIds.length` correctly validates unique regency existence while preserving all individual branch areas in `location_branches`. Also deduplicated `typeIds`.
+
+  **Validation** - Ran `npm run build` in `web/`: Next.js 15.5.28 compiled successfully, type checking and linting passed, and all 45 static/dynamic routes generated without errors.
+
 - **Fix back button on /jobs/[slug], remove public button on preview, and add "Back to job management" (2026-11-05)** - status: **DONE** (updated job-detail-view and preview page).
 
   **Objective** - Fix the non-functioning back button on `/jobs/[slug]`, remove the public navigation `<button>... Lowongan</button>` on `/manage/job/[token]/preview`, and add "Back to job management" on the preview page.
