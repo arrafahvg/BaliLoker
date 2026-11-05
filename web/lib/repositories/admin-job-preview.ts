@@ -30,6 +30,7 @@ const previewSelect = `
   salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area,
   apply_whatsapp, apply_email, apply_url, apply_web, company_name, company_logo_url, poster_url,
   extra_titles, publication_start, created_at, category_slugs, featured_end,
+  type_ids, location_ids,
   job_categories(slug, name), job_types(name), job_locations(slug, name, areas),
   job_packages(tier, featured_days),
   companies(description, logo_url, website, instagram)
