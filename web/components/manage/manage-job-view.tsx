@@ -147,18 +147,15 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
             <h2 className="font-heading text-xl font-bold">{titlesLabel(allTitles(j.title, (j.extra_titles ?? []) as string[]))}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t("manage_status_label")}: {j.status}</p>
             <div className="mt-3">
-              <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`}>Preview</a>
+              {j.status === "PUBLISHED" ? (
+              <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/jobs/${j.slug}`} target="_blank" rel="noopener noreferrer">View Live Job</a>
+            ) : (
+              <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`} target="_blank" rel="noopener noreferrer">Preview</a>
+            )}
             </div>
           </div>
 
-          {j.status === "CHANGES_REQUESTED" && j.rejection_reason && (
-            <div className="rounded-2xl border border-orange-200 bg-orange-50 p-5">
-              <h3 className="font-heading text-sm font-bold text-orange-800">{t("manage_requested_changes")}</h3>
-              <p className="mt-1 text-sm text-orange-700">{j.rejection_reason}</p>
-            </div>
-          )}
-
-          {j.status === "PENDING_PAYMENT" || j.status === "CHANGES_REQUESTED" ? (
+          {j.status === "PENDING_PAYMENT" ? (
             <details className="rounded-2xl border border-border bg-card p-5">
               <summary className="cursor-pointer font-heading text-base font-bold">Edit job</summary>
               <div className="mt-4">
@@ -184,8 +181,10 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
               {j.publication_start && <p><strong>{t("manage_published_since")}:</strong> {new Date(j.publication_start).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
               {j.publication_end && <p><strong>{t("manage_ends")}:</strong> {new Date(j.publication_end).toLocaleDateString(lang === "id" ? "id-ID" : "en-US")}</p>}
               {j.rejection_reason && j.status === "REJECTED" && <p><strong>{t("manage_rejection_reason")}:</strong> {j.rejection_reason}</p>}
-              {j.status !== "PUBLISHED" && (
-                <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`}>Preview</a>
+              {j.status === "PUBLISHED" ? (
+                <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/jobs/${j.slug}`} target="_blank" rel="noopener noreferrer">View Live Job</a>
+              ) : (
+                <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`} target="_blank" rel="noopener noreferrer">Preview</a>
               )}
               {j.status === "PUBLISHED" && (
                 <a className="inline-block text-primary underline" href={`/jobs/${j.slug}`}>{t("manage_view_listing")}</a>
