@@ -34,6 +34,9 @@ export default async function ManageJobPreviewPage({ params }: { params: Promise
           <p className="text-sm text-amber-900 dark:text-amber-200">
             This is how the listing will look to job seekers. It is not published yet.
           </p>
+          <Link href={`/manage/job/${token}/edit`} className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-amber-900 underline hover:text-amber-700 dark:text-amber-200">
+            Edit job
+          </Link>
         </div>
       </div>
       <JobDetailView job={preview} relatedJobs={[]} preview />
