@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Save, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Sel } from "@/components/postjob/form-fields";
@@ -37,7 +38,7 @@ const textList = (v: string) => v.split("\n").map((s) => s.trim()).filter(Boolea
 const toLines = (a: string[]) => a.join("\n");
 
 export default function EditJobForm({ token, job, categories, types, locations }: Props) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const [title, setTitle] = useState(job.title);
   const [extraTitles, setExtraTitles] = useState<string[]>(job.extraTitles ?? []);
@@ -127,9 +128,17 @@ export default function EditJobForm({ token, job, categories, types, locations }
 
   if (done) {
     return (
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center">
-        <h3 className="font-heading text-sm font-bold text-emerald-800">{t("edit_done_title")}</h3>
-        <p className="mt-1 text-sm text-emerald-700">{t("edit_done_body")}</p>
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center space-y-3">
+        <h3 className="font-heading text-base font-bold text-emerald-800">{t("edit_done_title")}</h3>
+        <p className="text-sm text-emerald-700">{t("edit_done_body")}</p>
+        <div className="pt-2">
+          <Link
+            href={`/manage/job/${token}`}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+          >
+            {lang === "id" ? "Kembali ke Manajemen Lowongan" : "Back to Job Management"}
+          </Link>
+        </div>
       </div>
     );
   }

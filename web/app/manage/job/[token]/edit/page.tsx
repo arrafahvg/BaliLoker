@@ -26,7 +26,7 @@ export default async function ManageJobEditPage({ params }: { params: Promise<{ 
   const { data: job } = await supabaseAdmin.from("jobs").select(`id, slug, title, status, rejection_reason, management_token, publication_start, publication_end, created_at, description, responsibilities, requirements, benefits, skills, languages, salary_min, salary_max, salary_visible, experience, education, positions, work_mode, deadline, area, apply_whatsapp, apply_email, apply_url, apply_web, company_name, extra_titles, category_id, type_id, location_id, job_submissions!job_submissions_job_id_fkey(id, contact_name, contact_email, contact_phone)`).eq("management_token", token).maybeSingle();
   if (!job) notFound();
   const j = job as JobRow;
-  if (j.status !== "PENDING_PAYMENT") notFound();
+  if (j.status !== "PENDING_PAYMENT" && j.status !== "CHANGES_REQUESTED") notFound();
   const subs = Array.isArray(j.job_submissions) ? j.job_submissions : (j.job_submissions ? [j.job_submissions] : []);
   const submission = subs[0] ?? null;
   const [{ data: categories }, { data: types }, { data: locations }] = await Promise.all([
@@ -51,6 +51,12 @@ export default async function ManageJobEditPage({ params }: { params: Promise<{ 
           <ArrowLeft className="h-4 w-4" /> Back to job management
         </Link>
       </div>
+      {j.status === "CHANGES_REQUESTED" && j.rejection_reason && (
+        <div className="mb-6 rounded-2xl border border-orange-200 bg-orange-50 p-4">
+          <h3 className="font-heading text-sm font-bold text-orange-800">Catatan Perubahan dari Admin:</h3>
+          <p className="mt-1 text-sm text-orange-700">{j.rejection_reason}</p>
+        </div>
+      )}
       <EditJobForm token={token} job={jobData} categories={(categories ?? []) as JobCategory[]} types={(types ?? []) as JobType[]} locations={(locations ?? []) as JobLocation[]} />
     </div>
   );

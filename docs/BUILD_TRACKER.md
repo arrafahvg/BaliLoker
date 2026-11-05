@@ -1,5 +1,19 @@
 # BaliKerja Build Tracker
 
+- **Fix 404 on /manage/job/[token]/edit for CHANGES_REQUESTED jobs (2026-11-05)** - status: **DONE** (fixed edit page, preview page, edit form and PUT route).
+
+  **Objective** - When employer clicked "Edit job" from the change request banner on `/manage/job/[token]`, the edit page returned 404 (halaman tidak ditemukan).
+
+  **Cause** - `web/app/manage/job/[token]/edit/page.tsx` strictly guarded against anything other than `PENDING_PAYMENT` (`if (j.status !== "PENDING_PAYMENT") notFound();`). When an admin requests changes on a job, its status is `CHANGES_REQUESTED`, causing `notFound()` to trigger. Furthermore, `PUT /api/manage/[token]` only allowed `CHANGES_REQUESTED`, so `PENDING_PAYMENT` updates would reject with 409.
+
+  **Fix** -
+  1. Updated `web/app/manage/job/[token]/edit/page.tsx` to allow both `PENDING_PAYMENT` and `CHANGES_REQUESTED`, and added admin change request notes directly in the edit page.
+  2. Updated `web/app/api/manage/[token]/route.ts` to support saving both `CHANGES_REQUESTED` (transitioning to `PENDING_REVIEW` for re-moderation) and `PENDING_PAYMENT` (retaining `PENDING_PAYMENT`).
+  3. Updated `web/app/manage/job/[token]/preview/page.tsx` so "Edit job" is available for both `PENDING_PAYMENT` and `CHANGES_REQUESTED`.
+  4. Added a "Back to Job Management" return link inside the success view in `web/components/manage/edit-job-form.tsx`.
+
+  **Validation** - Ran `npm run build` in `web/`: Next.js 15.5.28 compiled successfully, type checking and linting passed, and all 45 static/dynamic routes generated without errors.
+
 - **Fix Vercel deployment build error: remove client hook useRouter from server component (2026-11-05)** - status: **DONE** (fixed web/app/manage/job/[token]/edit/page.tsx).
 
   **Objective** - Vercel build failed on staging during npm run build due to useRouter imported in a server component.

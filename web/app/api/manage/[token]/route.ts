@@ -101,7 +101,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     .from("jobs").select("id, status, submission_id").eq("management_token", token).maybeSingle();
   if (jobErr) return NextResponse.json({ error: "JOB_LOAD_FAILED" }, { status: 500 });
   if (!job) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
-  if (job.status !== "CHANGES_REQUESTED") {
+  if (job.status !== "CHANGES_REQUESTED" && job.status !== "PENDING_PAYMENT") {
     return NextResponse.json({ error: "NOT_EDITABLE", status: job.status }, { status: 409 });
   }
 
@@ -119,7 +119,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const { error: updateErr } = await supabaseAdmin
     .from("jobs")
     .update({
-      status: "PENDING_REVIEW",
+      status: job.status === "PENDING_PAYMENT" ? "PENDING_PAYMENT" : "PENDING_REVIEW",
       rejection_reason: null,
       reviewed_by: null,
       reviewed_at: null,
@@ -156,10 +156,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   if (updateErr) return NextResponse.json({ error: "UPDATE_FAILED", detail: updateErr.message }, { status: 500 });
 
+  const nextStatus = job.status === "PENDING_PAYMENT" ? "PENDING_PAYMENT" : "PENDING_REVIEW";
+
   await supabaseAdmin.from("audit_logs").insert({
     action: "EDIT_JOB", entity: "job", entity_id: job.id,
-    previous_value: { status: "CHANGES_REQUESTED" }, new_value: { status: "PENDING_REVIEW" },
+    previous_value: { status: job.status }, new_value: { status: nextStatus },
   });
 
-  return NextResponse.json({ ok: true, status: "PENDING_REVIEW" });
+  return NextResponse.json({ ok: true, status: nextStatus });
 }
