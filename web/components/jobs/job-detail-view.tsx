@@ -130,6 +130,7 @@ export default function JobDetailView({
   relatedJobs,
   closed = false,
   preview = false,
+  returnUrl,
 }: {
   job: Job;
   relatedJobs: Job[];
@@ -143,6 +144,7 @@ export default function JobDetailView({
    * the related-jobs block.
    */
   preview?: boolean;
+    returnUrl?: string;
 }) {
   const { t, lang } = useLang();
   const router = useRouter();
@@ -239,8 +241,8 @@ export default function JobDetailView({
           type="button"
           onClick={() => {
             sessionStorage.setItem("jobs-scroll-position", window.scrollY.toString());
-            const returnUrl = sessionStorage.getItem("jobs-return-url") || "/jobs";
-            router.push(returnUrl);
+            const returnUrlValue =
+(returnUrl ?? sessionStorage.getItem("jobs-return-url")) || "/jobs";
           }}
           className="inline-flex items-center gap-1 cursor-pointer text-sm text-muted-foreground hover:text-primary"
         >

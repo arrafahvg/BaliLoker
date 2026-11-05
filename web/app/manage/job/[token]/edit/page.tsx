@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import EditJobForm from "@/components/manage/edit-job-form";
 import type { JobCategory, JobLocation, JobType } from "@/types/database";
@@ -41,8 +43,15 @@ export default async function ManageJobEditPage({ params }: { params: Promise<{ 
     categoryId: j.category_id, typeId: j.type_id, locationId: j.location_id,
     contactName: submission?.contact_name ?? "", contactEmail: submission?.contact_email ?? "", contactPhone: submission?.contact_phone ?? "",
   };
+  const router = useRouter();
+
   return (
     <div className="container-page py-8">
+      <div className="mb-4">
+        <Link href={`/manage/job/${token}`} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary">
+          <ArrowLeft className="h-4 w-4" /> Back to job management
+        </Link>
+      </div>
       <EditJobForm token={token} job={jobData} categories={(categories ?? []) as JobCategory[]} types={(types ?? []) as JobType[]} locations={(locations ?? []) as JobLocation[]} />
     </div>
   );

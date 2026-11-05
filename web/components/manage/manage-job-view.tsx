@@ -1,14 +1,13 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getPendingPayment } from "@/lib/payment/service";
 import { pickPrimaryPayment } from "@/lib/payment/reconcile";
-import type { JobCategory, JobLocation, JobType } from "@/types/database";
 import type { Lang } from "@/types";
 import { translations } from "@/lib/i18n/translations";
 import { allTitles, titlesLabel } from "@/lib/job-titles";
 import { ShieldAlert, Users, FileText, Eye, Download } from "lucide-react";
 import PageHeader from "@/components/layout/page-header";
+import Link from "next/link";
 import CopyLinkButton from "./copy-link-button";
-import EditJobForm from "./edit-job-form";
 import PaymentPanel from "./payment-panel";
 import PaymentStatusCheck from "./payment-status-check";
 
@@ -106,35 +105,6 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
     );
   }
 
-  const [{ data: categories }, { data: types }, { data: locations }] = await Promise.all([
-    supabaseAdmin.from("job_categories").select("id,slug,name").eq("is_active", true).order("sort_order"),
-    supabaseAdmin.from("job_types").select("id,name").eq("is_active", true).order("sort_order"),
-    supabaseAdmin.from("job_locations").select("id,slug,name,areas").eq("is_active", true).order("sort_order"),
-  ]);
-
-  const jobData = {
-    id: j.id, slug: j.slug, title: j.title, status: j.status,
-    /** All advertised roles, primary first (migration 025). */
-    extraTitles: (j.extra_titles ?? []) as string[],
-    company: j.company_name ?? "",
-    rejectionReason: j.rejection_reason,
-    publicationStart: j.publication_start, publicationEnd: j.publication_end,
-    createdAt: j.created_at,
-    description: j.description ?? "", responsibilities: j.responsibilities ?? [],
-    requirements: j.requirements ?? [], benefits: j.benefits ?? [],
-    skills: j.skills ?? [], languages: j.languages ?? [],
-    salaryMin: j.salary_min ?? "", salaryMax: j.salary_max ?? "",
-    salaryVisible: j.salary_visible, experience: j.experience ?? "",
-    education: j.education ?? "", positions: j.positions,
-    workMode: j.work_mode, deadline: j.deadline ?? "",
-    area: j.area ?? "",
-    applyWhatsapp: j.apply_whatsapp ?? "", applyEmail: j.apply_email ?? "",
-    applyUrl: j.apply_url ?? "",
-    categoryId: j.category_id, typeId: j.type_id, locationId: j.location_id,
-    contactName: submission?.contact_name ?? "", contactEmail: submission?.contact_email ?? "",
-    contactPhone: submission?.contact_phone ?? "",
-  };
-
   return (
     <>
       <PageHeader
@@ -148,13 +118,29 @@ export default async function ManageJobView({ token, lang = "id" }: ManageJobPag
             <p className="mt-1 text-sm text-muted-foreground">{t("manage_status_label")}: {j.status}</p>
             <div className="mt-3">
               {j.status === "PUBLISHED" ? (
-              <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/jobs/${j.slug}`} target="_blank" rel="noopener noreferrer">View Live Job</a>
-            ) : (
-              <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`} target="_blank" rel="noopener noreferrer">Preview & Edit</a>
-            )}
+                <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/jobs/${j.slug}`} target="_blank" rel="noopener noreferrer">View Live Job</a>
+              ) : j.status === "PENDING_PAYMENT" ? (
+                <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`} target="_blank" rel="noopener noreferrer">Preview & Edit</a>
+              ) : (
+                <a className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground" href={`/manage/job/${token}/preview`} target="_blank" rel="noopener noreferrer">Preview</a>
+              )}
             </div>
           </div>
-          {j.status !== "PUBLISHED" && (
+
+          {j.status === "CHANGES_REQUESTED" && j.rejection_reason && (
+            <div className="rounded-2xl border border-orange-200 bg-orange-50 p-5">
+              <h3 className="font-heading text-sm font-bold text-orange-800">{t("manage_requested_changes")}</h3>
+              <p className="mt-1 text-sm text-orange-700">{j.rejection_reason}</p>
+              <Link
+                href={`/manage/job/${token}/edit`}
+                className="mt-3 inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+              >
+                Edit job
+              </Link>
+            </div>
+          )}
+
+          {j.status !== "PUBLISHED" && j.status !== "CHANGES_REQUESTED" && (
             <div className="rounded-2xl border border-border bg-card p-5 space-y-2 text-sm">
               <p><strong>{t("manage_status_label")}:</strong> {j.status}</p>
               {payment && <p><strong>{t("manage_payment")}:</strong> {payment.status} - Rp{payment.amount_idr?.toLocaleString(lang === "id" ? "id-ID" : "en-US")}</p>}
