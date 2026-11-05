@@ -57,16 +57,15 @@ export async function getJobForAdminPreview(id: string): Promise<Job | null> {
 
   // Safe extraction - handle if job_types/job_locations are not arrays
   // (database may return single object, null, or undefined instead of array)
-  const typeNames = Array.isArray(data.job_types)
-    ? data.job_types.map((j) => j.name)
-    : data.job_types
-      ? [data.job_types.name]
-      : [],
-  const locationNames = Array.isArray(data.job_locations)
-    ? data.job_locations.map((j) => j.name)
-    : data.job_locations
-      ? [data.job_locations.name]
-      : [],
+  function getJobNames(prop: any, isLocation: boolean = false): string[] {
+    if (!prop) return [];
+    if (Array.isArray(prop)) return prop.map((item: any) => item.name);
+    // Single object case
+    return prop.name ? [prop.name] : [];
+  }
+
+  const typeNames = getJobNames(data.job_types),
+    locationNames = getJobNames(data.job_locations, true);
 
   const job = toPublicJob(data as unknown as PreviewRow, {
     typeNames,
