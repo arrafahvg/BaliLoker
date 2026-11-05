@@ -55,7 +55,10 @@ export async function getJobForAdminPreview(id: string): Promise<Job | null> {
   if (error) throw new Error(`ADMIN_JOB_PREVIEW_FAILED: ${error.message}`);
   if (!data) return null;
 
-  const job = toPublicJob(data as unknown as PreviewRow);
+  const job = toPublicJob(data as unknown as PreviewRow, {
+  typeNames: data.job_types?.map((j) => j.name) ?? [],
+  locationNames: data.job_locations?.map((j) => j.name) ?? [],
+});
 
   // Prominence of a pending job comes from the package that was paid for — the
   // public mapping cannot know it, because `featured_end` is only stamped
