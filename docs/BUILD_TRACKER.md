@@ -1,12 +1,12 @@
 # BaliKerja Build Tracker
 
-- **Lower hero vector opacity (2026-11-06, staging)** - status: **DONE**.
+- **Tune homepage vector opacity (2026-11-06, staging)** - status: **DONE**.
 
-  **Objective** - Make the hero's Balinese gate and rice-terrace illustrations more subtle.
+  **Objective** - Set the hero gate opacity to 0.35 and rice-terrace opacity to 0.22, keeping all other section vectors at or below 0.40.
 
-  **Implementation** - Reduced the gate group's opacity from 0.28 to 0.22 and the rice-terrace group from 0.95 to 0.75. Other section illustrations are unchanged.
+  **Implementation** - Set the gate group to 0.35 and rice-terrace group to 0.22. The other vector groups remain at 0.23 (Pura Meru), 0.21 (penjor), and 0.19 (frangipani).
 
-  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports only pre-existing unused-variable warnings in unrelated job/post-job components. The gate and rice-terrace opacity changes apply only to the hero; other section illustrations are unchanged.
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports only pre-existing unused-variable warnings in unrelated job/post-job components. Verified hero vector groups at 0.35 and 0.22, with other section groups at 0.23, 0.21, and 0.19.
 
 - **Immediate touch dragging for social panel (2026-11-06, staging)** - status: **DONE**.
 
