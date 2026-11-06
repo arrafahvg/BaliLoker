@@ -13,7 +13,7 @@
 
 ## On staging — PENDING production promotion
 
-*(empty — social panel release through staging commit `655d39d` promoted to `main` on 2026-11-06; no database changes.)*
+- **2026-11-06 — `3ddc20c`**: Add the BaliKerja logo to the generated Open Graph/Twitter share preview. No database changes.
 
 > ✅ Migration `web/supabase/migrations/023_events.sql` applied on **both** Supabase projects
 > (read-only probes 2026-09-21: staging `zkmlflyxgrvplvfqwvpp` = table + 1 test row,
