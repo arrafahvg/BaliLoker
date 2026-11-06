@@ -115,7 +115,7 @@ export default function JobCard({ job, className, featured = false }: { job: Job
         sessionStorage.setItem("jobs-return-url", window.location.href);
       }}
       className={cn(
-        "group relative flex min-w-0 w-full flex-col rounded-2xl border border-border bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 sm:p-5",
+        "group relative flex min-w-0 w-full flex-col rounded-2xl border border-border bg-card/85 p-4 backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 sm:p-5",
         job.tier === "premium" && "border-amber-300/60 bg-amber-50/40",
         job.tier === "featured" && "border-primary/30 bg-primary/[0.03]",
         // Homepage "Lowongan Unggulan" section (Task 2B): distinct premium look —
