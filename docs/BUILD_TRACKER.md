@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Responsive Balinese homepage illustrations without Kawung (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Retain the responsive enhanced Balinese vector illustrations while excluding the Kawung batik fade; preserve the readable homepage editorial accent.
+
+  **Implementation** - Restored the enhanced Candi Bentar and rice-terrace scenes in the hero, with Pura Meru, penjor, and frangipani details in lower sections. All artwork is hidden on mobile, layered behind content, and uses the supplied monochromatic teal/sand designs. No Kawung artwork is included. Kept the editorial accent text dark and readable.
+
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports existing unused-variable warnings in unrelated job/post-job components. No Kawung identifiers or artwork are present.
+
 - **Admin-configurable social links in dockable panel (2026-11-06)** - status: **DONE**.
 
   **Objective** - Keep the collapsed panel logo-only with a logo for every enabled social link, an always-visible chevron whose circular background appears only on hover/focus, and a translucent collapsed surface. Support docking at either screen edge and a lightly glassy mobile appearance, while preserving desktop styling. Let admins manage multiple external social/contact links and their bilingual card content.
