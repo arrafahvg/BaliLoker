@@ -22,7 +22,7 @@ export function CandiBentarVector() {
             <circle cx="58" cy="299" r="4" fill="#C6A15B" opacity=".9" />
           </g>
         </defs>
-        <g opacity=".28">
+        <g opacity=".22">
           <path d="M0 350H420" stroke="#047857" strokeWidth="2" opacity=".65" />
           <path d="M137 350L166 310H248L278 350Z" fill="#A7C8B5" opacity=".58" />
           <path d="M170 350L187 316M245 350L228 316" stroke="#047857" strokeWidth="1.5" opacity=".65" />
@@ -81,7 +81,7 @@ export function RiceTerraceVector() {
           </mask>
           <path id="rt-leaf" d="M0 0C11-13 28-14 43-2C27-6 13-4 0 0Z" />
         </defs>
-        <g mask="url(#rt-mask)" opacity=".95">
+        <g mask="url(#rt-mask)" opacity=".75">
           <circle cx="386" cy="94" r="55" fill="#C6A15B" opacity=".10" />
           <circle cx="386" cy="94" r="38" fill="url(#rt-sun)" opacity=".68" />
           <circle cx="386" cy="94" r="48" fill="none" stroke="#C6A15B" strokeWidth="1.5" opacity=".6" />
