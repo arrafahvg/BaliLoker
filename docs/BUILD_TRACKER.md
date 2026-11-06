@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Dockable, collapsible Instagram side panel (2026-11-06)** - status: **DONE**.
+
+  **Objective** - Replace the freely movable Instagram card with an edge-anchored panel that has collapsed-tab and expanded-card states, stays below the navigation, and moves only along the right edge.
+
+  **Implementation** - Reworked `web/components/ui/floating-cta.tsx` to dock at `right: 0`, drag by Y only, clamp against the measured header and viewport/mobile navigation, persist only a versioned vertical position, and provide keyboard-accessible expand/collapse and drag controls. The mobile tab is 56px wide and 168px tall minimum; the expanded mobile card is capped at 320px with compact spacing and icon. Updated the Instagram wrapper and bilingual labels; revised the focused verification script.
+
+  **Validation** - Panel acceptance checks, changed-file ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. Browser-tested a local preview using only the staging Supabase anon key: mobile collapsed tab measured 56x169px and expanded card 320x151px, both right-docked; desktop widths remained 72px and 410px. Previously verified expand/collapse, header clamping, vertical dragging, and mobile bottom clearance. The build reported pre-existing unused-variable warnings in unrelated job/post-job components. No deployment or database writes were made during testing.
+
 - **Count multi-area branches correctly on `/jobs` cards (2026-11-05)** - status: **IN PROGRESS** (code pushed to staging; staging database migration and live verification pending).
 
   **Objective** - Show the number of additional selected locations based on submitted branches, not unique regency IDs. Multiple areas within the same regency are separate locations.

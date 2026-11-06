@@ -39,12 +39,9 @@ export function FloatingInstagramCTA({
   description,
   ctaText,
   badgeText = "Instagram",
-  position = "bottom-right",
   draggable = true,
-  edgeSnap = true,
   persistPosition = true,
-  storageKey = "balikerja:floating-instagram-cta:position",
-  showCloseButton = true,
+  storageKey = "balikerja:floating-instagram-cta:panel-position",
   className,
   ...restProps
 }: FloatingInstagramCTAProps) {
@@ -53,8 +50,10 @@ export function FloatingInstagramCTA({
   const resolvedTitle = title ?? t("instagram_cta_title");
   const resolvedDesc = description ?? t("instagram_cta_desc");
   const resolvedCta = ctaText ?? t("instagram_cta_button");
-  const resolvedCloseLabel = t("instagram_cta_close");
+  const resolvedCollapseLabel = t("instagram_cta_collapse");
+  const resolvedExpandLabel = t("instagram_cta_expand");
   const resolvedDragLabel = t("instagram_cta_drag_hint");
+  const resolvedDragAnnouncement = t("instagram_cta_docked_announcement");
 
   return (
     <FloatingCTA
@@ -65,17 +64,16 @@ export function FloatingInstagramCTA({
       href={instagramUrl}
       handle={instagramHandle}
       badgeText={badgeText}
-      position={position}
       draggable={draggable}
-      edgeSnap={edgeSnap}
       persistPosition={persistPosition}
       storageKey={storageKey}
-      showCloseButton={showCloseButton}
-      closeAriaLabel={resolvedCloseLabel}
+      collapseAriaLabel={resolvedCollapseLabel}
       dragHandleAriaLabel={resolvedDragLabel}
+      expandAriaLabel={resolvedExpandLabel}
+      dragAnnouncement={resolvedDragAnnouncement}
       icon={
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] p-2 text-white shadow-md shadow-[#dc2743]/20">
-          <InstagramGlyph className="h-5 w-5" />
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] p-1.5 text-white shadow-md shadow-[#dc2743]/20 sm:h-10 sm:w-10 sm:p-2">
+          <InstagramGlyph className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       }
       className={className}
