@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, MapPin, Tag, Sparkles, ShieldCheck, FileText, ArrowRight } from "lucide-react";
+import { Search, MapPin, Tag, ShieldCheck, FileText, ArrowRight } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { categoryLabel } from "@/lib/category-label";
 import type { Category, Location } from "@/types";
 import { Button } from "@/components/ui/button";
 import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { setRouteLoading } from "@/components/layout/route-loading-overlay";
+import { CandiBentarVector, RiceTerraceVector } from "@/components/home/balinese-section-vectors";
 
 export default function HeroSearch({ locations, categories }: { locations: Location[]; categories: Category[] }) {
   const { t, lang } = useLang();
@@ -40,21 +41,18 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
   };
 
   return (
-    <section className="relative overflow-hidden">
-      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-primary/[0.06] via-accent/[0.04] to-transparent" />
-      <div
-        className="absolute inset-0 -z-10 opacity-[0.07]"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 20% 30%, hsl(174 58% 26%) 0, transparent 40%), radial-gradient(circle at 80% 20%, hsl(32 88% 56%) 0, transparent 35%)",
-        }}
-      />
-      <div className="container-page pb-10 pt-12 sm:pb-14 sm:pt-16">
+    <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#F4FBF7]/65 via-white to-[#F4FBF7]/65">
+      <CandiBentarVector />
+      <RiceTerraceVector />
+      <div className="container-page relative z-10 pb-10 pt-12 sm:pb-14 sm:pt-16">
         <div className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
-            <Sparkles className="h-3.5 w-3.5" /> {t("tagline")}
-          </span>
-          <h1 className="mt-5 font-heading text-4xl font-extrabold leading-[1.1] tracking-tight text-foreground sm:text-5xl">
+          <div className="mb-5 flex items-center justify-center gap-3">
+            <div className="h-5 w-1 rounded-full bg-emerald-600 dark:bg-emerald-500" aria-hidden="true" />
+            <span className="text-sm font-semibold tracking-wide text-slate-800">
+              Lowongan kerja di Bali
+            </span>
+          </div>
+          <h1 className="font-heading text-4xl font-extrabold leading-[1.1] tracking-tight text-foreground sm:text-5xl">
             {t("hero_title")}
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base text-muted-foreground sm:text-lg">{t("hero_subtitle")}</p>
@@ -62,9 +60,9 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
 
         <form
           onSubmit={submit}
-          className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border bg-card p-2 shadow-xl shadow-primary/5 sm:rounded-full sm:p-2"
+          className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border bg-card p-2 shadow-xl shadow-primary/5 lg:rounded-full lg:p-2"
         >
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4" />
               <input
@@ -109,7 +107,7 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
 
         {/* CV Call To Action Banner */}
         <div className="mx-auto mt-6 max-w-3xl">
-          <div className="group relative overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/[0.08] via-accent/[0.08] to-primary/[0.03] p-3.5 sm:px-5 sm:py-4 shadow-sm transition-all hover:border-primary/40 hover:shadow-md">
+          <div className="group relative overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-r from-[#EAF5F0] via-[#F8F5E9] to-[#EAF5F0] p-3.5 shadow-sm transition-all hover:border-primary/40 hover:shadow-md sm:px-5 sm:py-4">
             <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20">

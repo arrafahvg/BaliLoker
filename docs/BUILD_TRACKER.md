@@ -1,5 +1,53 @@
 # BaliKerja Build Tracker
 
+- **Lower hero vector opacity (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Make the hero's Balinese gate and rice-terrace illustrations more subtle.
+
+  **Implementation** - Reduced the gate group's opacity from 0.28 to 0.22 and the rice-terrace group from 0.95 to 0.75. Other section illustrations are unchanged.
+
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports only pre-existing unused-variable warnings in unrelated job/post-job components. The gate and rice-terrace opacity changes apply only to the hero; other section illustrations are unchanged.
+
+- **Immediate touch dragging for social panel (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Make the floating panel track a user's thumb continuously while dragging instead of trailing until movement stops.
+
+  **Implementation** - Disable CSS transitions while a pointer drag is active so each clamped top/side update is rendered immediately. The existing 300ms transitions remain for non-drag state changes such as expanding and collapsing.
+
+  **Validation** - Floating-panel acceptance checks, changed-file ESLint, and `npx tsc --noEmit` passed. No database changes.
+
+- **Homepage-only social panel with outside-click collapse (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Show the floating social widget only on the homepage and collapse it when the user clicks or taps outside the expanded panel.
+
+  **Implementation** - Limited the widget render to the `/` route. While expanded, the panel listens for document pointer-down events and collapses only when the target is outside the panel; the listener is removed on collapse/unmount. No unrelated routes or panel behavior changed.
+
+  **Validation** - Floating-panel acceptance checks, changed-file ESLint, and `npx tsc --noEmit` passed. No database changes.
+
+- **Opaque homepage CV callout (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Make the homepage CV callout background fully opaque while retaining its responsive layout and visual styling.
+
+  **Implementation** - Replaced the translucent primary/accent gradient stops with fully opaque pale green and sand colors.
+
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports only pre-existing unused-variable warnings in unrelated job/post-job components. The gradient stops are fully opaque.
+
+- **Responsive Balinese homepage illustrations without Kawung (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Retain the responsive enhanced Balinese vector illustrations while excluding the Kawung batik fade; preserve the readable homepage editorial accent.
+
+  **Implementation** - Restored the enhanced Candi Bentar and rice-terrace scenes in the hero, with Pura Meru, penjor, and frangipani details in lower sections. All artwork is hidden on mobile, layered behind content, and uses the supplied monochromatic teal/sand designs. No Kawung artwork is included. Kept the editorial accent text dark and readable.
+
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports existing unused-variable warnings in unrelated job/post-job components. No Kawung identifiers or artwork are present.
+
+- **Smoothing vector section transitions (2026-11-06)** - status: **DONE**.
+
+  **Objective** - Blend the vector-bearing homepage sections into adjacent content more smoothly and reduce the vector strength slightly without adding the Kawung artwork.
+
+  **Implementation** - Matched hero/featured background gradient endpoints, removed the boxed featured-section treatment, softened the How It Works and footer backgrounds, and added feathered masks to vector edges. Reduced vector opacity slightly.
+
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed; the build retains only existing warnings in unrelated job/post-job components. Browser-checked at 390px, 768px, and 1280px: no horizontal overflow, vectors hidden on mobile, and the section backgrounds blend continuously.
+
 - **Admin-configurable social links in dockable panel (2026-11-06)** - status: **DONE**.
 
   **Objective** - Keep the collapsed panel logo-only with a logo for every enabled social link, an always-visible chevron whose circular background appears only on hover/focus, and a translucent collapsed surface. Support docking at either screen edge and a lightly glassy mobile appearance, while preserving desktop styling. Let admins manage multiple external social/contact links and their bilingual card content.

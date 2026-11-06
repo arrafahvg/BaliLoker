@@ -63,8 +63,7 @@ export default function Providers({
         <main className="flex-1 pb-bottomnav">{children}</main>
         <Footer settings={settings} />
         <BottomNav />
-        {/* Site-wide floating Instagram CTA widget */}
-        <FloatingInstagramCTA settings={settings} />
+        {pathname === "/" && <FloatingInstagramCTA settings={settings} />}
         {/* Branded navigation overlay (client-only; keeps 404/308 statuses intact). */}
         <RouteLoadingOverlay logoUrl={siteLogoUrl} />
       </div>

@@ -234,6 +234,19 @@ export function FloatingCTA({
     return () => resizeObserver.disconnect();
   }, [getBounds, isExpanded, savePosition, setClampedTop]);
 
+  React.useEffect(() => {
+    if (!isExpanded) return;
+
+    const collapseOnOutsidePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !widgetRef.current?.contains(event.target)) {
+        setIsExpanded(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", collapseOnOutsidePointerDown);
+    return () => document.removeEventListener("pointerdown", collapseOnOutsidePointerDown);
+  }, [isExpanded]);
+
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (!draggable || (event.button !== 0 && event.pointerType === "mouse")) return;
 
@@ -327,7 +340,9 @@ export function FloatingCTA({
           "group fixed z-40 overflow-y-auto overscroll-contain select-none",
           "max-w-[calc(100vw-12px)] border border-border/80 shadow-xl shadow-black/10 backdrop-blur-md max-md:backdrop-blur-[2px]",
           dockSide === "right" ? "right-0 border-r-0" : "left-0 border-l-0",
-          "transition-[width,top,left,right,border-radius,box-shadow,background-color] duration-300 ease-out motion-reduce:transition-none",
+          isDragging
+            ? "transition-none"
+            : "transition-[width,top,left,right,border-radius,box-shadow,background-color] duration-300 ease-out motion-reduce:transition-none",
           isExpanded
             ? cn(
                 "w-[min(320px,calc(100vw-40px))] sm:w-[min(410px,calc(100vw-12px))] bg-card/95",
