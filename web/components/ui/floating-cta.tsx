@@ -330,7 +330,7 @@ export function FloatingCTA({
           "transition-[width,top,left,right,border-radius,box-shadow,background-color] duration-300 ease-out motion-reduce:transition-none",
           isExpanded
             ? cn(
-                "w-[min(320px,calc(100vw-40px))] sm:w-[min(410px,calc(100vw-12px))] bg-card/95 max-md:bg-card/55",
+                "w-[min(320px,calc(100vw-40px))] sm:w-[min(410px,calc(100vw-12px))] bg-card/95",
                 dockSide === "right" ? "rounded-l-2xl" : "rounded-r-2xl"
               )
             : cn(
