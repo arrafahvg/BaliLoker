@@ -19,7 +19,7 @@ export default async function SeoContentSection() {
 
   if (lang === "en") {
     return (
-      <section className="border-t border-border bg-gradient-to-b from-background via-background to-secondary/25">
+      <section className="border-t border-border bg-background">
         <div className="container-page py-10 sm:py-14">
           <div className="mx-auto max-w-5xl space-y-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
             <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -55,7 +55,7 @@ export default async function SeoContentSection() {
   }
 
   return (
-    <section className="border-t border-border bg-gradient-to-b from-background via-background to-secondary/25">
+    <section className="border-t border-border bg-background">
       <div className="container-page py-10 sm:py-14">
         <div className="mx-auto max-w-5xl space-y-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
           <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -92,3 +92,4 @@ export default async function SeoContentSection() {
     </section>
   );
 }
+

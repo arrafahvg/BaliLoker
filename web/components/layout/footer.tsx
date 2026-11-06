@@ -50,7 +50,7 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
   const whatsapp = s(settings, "contact_whatsapp", "");
   const instagram = s(settings, "contact_instagram", "");
   return (
-    <footer className="relative isolate overflow-hidden bg-gradient-to-b from-secondary/25 to-secondary/40">
+    <footer className="relative isolate overflow-hidden border-t border-border bg-secondary/40">
       <FrangipaniVector />
       <div className="container-page relative z-10 py-10">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
