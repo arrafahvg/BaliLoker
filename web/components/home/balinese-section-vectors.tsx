@@ -1,6 +1,6 @@
 export function CandiBentarVector() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 z-0 hidden h-[300px] w-80 md:block lg:h-[360px] lg:w-[420px]" style={{ filter: "blur(1.5px)", maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)" }}>
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 z-0 hidden h-[300px] w-80 md:block lg:h-[360px] lg:w-[420px]" style={{ filter: "blur(0.5px)", maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)" }}>
       <svg viewBox="0 0 420 360" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMinYMax meet">
         <defs>
           <linearGradient id="cb-stone" x1="0" y1="0" x2="1" y2="1">
@@ -63,7 +63,7 @@ export function CandiBentarVector() {
 
 export function RiceTerraceVector() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 z-0 hidden h-[260px] w-80 md:block lg:h-[350px] lg:w-[500px]" style={{ filter: "blur(1.5px)", maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)" }}>
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 z-0 hidden h-[260px] w-80 md:block lg:h-[350px] lg:w-[500px]" style={{ filter: "blur(0.5px)", maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)" }}>
       <svg viewBox="0 0 520 360" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMaxYMax meet">
         <defs>
           <linearGradient id="rt-fade" x1="0" y1="0" x2="1" y2="0">
@@ -123,7 +123,7 @@ export function RiceTerraceVector() {
 
 export function PuraMeruVector() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-8 z-0 hidden h-[300px] w-56 md:block lg:h-[370px] lg:w-[270px]" style={{ filter: "blur(1.5px)", maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)" }}>
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-8 z-0 hidden h-[300px] w-56 md:block lg:h-[370px] lg:w-[270px]" style={{ filter: "blur(0.5px)", maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)" }}>
       <svg viewBox="0 0 300 380" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet">
         <defs>
           <linearGradient id="pm-roof" x1="0" y1="0" x2="1" y2="1">
@@ -174,7 +174,7 @@ export function PuraMeruVector() {
 
 export function PenjorVector() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 z-0 hidden h-[320px] w-56 md:block lg:h-[420px] lg:w-[290px]" style={{ filter: "blur(1.5px)", maskImage: "linear-gradient(to bottom, transparent, #000 14%, #000 82%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 14%, #000 82%, transparent)" }}>
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 z-0 hidden h-[320px] w-56 md:block lg:h-[420px] lg:w-[290px]" style={{ filter: "blur(0.5px)", maskImage: "linear-gradient(to bottom, transparent, #000 14%, #000 82%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 14%, #000 82%, transparent)" }}>
       <svg viewBox="0 0 320 420" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMinYMax meet">
         <defs>
           <path id="pn-leaf" d="M0 0C9-17 24-25 43-20C31-7 16-1 0 0Z" />
@@ -225,7 +225,7 @@ export function PenjorVector() {
 
 export function FrangipaniVector() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 z-0 hidden h-56 w-64 md:block lg:h-[320px] lg:w-[360px]" style={{ filter: "blur(1.5px)", maskImage: "linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent)" }}>
+    <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 z-0 hidden h-56 w-64 md:block lg:h-[320px] lg:w-[360px]" style={{ filter: "blur(0.5px)", maskImage: "linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent)" }}>
       <svg viewBox="0 0 360 320" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMaxYMin meet">
         <defs>
           <linearGradient id="fp-petal-fill" x1="0" y1="0" x2="1" y2="1">
