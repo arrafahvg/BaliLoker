@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Branded social share preview (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Ensure links shared to WhatsApp and other social platforms show a branded preview with the BaliKerja logo.
+
+  **Implementation** - Updated the generated Open Graph/Twitter image to include the current site logo on a white panel with the existing teal branding, plus the Bali jobs headline and site URL.
+
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build:cf` passed. Visually inspected the generated 1200×630 PNG and confirmed the logo renders clearly.
+
 - **Tune hero gate opacity to 0.28 (2026-11-06, staging)** - status: **DONE**.
 
   **Objective** - Set the hero Candi Bentar (gate) vector opacity to 0.28.
