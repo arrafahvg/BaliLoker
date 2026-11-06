@@ -13,7 +13,7 @@
 
 ## On staging — PENDING production promotion
 
-*(empty — the moderation-queue release (`7a80906`, follow-up `de06215`) was promoted to production on 2026-10-22: merged into `main` as `e370b7e`, production deploy `6f1f3a0e`.)*
+- **2026-11-06 — `ddb3abf` — PENDING**: Dockable Instagram side panel with right-edge-only vertical dragging, header and viewport bounds, collapsed/expanded states, and compact mobile sizing. Verified with widget acceptance checks, ESLint, TypeScript, production build, and a staging-backed local browser preview. No database changes.
 
 > ✅ Migration `web/supabase/migrations/023_events.sql` applied on **both** Supabase projects
 > (read-only probes 2026-09-21: staging `zkmlflyxgrvplvfqwvpp` = table + 1 test row,
