@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Mail, MapPin, MessageCircle, Waves } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import type { SiteSettings } from "@/components/providers";
-import { FrangipaniVector } from "@/components/home/balinese-section-vectors";
 
 /**
  * Instagram glyph (lucide dropped brand icons, so inline the classic
@@ -50,9 +49,8 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
   const whatsapp = s(settings, "contact_whatsapp", "");
   const instagram = s(settings, "contact_instagram", "");
   return (
-    <footer className="relative isolate overflow-hidden border-t border-border bg-secondary/40">
-      <FrangipaniVector />
-      <div className="container-page relative z-10 py-10">
+    <footer className="border-t border-border bg-secondary/40">
+      <div className="container-page py-10">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="flex items-center gap-2 font-heading text-lg font-extrabold">
