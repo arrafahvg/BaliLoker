@@ -75,6 +75,13 @@ function SocialLogo({
   return <LinkIcon className={className} aria-hidden="true" />;
 }
 
+function socialLogoBackground(icon: FloatingSocialLink["icon"]) {
+  if (icon === "instagram") return "bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888]";
+  if (icon === "facebook") return "bg-[#1877F2]";
+  if (icon === "whatsapp") return "bg-[#25D366]";
+  return "bg-primary";
+}
+
 export function FloatingCTA({
   id = "balikerja-floating-cta",
   title,
@@ -90,7 +97,6 @@ export function FloatingCTA({
   className,
 }: FloatingCTAProps) {
   const activeLinks = socialLinks.filter((link) => link.enabled && link.href);
-  const collapsedLink = activeLinks.find((link) => link.id === "facebook") ?? activeLinks[0];
   const [isExpanded, setIsExpanded] = React.useState(false);
   const [isDragging, setIsDragging] = React.useState(false);
   const [top, setTop] = React.useState(FALLBACK_HEADER_HEIGHT + HEADER_CLEARANCE);
@@ -251,7 +257,7 @@ export function FloatingCTA({
     setAnnouncement(dragAnnouncement.replace("{position}", String(Math.round(nextTop))));
   };
 
-  if (!collapsedLink) return null;
+  if (activeLinks.length === 0) return null;
 
   return (
     <>
@@ -272,7 +278,7 @@ export function FloatingCTA({
           "transition-[width,top,border-radius,box-shadow,background-color] duration-300 ease-out motion-reduce:transition-none",
           isExpanded
             ? "w-[min(320px,calc(100vw-40px))] sm:w-[min(410px,calc(100vw-12px))] rounded-l-2xl bg-card/95"
-            : "w-[56px] min-[640px]:w-[72px] rounded-l-2xl bg-card/70",
+            : "w-[56px] rounded-l-2xl bg-card/40",
           isDragging && "cursor-grabbing shadow-2xl shadow-black/20 ring-2 ring-primary/40",
           className
         )}
@@ -328,13 +334,7 @@ export function FloatingCTA({
                       <div
                         className={cn(
                           "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-md sm:h-10 sm:w-10",
-                          link.icon === "instagram"
-                            ? "bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888]"
-                            : link.icon === "facebook"
-                              ? "bg-[#1877F2]"
-                              : link.icon === "whatsapp"
-                                ? "bg-[#25D366]"
-                                : "bg-primary"
+                          socialLogoBackground(link.icon)
                         )}
                       >
                         <SocialLogo icon={link.icon} className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -369,7 +369,7 @@ export function FloatingCTA({
             </div>
           </div>
         ) : (
-          <div className="flex min-h-[168px] flex-col items-center justify-between py-2 sm:min-h-[220px] sm:py-3">
+          <div className="flex min-h-[168px] flex-col items-center justify-between py-2 sm:min-h-[176px]">
             <button
               type="button"
               aria-label={dragHandleAriaLabel}
@@ -377,43 +377,42 @@ export function FloatingCTA({
               onPointerDown={handlePointerDown}
               onKeyDown={handleDragKeyDown}
               className={cn(
-                "flex h-7 w-8 items-center justify-center rounded-md text-muted-foreground touch-none sm:h-8 sm:w-9",
+                "flex h-7 w-8 items-center justify-center rounded-md text-muted-foreground touch-none sm:h-7 sm:w-8",
                 draggable && "cursor-grab hover:bg-muted/70 hover:text-foreground active:cursor-grabbing",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
               )}
             >
               <GripVertical className="h-4 w-4" aria-hidden="true" />
             </button>
+            <div className="flex flex-col items-center gap-1">
+              {activeLinks.map((link) => (
+                <button
+                  key={link.id}
+                  type="button"
+                  aria-label={`${lang === "en" ? "Open social panel" : "Buka panel sosial"} (${link.platform})`}
+                  aria-expanded={isExpanded}
+                  onClick={() => setIsExpanded(true)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg p-0 text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
+                >
+                  <span
+                    className={cn(
+                      "flex h-7 w-7 items-center justify-center rounded-lg text-white shadow-md",
+                      socialLogoBackground(link.icon)
+                    )}
+                  >
+                    <SocialLogo icon={link.icon} className="h-4 w-4" />
+                  </span>
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               aria-label={expandAriaLabel}
               aria-expanded={isExpanded}
               onClick={() => setIsExpanded(true)}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl p-0 text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:w-10"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-foreground transition-colors hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span
-                className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-xl text-white shadow-md sm:h-10 sm:w-10",
-                  collapsedLink.icon === "instagram"
-                    ? "bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888]"
-                    : collapsedLink.icon === "facebook"
-                      ? "bg-[#1877F2]"
-                      : collapsedLink.icon === "whatsapp"
-                        ? "bg-[#25D366]"
-                        : "bg-primary"
-                )}
-              >
-                <SocialLogo icon={collapsedLink.icon} className="h-4 w-4 sm:h-5 sm:w-5" />
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label={expandAriaLabel}
-              aria-expanded={isExpanded}
-              onClick={() => setIsExpanded(true)}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-foreground transition-colors hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-9"
-            >
-              <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         )}

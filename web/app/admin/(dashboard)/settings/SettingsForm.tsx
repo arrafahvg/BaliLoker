@@ -316,9 +316,8 @@ export default function SettingsForm({
         <CardContent>
           <form onSubmit={submitSection("social")} className="space-y-5">
             <p className="text-sm text-muted-foreground">
-              Manage the links shown in the docked panel. When enabled, Facebook&apos;s logo appears
-              on the collapsed tab; otherwise it uses the first enabled link&apos;s logo. Text can
-              be customized separately for Indonesian and English.
+              Manage the links shown in the docked panel. Logos for all enabled links appear on the
+              collapsed tab. Text can be customized separately for Indonesian and English.
             </p>
             <SocialLinksEditor initialLinks={current.floatingSocialLinks} />
             <div className="flex justify-end">{saveButton()}</div>
