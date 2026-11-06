@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Admin-configurable social links in dockable panel (2026-11-06)** - status: **DONE**.
+
+  **Objective** - Keep the collapsed panel logo-only with Facebook's logo when enabled, an always-visible chevron whose circular background appears only on hover/focus, and a translucent collapsed surface. Let admins manage multiple external social/contact links and their bilingual card content.
+
+  **Implementation** - Added a bounded `floating_social_links` JSONB CMS setting with an admin editor for up to 8 ordered, enabled/disabled links. Platform icon, destination URL, badge, handle, Indonesian/English titles, descriptions, and button labels are editable. Added BaliKerja's Facebook page as a preconfigured CTA beside Instagram. The public panel renders links from the existing combined cached layout settings; no extra worker reads, migration, polling, or background script was added.
+
+  **Validation** - Updated floating-panel acceptance checks, changed-file ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. A local preview using the staging anon key confirmed the collapsed logo-only tab and the always-visible chevron glyph with its circle transparent until hover. The expanded panel rendered both Instagram and the supplied Facebook page URL. The collapsed button and logo both measured 32x32px on mobile (40x40px on desktop); collapsed background opacity was 70%, expanded opacity 95%. Facebook's icon is selected for the collapsed tab whenever its CTA is enabled, independent of CTA order; if disabled, the first enabled link's icon is used. The admin editor is wired to the existing settings read/write and combined cached layout payload; no extra public request, migration, polling, or background task. The build reported pre-existing unused-variable warnings in unrelated job/post-job components. No database writes or deployment.
+
 - **Dockable, collapsible Instagram side panel (2026-11-06)** - status: **DONE**.
 
   **Objective** - Replace the freely movable Instagram card with an edge-anchored panel that has collapsed-tab and expanded-card states, stays below the navigation, and moves only along the right edge.

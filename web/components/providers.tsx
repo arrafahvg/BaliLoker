@@ -64,7 +64,7 @@ export default function Providers({
         <Footer settings={settings} />
         <BottomNav />
         {/* Site-wide floating Instagram CTA widget */}
-        <FloatingInstagramCTA />
+        <FloatingInstagramCTA settings={settings} />
         {/* Branded navigation overlay (client-only; keeps 404/308 statuses intact). */}
         <RouteLoadingOverlay logoUrl={siteLogoUrl} />
       </div>
