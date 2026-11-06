@@ -43,7 +43,8 @@ console.log("✔ Panel top stays within header and viewport bounds.");
 
 assert.ok(source.includes('"group fixed z-40'));
 assert.ok(!source.includes("translate3d("));
-assert.ok(source.includes('transition-[width,top,left,right,border-radius,box-shadow,background-color]'));
+assert.match(source, /isDragging\s*\?\s*"transition-none"/);
+assert.ok(source.includes('"transition-[width,top,left,right,border-radius,box-shadow,background-color] duration-300 ease-out motion-reduce:transition-none"'));
 assert.ok(source.includes('touch-none'));
 assert.ok(source.includes('window.innerWidth < 768 ? MOBILE_BOTTOM_CLEARANCE'));
 assert.ok(source.includes('document.querySelector("header")'));

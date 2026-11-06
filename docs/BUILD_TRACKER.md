@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Immediate touch dragging for social panel (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Make the floating panel track a user's thumb continuously while dragging instead of trailing until movement stops.
+
+  **Implementation** - Disable CSS transitions while a pointer drag is active so each clamped top/side update is rendered immediately. The existing 300ms transitions remain for non-drag state changes such as expanding and collapsing.
+
+  **Validation** - Floating-panel acceptance checks, changed-file ESLint, and `npx tsc --noEmit` passed. No database changes.
+
 - **Homepage-only social panel with outside-click collapse (2026-11-06, staging)** - status: **DONE**.
 
   **Objective** - Show the floating social widget only on the homepage and collapse it when the user clicks or taps outside the expanded panel.
