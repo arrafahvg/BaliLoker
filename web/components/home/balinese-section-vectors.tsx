@@ -22,7 +22,7 @@ export function CandiBentarVector() {
             <circle cx="58" cy="299" r="4" fill="#C6A15B" opacity=".9" />
           </g>
         </defs>
-        <g opacity=".35">
+        <g opacity=".28">
           <path d="M0 350H420" stroke="#047857" strokeWidth="2" opacity=".65" />
           <path d="M137 350L166 310H248L278 350Z" fill="#A7C8B5" opacity=".58" />
           <path d="M170 350L187 316M245 350L228 316" stroke="#047857" strokeWidth="1.5" opacity=".65" />

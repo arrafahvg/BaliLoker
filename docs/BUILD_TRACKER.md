@@ -1,5 +1,14 @@
 # BaliKerja Build Tracker
 
+- **Tune hero gate opacity to 0.28 (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Set the hero Candi Bentar (gate) vector opacity to 0.28.
+
+  **Implementation** - Changed the gate group opacity from 0.35 to 0.28 in `web/components/home/balinese-section-vectors.tsx`. Other section vectors unchanged (rice-terrace 0.22, Pura Meru 0.23, penjor 0.21, frangipani 0.19).
+
+  **Validation** - Visual change only; no build required.
+
+
 - **Tune homepage vector opacity (2026-11-06, staging)** - status: **DONE**.
 
   **Objective** - Set the hero gate opacity to 0.35 and rice-terrace opacity to 0.22, keeping all other section vectors at or below 0.40.
