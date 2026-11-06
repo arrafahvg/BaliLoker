@@ -22,7 +22,7 @@ export function CandiBentarVector() {
             <circle cx="58" cy="299" r="4" fill="#C6A15B" opacity=".9" />
           </g>
         </defs>
-        <g opacity=".28">
+        <g opacity=".24">
           <path d="M0 350H420" stroke="#047857" strokeWidth="2" opacity=".65" />
           <path d="M137 350L166 310H248L278 350Z" fill="#A7C8B5" opacity=".58" />
           <path d="M170 350L187 316M245 350L228 316" stroke="#047857" strokeWidth="1.5" opacity=".65" />
@@ -246,7 +246,7 @@ export function FrangipaniVector() {
             <circle r="2.4" fill="#064E3B" opacity=".8" />
           </g>
         </defs>
-        <g opacity=".19">
+        <g opacity=".15">
           <path d="M370 -10C324 43 283 80 250 114C211 154 171 181 139 219C119 242 91 272 64 315" fill="none" stroke="#064E3B" strokeWidth="8" strokeLinecap="round" />
           <path d="M365 -5C321 48 282 84 246 120C209 157 170 190 134 226" fill="none" stroke="#A7C8B5" strokeWidth="2.3" strokeLinecap="round" />
           <path d="M283 83C303 55 319 30 329 4M231 137C202 109 178 88 151 71M177 184C193 211 211 237 239 252M120 244C93 226 69 214 42 210" fill="none" stroke="#047857" strokeWidth="3.5" strokeLinecap="round" />
