@@ -1,375 +1,266 @@
 "use client";
 
 import * as React from "react";
-import { X, GripVertical, ExternalLink } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  GripVertical,
+  Link as LinkIcon,
+  MessageCircle,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
-
-export type DockEdge =
-  | "bottom-right"
-  | "bottom-left"
-  | "top-right"
-  | "top-left"
-  | "left"
-  | "right"
-  | "top"
-  | "bottom";
-
-export interface StoredDockPosition {
-  edge: DockEdge;
-  relativeOffset: number; // 0 to 1, representing ratio along the selected edge
-  version: 1;
-}
+import type { Lang } from "@/types";
+import type { FloatingSocialLink } from "@/lib/floating-social-links";
 
 export interface FloatingCTAProps {
   id?: string;
   title: string;
-  description?: string;
-  ctaText?: string;
-  href: string;
-  handle?: string;
-  badgeText?: string;
-  icon?: React.ReactNode;
-  position?: DockEdge;
+  socialLinks: FloatingSocialLink[];
+  lang: Lang;
   draggable?: boolean;
-  edgeSnap?: boolean;
   persistPosition?: boolean;
   storageKey?: string;
-  showCloseButton?: boolean;
-  closeAriaLabel?: string;
+  collapseAriaLabel?: string;
   dragHandleAriaLabel?: string;
-  edgeMargin?: number;
-  bottomOffsetMobile?: number;
+  expandAriaLabel?: string;
+  dragAnnouncement?: string;
+  dockAnnouncement?: string;
   className?: string;
-  onDismiss?: () => void;
 }
 
-const DEFAULT_STORAGE_KEY = "balikerja:floating-instagram-cta:position";
-const CORNER_THRESHOLD = 72; // Distance threshold in px to snap directly to a corner
+type DockSide = "left" | "right";
 
-/**
- * Calculates docked coordinates and relative offset for a given edge or coordinate.
- */
-function calculateDockCoordinates(
-  edge: DockEdge,
-  relativeOffset: number,
-  viewportWidth: number,
-  viewportHeight: number,
-  widgetWidth: number,
-  widgetHeight: number,
-  marginLeft: number,
-  marginRight: number,
-  marginTop: number,
-  marginBottom: number
-): { x: number; y: number } {
-  const minX = marginLeft;
-  const maxX = Math.max(minX, viewportWidth - widgetWidth - marginRight);
-  const minY = marginTop;
-  const maxY = Math.max(minY, viewportHeight - widgetHeight - marginBottom);
-
-  const clampedOffset = Math.max(0, Math.min(1, relativeOffset));
-
-  switch (edge) {
-    case "top-left":
-      return { x: minX, y: minY };
-    case "top-right":
-      return { x: maxX, y: minY };
-    case "bottom-left":
-      return { x: minX, y: maxY };
-    case "bottom-right":
-      return { x: maxX, y: maxY };
-    case "left":
-      return { x: minX, y: minY + clampedOffset * (maxY - minY) };
-    case "right":
-      return { x: maxX, y: minY + clampedOffset * (maxY - minY) };
-    case "top":
-      return { x: minX + clampedOffset * (maxX - minX), y: minY };
-    case "bottom":
-      return { x: minX + clampedOffset * (maxX - minX), y: maxY };
-    default:
-      return { x: maxX, y: maxY };
-  }
+interface StoredPanelPosition {
+  top: number;
+  side: DockSide;
+  version: 3;
 }
 
-/**
- * Determines the nearest edge or corner based on release coordinates.
- */
-function findNearestDock(
-  currentX: number,
-  currentY: number,
-  viewportWidth: number,
-  viewportHeight: number,
-  widgetWidth: number,
-  widgetHeight: number,
-  marginLeft: number,
-  marginRight: number,
-  marginTop: number,
-  marginBottom: number
-): { edge: DockEdge; relativeOffset: number; x: number; y: number } {
-  const minX = marginLeft;
-  const maxX = Math.max(minX, viewportWidth - widgetWidth - marginRight);
-  const minY = marginTop;
-  const maxY = Math.max(minY, viewportHeight - widgetHeight - marginBottom);
+const DEFAULT_STORAGE_KEY = "balikerja:floating-instagram-cta:panel-position";
+const DESKTOP_BOTTOM_CLEARANCE = 16;
+const MOBILE_BOTTOM_CLEARANCE = 80;
+const HEADER_CLEARANCE = 8;
+const FALLBACK_HEADER_HEIGHT = 64;
 
-  // Distances to horizontal & vertical boundaries
-  const distLeft = Math.abs(currentX - minX);
-  const distRight = Math.abs(currentX - maxX);
-  const distTop = Math.abs(currentY - minY);
-  const distBottom = Math.abs(currentY - maxY);
+function SocialLogo({
+  icon,
+  className,
+}: {
+  icon: FloatingSocialLink["icon"];
+  className?: string;
+}) {
+  if (icon === "instagram") {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+        aria-hidden="true"
+      >
+        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+      </svg>
+    );
+  }
+  if (icon === "facebook") {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+        <path d="M13.5 21v-8h2.7l.4-3h-3.1V8.1c0-.9.3-1.5 1.6-1.5h1.7V3.9c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3V10H7.3v3h2.8v8h3.4z" />
+      </svg>
+    );
+  }
+  if (icon === "whatsapp") return <MessageCircle className={className} aria-hidden="true" />;
+  return <LinkIcon className={className} aria-hidden="true" />;
+}
 
-  // Check if close to a corner
-  const nearLeft = distLeft < CORNER_THRESHOLD;
-  const nearRight = distRight < CORNER_THRESHOLD;
-  const nearTop = distTop < CORNER_THRESHOLD;
-  const nearBottom = distBottom < CORNER_THRESHOLD;
-
-  if (nearLeft && nearTop) {
-    return { edge: "top-left", relativeOffset: 0, x: minX, y: minY };
-  }
-  if (nearRight && nearTop) {
-    return { edge: "top-right", relativeOffset: 0, x: maxX, y: minY };
-  }
-  if (nearLeft && nearBottom) {
-    return { edge: "bottom-left", relativeOffset: 0, x: minX, y: maxY };
-  }
-  if (nearRight && nearBottom) {
-    return { edge: "bottom-right", relativeOffset: 0, x: maxX, y: maxY };
-  }
-
-  // Find single nearest edge
-  const minDistance = Math.min(distLeft, distRight, distTop, distBottom);
-
-  if (minDistance === distLeft) {
-    const clampedY = Math.max(minY, Math.min(maxY, currentY));
-    const offset = maxY > minY ? (clampedY - minY) / (maxY - minY) : 0;
-    return { edge: "left", relativeOffset: offset, x: minX, y: clampedY };
-  }
-  if (minDistance === distRight) {
-    const clampedY = Math.max(minY, Math.min(maxY, currentY));
-    const offset = maxY > minY ? (clampedY - minY) / (maxY - minY) : 0;
-    return { edge: "right", relativeOffset: offset, x: maxX, y: clampedY };
-  }
-  if (minDistance === distTop) {
-    const clampedX = Math.max(minX, Math.min(maxX, currentX));
-    const offset = maxX > minX ? (clampedX - minX) / (maxX - minX) : 0;
-    return { edge: "top", relativeOffset: offset, x: clampedX, y: minY };
-  }
-
-  // Default to bottom edge
-  const clampedX = Math.max(minX, Math.min(maxX, currentX));
-  const offset = maxX > minX ? (clampedX - minX) / (maxX - minX) : 0;
-  return { edge: "bottom", relativeOffset: offset, x: clampedX, y: maxY };
+function socialLogoBackground(icon: FloatingSocialLink["icon"]) {
+  if (icon === "instagram") return "bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888]";
+  if (icon === "facebook") return "bg-[#1877F2]";
+  if (icon === "whatsapp") return "bg-[#25D366]";
+  return "bg-primary";
 }
 
 export function FloatingCTA({
   id = "balikerja-floating-cta",
   title,
-  description,
-  ctaText = "Follow us",
-  href,
-  handle,
-  badgeText,
-  icon,
-  position = "bottom-right",
+  socialLinks,
+  lang,
   draggable = true,
-  edgeSnap = true,
   persistPosition = true,
   storageKey = DEFAULT_STORAGE_KEY,
-  showCloseButton = true,
-  closeAriaLabel = "Close",
-  dragHandleAriaLabel = "Drag to reposition widget",
-  edgeMargin = 16,
-  bottomOffsetMobile = 80,
+  collapseAriaLabel = "Collapse Instagram widget",
+  dragHandleAriaLabel = "Drag vertically to move widget",
+  expandAriaLabel = "Expand Instagram widget",
+  dragAnnouncement = "Widget moved to {position} pixels from the top",
+  dockAnnouncement = "Widget docked to the {side} edge",
   className,
-  onDismiss,
 }: FloatingCTAProps) {
-  const [isDismissed, setIsDismissed] = React.useState(false);
-  const [mounted, setMounted] = React.useState(false);
+  const activeLinks = socialLinks.filter((link) => link.enabled && link.href);
+  const [isExpanded, setIsExpanded] = React.useState(false);
   const [isDragging, setIsDragging] = React.useState(false);
-  const [coords, setCoords] = React.useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [dockState, setDockState] = React.useState<{ edge: DockEdge; relativeOffset: number }>({
-    edge: position,
-    relativeOffset: 0,
-  });
-  const [announcement, setAnnouncement] = React.useState<string>("");
-
-  const widgetRef = React.useRef<HTMLDivElement>(null);
-  const startPointerRef = React.useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const startCoordsRef = React.useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [top, setTop] = React.useState(FALLBACK_HEADER_HEIGHT + HEADER_CLEARANCE);
+  const [dockSide, setDockSide] = React.useState<DockSide>("right");
+  const [maxHeight, setMaxHeight] = React.useState<number>();
+  const [announcement, setAnnouncement] = React.useState("");
+  const widgetRef = React.useRef<HTMLElement>(null);
+  const currentTopRef = React.useRef(top);
+  const dockSideRef = React.useRef<DockSide>("right");
+  const startPointerXRef = React.useRef(0);
+  const startPointerYRef = React.useRef(0);
+  const startTopRef = React.useRef(top);
   const isDraggingRef = React.useRef(false);
-  const didDragRef = React.useRef(false);
-  const currentCoordsRef = React.useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // Compute margins considering mobile bottom nav
-  const getMargins = React.useCallback(() => {
-    if (typeof window === "undefined") {
-      return { left: edgeMargin, right: edgeMargin, top: edgeMargin, bottom: edgeMargin };
-    }
-    const isMobile = window.innerWidth < 768;
-    return {
-      left: Math.max(12, edgeMargin),
-      right: Math.max(12, edgeMargin),
-      top: Math.max(12, edgeMargin),
-      bottom: isMobile ? bottomOffsetMobile : edgeMargin,
-    };
-  }, [edgeMargin, bottomOffsetMobile]);
+  const getBounds = React.useCallback(() => {
+    const header = document.querySelector("header");
+    const headerBottom = header?.getBoundingClientRect().bottom ?? FALLBACK_HEADER_HEIGHT;
+    const minTop = Math.max(
+      FALLBACK_HEADER_HEIGHT + HEADER_CLEARANCE,
+      headerBottom + HEADER_CLEARANCE
+    );
+    const bottomClearance =
+      window.innerWidth < 768 ? MOBILE_BOTTOM_CLEARANCE : DESKTOP_BOTTOM_CLEARANCE;
+    const availableHeight = Math.max(0, window.innerHeight - minTop - bottomClearance);
+    const widgetHeight = widgetRef.current?.offsetHeight ?? 0;
+    const maxTop = Math.max(minTop, window.innerHeight - widgetHeight - bottomClearance);
 
-  // Read stored dock position or calculate initial dock position
-  React.useEffect(() => {
-    setMounted(true);
+    return { minTop, maxTop, availableHeight };
+  }, []);
 
-    let initialEdge: DockEdge = position;
-    let initialOffset = 0;
+  const clampTop = React.useCallback(
+    (value: number) => {
+      const { minTop, maxTop } = getBounds();
+      return Math.max(minTop, Math.min(maxTop, value));
+    },
+    [getBounds]
+  );
 
-    if (persistPosition && typeof window !== "undefined") {
+  const savePosition = React.useCallback(
+    (value: number, side = dockSideRef.current) => {
+      if (!persistPosition) return;
       try {
-        const raw = localStorage.getItem(storageKey);
-        if (raw) {
-          const parsed = JSON.parse(raw);
+        const payload: StoredPanelPosition = { top: value, side, version: 3 };
+        window.localStorage.setItem(storageKey, JSON.stringify(payload));
+      } catch {
+        // Storage may be unavailable in private browsing or restricted contexts.
+      }
+    },
+    [persistPosition, storageKey]
+  );
+
+  const setDockSideValue = React.useCallback((side: DockSide) => {
+    dockSideRef.current = side;
+    setDockSide(side);
+  }, []);
+
+  const setClampedTop = React.useCallback(
+    (value: number) => {
+      const nextTop = clampTop(value);
+      currentTopRef.current = nextTop;
+      setTop(nextTop);
+      return nextTop;
+    },
+    [clampTop]
+  );
+
+  React.useEffect(() => {
+    const syncPosition = () => {
+      const { minTop, availableHeight } = getBounds();
+      setMaxHeight(availableHeight);
+
+      let nextTop = currentTopRef.current;
+      let nextSide: DockSide = "right";
+      try {
+        const storedValue = window.localStorage.getItem(storageKey);
+        if (storedValue) {
+          const parsed = JSON.parse(storedValue) as {
+            top?: unknown;
+            side?: unknown;
+            version?: unknown;
+          };
           if (
-            parsed &&
-            typeof parsed.edge === "string" &&
-            [
-              "bottom-right",
-              "bottom-left",
-              "top-right",
-              "top-left",
-              "left",
-              "right",
-              "top",
-              "bottom",
-            ].includes(parsed.edge)
+            (parsed.version === 2 || parsed.version === 3) &&
+            typeof parsed.top === "number" &&
+            Number.isFinite(parsed.top)
           ) {
-            initialEdge = parsed.edge as DockEdge;
-            initialOffset =
-              typeof parsed.relativeOffset === "number" && !isNaN(parsed.relativeOffset)
-                ? parsed.relativeOffset
-                : 0;
+            nextTop = parsed.top;
+            if (parsed.version === 3 && (parsed.side === "left" || parsed.side === "right")) {
+              nextSide = parsed.side;
+            }
+          } else {
+            nextTop = minTop;
           }
         }
       } catch {
-        // Fallback gracefully on storage access errors (private mode, quota, etc.)
+        nextTop = minTop;
       }
-    }
-
-    setDockState({ edge: initialEdge, relativeOffset: initialOffset });
-
-    // Calculate initial pixel coordinates
-    const widget = widgetRef.current;
-    const w = widget ? widget.offsetWidth : 280;
-    const h = widget ? widget.offsetHeight : 140;
-    const margins = getMargins();
-
-    const computed = calculateDockCoordinates(
-      initialEdge,
-      initialOffset,
-      window.innerWidth,
-      window.innerHeight,
-      w,
-      h,
-      margins.left,
-      margins.right,
-      margins.top,
-      margins.bottom
-    );
-
-    setCoords(computed);
-    currentCoordsRef.current = computed;
-  }, [position, persistPosition, storageKey, getMargins]);
-
-  // Recalculate position on window resize or orientation change
-  React.useEffect(() => {
-    if (!mounted) return;
-
-    const handleResize = () => {
-      const widget = widgetRef.current;
-      const w = widget ? widget.offsetWidth : 280;
-      const h = widget ? widget.offsetHeight : 140;
-      const margins = getMargins();
-
-      const computed = calculateDockCoordinates(
-        dockState.edge,
-        dockState.relativeOffset,
-        window.innerWidth,
-        window.innerHeight,
-        w,
-        h,
-        margins.left,
-        margins.right,
-        margins.top,
-        margins.bottom
-      );
-
-      setCoords(computed);
-      currentCoordsRef.current = computed;
+      dockSideRef.current = nextSide;
+      setDockSide(nextSide);
+      setClampedTop(nextTop);
     };
 
-    window.addEventListener("resize", handleResize, { passive: true });
-    window.addEventListener("orientationchange", handleResize, { passive: true });
+    syncPosition();
+    window.addEventListener("resize", syncPosition);
+    window.addEventListener("orientationchange", syncPosition);
+
+    const header = document.querySelector("header");
+    const resizeObserver =
+      header && typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncPosition) : null;
+    if (header) resizeObserver?.observe(header);
+
     return () => {
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("orientationchange", handleResize);
+      window.removeEventListener("resize", syncPosition);
+      window.removeEventListener("orientationchange", syncPosition);
+      resizeObserver?.disconnect();
     };
-  }, [mounted, dockState, getMargins]);
+  }, [getBounds, setClampedTop, storageKey]);
 
-  // Pointer dragging handler
-  const handlePointerDown = (e: React.PointerEvent) => {
-    if (!draggable) return;
-
-    // Do not initiate drag if close button or any element with data-no-drag is clicked
-    const target = e.target as HTMLElement | null;
-    if (target?.closest("[data-no-drag]")) {
-      return;
-    }
-
-    // Only handle primary pointer (left mouse button / single finger touch)
-    if (e.button !== 0 && e.pointerType === "mouse") {
-      return;
-    }
-
-    startPointerRef.current = { x: e.clientX, y: e.clientY };
-    startCoordsRef.current = { ...currentCoordsRef.current };
-    isDraggingRef.current = false;
-    didDragRef.current = false;
-
+  React.useEffect(() => {
+    if (!isExpanded) return;
     const widget = widgetRef.current;
-    if (widget) {
-      try {
-        widget.setPointerCapture(e.pointerId);
-      } catch {
-        // Safe fallback if capture fails
-      }
-    }
+    if (!widget || typeof ResizeObserver === "undefined") return;
+
+    const resizeObserver = new ResizeObserver(() => {
+      const nextTop = setClampedTop(currentTopRef.current);
+      setMaxHeight(getBounds().availableHeight);
+      savePosition(nextTop);
+    });
+    resizeObserver.observe(widget);
+    return () => resizeObserver.disconnect();
+  }, [getBounds, isExpanded, savePosition, setClampedTop]);
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (!draggable || (event.button !== 0 && event.pointerType === "mouse")) return;
+
+    const dragHandle = event.currentTarget;
+    startPointerXRef.current = event.clientX;
+    startPointerYRef.current = event.clientY;
+    startTopRef.current = currentTopRef.current;
+    isDraggingRef.current = false;
+    let didChangeSide = false;
+    dragHandle.setPointerCapture(event.pointerId);
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
-      const dx = moveEvent.clientX - startPointerRef.current.x;
-      const dy = moveEvent.clientY - startPointerRef.current.y;
-      const dist = Math.hypot(dx, dy);
-
-      if (!isDraggingRef.current && dist > 5) {
+      const deltaX = moveEvent.clientX - startPointerXRef.current;
+      const deltaY = moveEvent.clientY - startPointerYRef.current;
+      if (!isDraggingRef.current && (Math.abs(deltaX) > 5 || Math.abs(deltaY) > 5)) {
         isDraggingRef.current = true;
-        didDragRef.current = true;
         setIsDragging(true);
       }
-
       if (isDraggingRef.current) {
-        const margins = getMargins();
-        const widgetWidth = widgetRef.current?.offsetWidth || 280;
-        const widgetHeight = widgetRef.current?.offsetHeight || 140;
-
-        const minX = margins.left;
-        const maxX = Math.max(minX, window.innerWidth - widgetWidth - margins.right);
-        const minY = margins.top;
-        const maxY = Math.max(minY, window.innerHeight - widgetHeight - margins.bottom);
-
-        // Allow subtle elastic resistance outside bounds during drag, clamped safely
-        const rawX = startCoordsRef.current.x + dx;
-        const rawY = startCoordsRef.current.y + dy;
-
-        const nextX = Math.max(minX - 12, Math.min(maxX + 12, rawX));
-        const nextY = Math.max(minY - 12, Math.min(maxY + 12, rawY));
-
-        currentCoordsRef.current = { x: nextX, y: nextY };
-        setCoords({ x: nextX, y: nextY });
+        setClampedTop(startTopRef.current + deltaY);
+        if (!didChangeSide && Math.abs(deltaX) >= 48 && Math.abs(deltaX) > Math.abs(deltaY) * 1.25) {
+          const nextSide: DockSide = deltaX < 0 ? "left" : "right";
+          if (nextSide !== dockSideRef.current) {
+            setDockSideValue(nextSide);
+            didChangeSide = true;
+          }
+        }
       }
     };
 
@@ -378,60 +269,20 @@ export function FloatingCTA({
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("pointercancel", handlePointerUp);
 
-      if (widget) {
-        try {
-          if (widget.hasPointerCapture(upEvent.pointerId)) {
-            widget.releasePointerCapture(upEvent.pointerId);
-          }
-        } catch {
-          // Ignore release errors
-        }
-      }
-
       if (isDraggingRef.current) {
+        const nextTop = currentTopRef.current;
         setIsDragging(false);
         isDraggingRef.current = false;
+        savePosition(nextTop);
+        setAnnouncement(
+          didChangeSide
+            ? dockAnnouncement.replace("{side}", dockSideRef.current)
+            : dragAnnouncement.replace("{position}", String(Math.round(nextTop)))
+        );
+      }
 
-        if (edgeSnap) {
-          const margins = getMargins();
-          const widgetWidth = widgetRef.current?.offsetWidth || 280;
-          const widgetHeight = widgetRef.current?.offsetHeight || 140;
-
-          const snapped = findNearestDock(
-            currentCoordsRef.current.x,
-            currentCoordsRef.current.y,
-            window.innerWidth,
-            window.innerHeight,
-            widgetWidth,
-            widgetHeight,
-            margins.left,
-            margins.right,
-            margins.top,
-            margins.bottom
-          );
-
-          setCoords({ x: snapped.x, y: snapped.y });
-          currentCoordsRef.current = { x: snapped.x, y: snapped.y };
-          setDockState({ edge: snapped.edge, relativeOffset: snapped.relativeOffset });
-
-          if (persistPosition) {
-            try {
-              const payload: StoredDockPosition = {
-                edge: snapped.edge,
-                relativeOffset: snapped.relativeOffset,
-                version: 1,
-              };
-              localStorage.setItem(storageKey, JSON.stringify(payload));
-            } catch {
-              // Ignore storage write issues
-            }
-          }
-        }
-
-        // Prevent accidental link triggers right after dragging
-        setTimeout(() => {
-          didDragRef.current = false;
-        }, 120);
+      if (dragHandle.hasPointerCapture(upEvent.pointerId)) {
+        dragHandle.releasePointerCapture(upEvent.pointerId);
       }
     };
 
@@ -440,223 +291,197 @@ export function FloatingCTA({
     window.addEventListener("pointercancel", handlePointerUp);
   };
 
-  // Keyboard navigation for repositioning
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    let targetEdge: DockEdge | null = null;
-    switch (e.key) {
-      case "ArrowLeft":
-        targetEdge = "left";
-        break;
-      case "ArrowRight":
-        targetEdge = "right";
-        break;
-      case "ArrowUp":
-        targetEdge = "top";
-        break;
-      case "ArrowDown":
-        targetEdge = "bottom";
-        break;
-      default:
-        return;
+  const handleDragKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const delta = event.key === "ArrowUp" ? -24 : event.key === "ArrowDown" ? 24 : 0;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const nextSide: DockSide = event.key === "ArrowLeft" ? "left" : "right";
+      setDockSideValue(nextSide);
+      savePosition(currentTopRef.current, nextSide);
+      setAnnouncement(dockAnnouncement.replace("{side}", nextSide));
+      return;
     }
-
-    e.preventDefault();
-    const margins = getMargins();
-    const widgetWidth = widgetRef.current?.offsetWidth || 280;
-    const widgetHeight = widgetRef.current?.offsetHeight || 140;
-
-    const computed = calculateDockCoordinates(
-      targetEdge,
-      0.5,
-      window.innerWidth,
-      window.innerHeight,
-      widgetWidth,
-      widgetHeight,
-      margins.left,
-      margins.right,
-      margins.top,
-      margins.bottom
-    );
-
-    setCoords(computed);
-    currentCoordsRef.current = computed;
-    setDockState({ edge: targetEdge, relativeOffset: 0.5 });
-    setAnnouncement(`Widget docked to ${targetEdge}`);
-
-    if (persistPosition) {
-      try {
-        const payload: StoredDockPosition = {
-          edge: targetEdge,
-          relativeOffset: 0.5,
-          version: 1,
-        };
-        localStorage.setItem(storageKey, JSON.stringify(payload));
-      } catch {
-        // Ignore storage write issues
-      }
-    }
+    if (delta === 0) return;
+    event.preventDefault();
+    const nextTop = setClampedTop(currentTopRef.current + delta);
+    savePosition(nextTop);
+    setAnnouncement(dragAnnouncement.replace("{position}", String(Math.round(nextTop))));
   };
 
-  const handleDismiss = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDismissed(true);
-    onDismiss?.();
-  };
-
-  const handleLinkClick = (e: React.MouseEvent) => {
-    if (didDragRef.current) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
-
-  if (isDismissed) {
-    return null;
-  }
+  if (activeLinks.length === 0) return null;
 
   return (
     <>
-      {/* Screen reader polite announcement for keyboard dock movement */}
       {announcement && (
         <div className="sr-only" aria-live="polite">
           {announcement}
         </div>
       )}
-
       <aside
         id={id}
         ref={widgetRef}
         role="complementary"
         aria-label={title}
-        onPointerDown={handlePointerDown}
-        style={{
-          transform: mounted
-            ? `translate3d(${coords.x}px, ${coords.y}px, 0)`
-            : undefined,
-          // Initial fallback position before hydration
-          right: !mounted ? `${edgeMargin}px` : undefined,
-          bottom: !mounted ? `${edgeMargin}px` : undefined,
-          touchAction: draggable ? "none" : "auto",
-        }}
+        style={{ top, maxHeight }}
         className={cn(
-          "fixed top-0 left-0 z-40 select-none",
-          "w-[290px] sm:w-[320px] max-w-[calc(100vw-24px)]",
-          "rounded-2xl border border-border/80 bg-card/95 p-3.5 shadow-xl shadow-black/10 backdrop-blur-md",
-          "transition-[box-shadow,opacity]",
-          isDragging ? "shadow-2xl shadow-black/20 ring-2 ring-primary/40 cursor-grabbing" : "hover:shadow-2xl hover:shadow-black/15",
-          // Smooth snapping animation when not dragging; instant tracking during drag
-          isDragging
-            ? "transition-none"
-            : "transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+          "group fixed z-40 overflow-y-auto overscroll-contain select-none",
+          "max-w-[calc(100vw-12px)] border border-border/80 shadow-xl shadow-black/10 backdrop-blur-md max-md:backdrop-blur-[2px]",
+          dockSide === "right" ? "right-0 border-r-0" : "left-0 border-l-0",
+          "transition-[width,top,left,right,border-radius,box-shadow,background-color] duration-300 ease-out motion-reduce:transition-none",
+          isExpanded
+            ? cn(
+                "w-[min(320px,calc(100vw-40px))] sm:w-[min(410px,calc(100vw-12px))] bg-card/95",
+                dockSide === "right" ? "rounded-l-2xl" : "rounded-r-2xl"
+              )
+            : cn(
+                "w-[56px] bg-card/40 max-md:bg-card/35",
+                dockSide === "right" ? "rounded-l-2xl" : "rounded-r-2xl"
+              ),
+          isDragging && "cursor-grabbing shadow-2xl shadow-black/20 ring-2 ring-primary/40",
           className
         )}
       >
-        {/* Top Header / Grip & Close Row */}
-        <div className="flex items-center justify-between gap-2 pb-2">
-          {draggable ? (
-            <div
-              role="button"
-              tabIndex={0}
-              aria-label={dragHandleAriaLabel}
-              onKeyDown={handleKeyDown}
-              className={cn(
-                "group flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground",
-                "cursor-grab active:cursor-grabbing hover:bg-muted/70 hover:text-foreground",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              )}
-            >
-              <GripVertical className="h-3.5 w-3.5 text-muted-foreground/70 group-hover:text-foreground" />
-              {badgeText ? (
-                <span className="font-semibold text-rose-600 dark:text-rose-400">
-                  {badgeText}
-                </span>
-              ) : (
-                <span className="text-[10px] tracking-wide uppercase opacity-75">
+        {isExpanded ? (
+          <div className="p-2.5 sm:p-3.5">
+            <div className="flex items-center justify-between gap-2 pb-2">
+              <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
+                <button
+                  type="button"
+                  aria-label={dragHandleAriaLabel}
+                  disabled={!draggable}
+                  onPointerDown={handlePointerDown}
+                  onKeyDown={handleDragKeyDown}
+                  className={cn(
+                    "flex h-7 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground touch-none sm:h-8 sm:w-7",
+                    draggable && "cursor-grab hover:bg-muted/70 hover:text-foreground active:cursor-grabbing",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+                  )}
+                >
+                  <GripVertical className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <span className="truncate text-[11px] font-semibold text-rose-600 dark:text-rose-400">
                   BaliKerja
                 </span>
-              )}
+              </div>
+              <button
+                type="button"
+                aria-label={collapseAriaLabel}
+                aria-expanded={isExpanded}
+                onClick={() => setIsExpanded(false)}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
+              >
+                {dockSide === "right" ? (
+                  <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                ) : (
+                  <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                )}
+              </button>
             </div>
-          ) : (
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-600">
-              {badgeText || "BaliKerja"}
-            </div>
-          )}
 
-          {showCloseButton && (
+            <div className="space-y-2.5">
+              {activeLinks.map((link) => {
+                const titleText = lang === "en" ? link.titleEn : link.titleId;
+                const descriptionText = lang === "en" ? link.descriptionEn : link.descriptionId;
+                const ctaText = lang === "en" ? link.ctaEn : link.ctaId;
+                return (
+                  <a
+                    key={link.id}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${titleText || link.platform} - ${ctaText}`}
+                    className="group block rounded-xl p-1 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <div className="flex items-start gap-2 sm:gap-3">
+                      <div
+                        className={cn(
+                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-md sm:h-10 sm:w-10",
+                          socialLogoBackground(link.icon)
+                        )}
+                      >
+                        <SocialLogo icon={link.icon} className="h-4 w-4 sm:h-5 sm:w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                          {link.badgeText || link.platform}
+                        </div>
+                        <h3 className="line-clamp-1 text-xs font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
+                          {titleText || link.platform}
+                        </h3>
+                        {descriptionText && (
+                          <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-muted-foreground sm:text-[11px]">
+                            {descriptionText}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between border-t border-border/50 pt-2 sm:mt-2.5">
+                      <span className="text-[10px] font-medium text-muted-foreground sm:text-[11px]">
+                        {link.handle}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[10px] font-semibold text-primary-foreground shadow-sm transition-all duration-150 group-hover:bg-primary/90 group-hover:gap-1.5 group-hover:shadow group-active:scale-95 sm:px-3 sm:text-[11px]">
+                        <span>{ctaText || (lang === "en" ? "Visit" : "Kunjungi")}</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="flex min-h-[168px] flex-col items-center justify-between py-2 sm:min-h-[176px]">
             <button
               type="button"
-              data-no-drag
-              onClick={handleDismiss}
-              onPointerDown={(e) => e.stopPropagation()}
-              aria-label={closeAriaLabel}
+              aria-label={dragHandleAriaLabel}
+              disabled={!draggable}
+              onPointerDown={handlePointerDown}
+              onKeyDown={handleDragKeyDown}
               className={cn(
-                "flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors",
-                "hover:bg-muted hover:text-foreground active:scale-95",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                "flex h-7 w-8 items-center justify-center rounded-md text-muted-foreground touch-none sm:h-7 sm:w-8",
+                draggable && "cursor-grab hover:bg-muted/70 hover:text-foreground active:cursor-grabbing",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
               )}
             >
-              <X className="h-3.5 w-3.5" />
+              <GripVertical className="h-4 w-4" aria-hidden="true" />
             </button>
-          )}
-        </div>
-
-        {/* Content & Action Area */}
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={handleLinkClick}
-          aria-label={`${title} - ${ctaText}`}
-          className={cn(
-            "group block rounded-xl p-1 transition-colors hover:bg-muted/40",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          )}
-        >
-          <div className="flex items-start gap-3">
-            {/* Visual Icon Badge */}
-            {icon ? (
-              <div className="shrink-0">{icon}</div>
-            ) : (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] text-white shadow-md shadow-[#dc2743]/20">
-                <span className="text-xs font-bold">IG</span>
-              </div>
-            )}
-
-            {/* Typography */}
-            <div className="min-w-0 flex-1">
-              <h3 className="text-xs font-bold tracking-tight text-foreground line-clamp-1 group-hover:text-primary transition-colors">
-                {title}
-              </h3>
-              {description && (
-                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground line-clamp-2">
-                  {description}
-                </p>
-              )}
+            <div className="flex flex-col items-center gap-1">
+              {activeLinks.map((link) => (
+                <button
+                  key={link.id}
+                  type="button"
+                  aria-label={`${lang === "en" ? "Open social panel" : "Buka panel sosial"} (${link.platform})`}
+                  aria-expanded={isExpanded}
+                  onClick={() => setIsExpanded(true)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg p-0 text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
+                >
+                  <span
+                    className={cn(
+                      "flex h-7 w-7 items-center justify-center rounded-lg text-white shadow-md",
+                      socialLogoBackground(link.icon)
+                    )}
+                  >
+                    <SocialLogo icon={link.icon} className="h-4 w-4" />
+                  </span>
+                </button>
+              ))}
             </div>
-          </div>
-
-          {/* Bottom Action Strip */}
-          <div className="mt-2.5 flex items-center justify-between border-t border-border/50 pt-2">
-            {handle ? (
-              <span className="text-[11px] font-medium text-muted-foreground">
-                {handle}
-              </span>
-            ) : (
-              <span />
-            )}
-
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground shadow-sm",
-                "transition-all duration-150 group-hover:bg-primary/90 group-hover:gap-1.5 group-hover:shadow group-active:scale-95"
-              )}
+            <button
+              type="button"
+              aria-label={expandAriaLabel}
+              aria-expanded={isExpanded}
+              onClick={() => setIsExpanded(true)}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-foreground transition-colors hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span>{ctaText}</span>
-              <ExternalLink className="h-3 w-3" />
-            </span>
+              {dockSide === "right" ? (
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
-        </a>
+        )}
       </aside>
     </>
   );

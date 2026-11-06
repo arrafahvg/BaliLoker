@@ -3,14 +3,16 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, AlertCircle, Globe, CalendarClock, CreditCard, ArrowRight, Image as ImageIcon, Loader2, X } from "lucide-react";
+import { Check, AlertCircle, Globe, CalendarClock, CreditCard, ArrowRight, Image as ImageIcon, Loader2, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PageHeader from "@/components/layout/page-header";
+import type { FloatingSocialLink } from "@/lib/floating-social-links";
 import { updateSettingsAction, type SettingsResult } from "../actions";
+import SocialLinksEditor from "./SocialLinksEditor";
 
 interface CurrentSettings {
   siteName: string;
@@ -21,6 +23,7 @@ interface CurrentSettings {
   contactAddress: string;
   contactWhatsapp: string;
   contactInstagram: string;
+  floatingSocialLinks: FloatingSocialLink[];
   jobArchiveAfterDays: unknown;
   paymentExpiryHours: unknown;
   postingMaxActivePerCompany: unknown;
@@ -209,7 +212,7 @@ export default function SettingsForm({
     }
   };
 
-  const submitSection = (section: "general" | "branding" | "lifecycle") => (e: React.FormEvent<HTMLFormElement>) => {
+  const submitSection = (section: "general" | "branding" | "lifecycle" | "social") => (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     fd.append("section", section);
@@ -301,6 +304,23 @@ export default function SettingsForm({
               </p>
               {saveButton()}
             </div>
+          </form>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Share2 className="h-4 w-4 text-primary" /> Floating Social Panel
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={submitSection("social")} className="space-y-5">
+            <p className="text-sm text-muted-foreground">
+              Manage the links shown in the docked panel. Logos for all enabled links appear on the
+              collapsed tab. Text can be customized separately for Indonesian and English.
+            </p>
+            <SocialLinksEditor initialLinks={current.floatingSocialLinks} />
+            <div className="flex justify-end">{saveButton()}</div>
           </form>
         </CardContent>
       </Card>

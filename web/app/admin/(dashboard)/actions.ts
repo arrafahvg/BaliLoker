@@ -21,6 +21,7 @@ import { sendJobRejectedEmail, sendJobChangesRequestedEmail } from "@/lib/email/
 import { revalidatePath } from "next/cache";
 import { generateEventSlug } from "@/lib/repositories/events";
 import type { EventStatus, EventPriceType } from "@/types/database";
+import { SOCIAL_LINK_ICONS, type FloatingSocialLink } from "@/lib/floating-social-links";
 
 export type ModerationResult = { error?: string; success?: string };
 export type JobManagementResult = { error?: string; success?: string };
@@ -2547,6 +2548,77 @@ export async function updateSettingsAction(_: SettingsResult, formData: FormData
       const err = await upsertAndAudit("system_settings", key, n, "SYSTEM_SETTING_UPDATE");
       if (err) return { error: `Failed to save ${label}: ${err}` };
     }
+  } else if (section === "social") {
+    const raw = String(formData.get("floating_social_links") ?? "");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { error: "Social links must be valid JSON. Please review the entries and try again." };
+    }
+    if (!Array.isArray(parsed) || parsed.length > 8) {
+      return { error: "Add no more than 8 social links." };
+    }
+
+    const textFields: [Exclude<keyof FloatingSocialLink, "icon" | "enabled">, number][] = [
+      ["id", 80],
+      ["platform", 40],
+      ["href", 2048],
+      ["badgeText", 40],
+      ["handle", 100],
+      ["titleId", 120],
+      ["titleEn", 120],
+      ["descriptionId", 500],
+      ["descriptionEn", 500],
+      ["ctaId", 40],
+      ["ctaEn", 40],
+    ];
+    const socialLinks: FloatingSocialLink[] = [];
+    const ids = new Set<string>();
+    for (const [index, item] of parsed.entries()) {
+      if (typeof item !== "object" || item === null || Array.isArray(item)) {
+        return { error: `Social link ${index + 1} is invalid.` };
+      }
+      const record = item as Record<string, unknown>;
+      if (typeof record.icon !== "string" || !SOCIAL_LINK_ICONS.includes(record.icon as FloatingSocialLink["icon"])) {
+        return { error: `Choose a supported logo icon for social link ${index + 1}.` };
+      }
+      if (typeof record.enabled !== "boolean") {
+        return { error: `Set whether social link ${index + 1} should be shown.` };
+      }
+      const link = {} as FloatingSocialLink;
+      for (const [key, maxLength] of textFields) {
+        const value = record[key];
+        if (typeof value !== "string" || value.length > maxLength) {
+          return { error: `Check the text fields for social link ${index + 1}.` };
+        }
+        link[key] = value.trim();
+      }
+      if (!link.id || ids.has(link.id)) {
+        return { error: `Each social link must have a unique identifier (link ${index + 1}).` };
+      }
+      ids.add(link.id);
+      link.icon = record.icon as FloatingSocialLink["icon"];
+      link.enabled = record.enabled;
+      if (link.enabled) {
+        if (!link.href) return { error: `Add a destination URL for enabled social link ${index + 1}.` };
+        try {
+          const url = new URL(link.href);
+          if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Unsupported protocol");
+        } catch {
+          return { error: `Social link ${index + 1} must use a valid http(s) URL.` };
+        }
+      }
+      socialLinks.push(link);
+    }
+
+    const err = await upsertAndAudit(
+      "cms_settings",
+      "floating_social_links",
+      socialLinks,
+      "CMS_SETTING_UPDATE"
+    );
+    if (err) return { error: `Failed to save floating social links: ${err}` };
   } else {
     return { error: "Unknown settings section." };
   }
@@ -3238,4 +3310,3 @@ export async function toggleEventStatusAction(
 
   return { success: `Status acara diubah menjadi ${newStatus}.` };
 }
-

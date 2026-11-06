@@ -13,7 +13,7 @@
 
 ## On staging — PENDING production promotion
 
-*(empty — the moderation-queue release (`7a80906`, follow-up `de06215`) was promoted to production on 2026-10-22: merged into `main` as `e370b7e`, production deploy `6f1f3a0e`.)*
+*(empty — social panel release through staging commit `655d39d` promoted to `main` on 2026-11-06; no database changes.)*
 
 > ✅ Migration `web/supabase/migrations/023_events.sql` applied on **both** Supabase projects
 > (read-only probes 2026-09-21: staging `zkmlflyxgrvplvfqwvpp` = table + 1 test row,

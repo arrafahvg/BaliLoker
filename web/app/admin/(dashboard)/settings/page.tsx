@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import AdminDashboardLayout from "../admin-shell";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin-auth";
+import {
+  DEFAULT_FLOATING_SOCIAL_LINKS,
+  parseFloatingSocialLinks,
+} from "@/lib/floating-social-links";
 import SettingsForm from "./SettingsForm";
 
 export const metadata: Metadata = {
@@ -47,6 +51,9 @@ export default async function SettingsPage() {
     contactAddress: String(readSetting(cms, "contact_address", "")),
     contactWhatsapp: String(readSetting(cms, "contact_whatsapp", "")),
     contactInstagram: String(readSetting(cms, "contact_instagram", "")),
+    floatingSocialLinks: parseFloatingSocialLinks(
+      readSetting(cms, "floating_social_links", DEFAULT_FLOATING_SOCIAL_LINKS)
+    ),
     jobArchiveAfterDays: readSetting(sys, "job_archive_after_days", 180),
     paymentExpiryHours: readSetting(sys, "payment_expiry_hours", 24),
     postingMaxActivePerCompany: readSetting(sys, "posting_max_active_per_company", 50),

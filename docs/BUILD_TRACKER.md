@@ -1,5 +1,21 @@
 # BaliKerja Build Tracker
 
+- **Admin-configurable social links in dockable panel (2026-11-06)** - status: **DONE**.
+
+  **Objective** - Keep the collapsed panel logo-only with a logo for every enabled social link, an always-visible chevron whose circular background appears only on hover/focus, and a translucent collapsed surface. Support docking at either screen edge and a lightly glassy mobile appearance, while preserving desktop styling. Let admins manage multiple external social/contact links and their bilingual card content.
+
+  **Implementation** - Added a bounded `floating_social_links` JSONB CMS setting with an admin editor for up to 8 ordered, enabled/disabled links. Platform icon, destination URL, badge, handle, Indonesian/English titles, descriptions, and button labels are editable. Added BaliKerja's Facebook page as a preconfigured CTA beside Instagram. The collapsed tab now shows a compact, clickable logo for every enabled link; its width is 56px on desktop, with a 176px minimum height (down from 72px by 220px), and the collapsed surface uses 40% card opacity. The panel can dock to either screen edge by dragging horizontally from its handle, while vertical movement remains clamped below the header and above the mobile navigation. The selected side is persisted with the top position and existing v2 positions migrate to the right edge. On mobile, the collapsed state uses a low-blur glass surface (35% opacity); the expanded state returns to the normal 95% card opacity with the existing smooth background-color transition. Desktop styling is unchanged. The public panel renders links from the existing combined cached layout settings; no extra worker reads, migration, polling, or background script was added.
+
+  **Validation** - Updated floating-panel acceptance checks, changed-file ESLint, and `npx tsc --noEmit` passed. The expanded panel uses `bg-card/95` on mobile and desktop; only the collapsed mobile state uses `bg-card/35` and low blur. A 300ms ease-out background-color transition animates the state change. Acceptance checks cover the expanded opacity and transition, collapsed glass style, left/right docking, v2 position compatibility, and keyboard side selection. No database writes or deployment.
+
+- **Dockable, collapsible Instagram side panel (2026-11-06)** - status: **DONE**.
+
+  **Objective** - Replace the freely movable Instagram card with an edge-anchored panel that has collapsed-tab and expanded-card states, stays below the navigation, and moves only along the right edge.
+
+  **Implementation** - Reworked `web/components/ui/floating-cta.tsx` to dock at `right: 0`, drag by Y only, clamp against the measured header and viewport/mobile navigation, persist only a versioned vertical position, and provide keyboard-accessible expand/collapse and drag controls. The mobile tab is 56px wide and 168px tall minimum; the expanded mobile card is capped at 320px with compact spacing and icon. Updated the Instagram wrapper and bilingual labels; revised the focused verification script.
+
+  **Validation** - Panel acceptance checks, changed-file ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. Browser-tested a local preview using only the staging Supabase anon key: mobile collapsed tab measured 56x169px and expanded card 320x151px, both right-docked; desktop widths remained 72px and 410px. Previously verified expand/collapse, header clamping, vertical dragging, and mobile bottom clearance. The build reported pre-existing unused-variable warnings in unrelated job/post-job components. No deployment or database writes were made during testing.
+
 - **Count multi-area branches correctly on `/jobs` cards (2026-11-05)** - status: **IN PROGRESS** (code pushed to staging; staging database migration and live verification pending).
 
   **Objective** - Show the number of additional selected locations based on submitted branches, not unique regency IDs. Multiple areas within the same regency are separate locations.
