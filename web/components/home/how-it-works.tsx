@@ -39,9 +39,9 @@ export default function HowItWorksSection() {
   ];
 
   return (
-    <section className="container-page relative isolate overflow-hidden py-10 sm:py-14">
+    <section className="relative isolate overflow-hidden bg-gradient-to-b from-background via-[#F4FBF7]/30 to-background">
       <PenjorVector />
-      <div className="relative z-10">
+      <div className="container-page relative z-10 py-10 sm:py-14">
         <div className="text-center">
           <h2 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">{t("howitworks_title")}</h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">{t("howitworks_sub")}</p>

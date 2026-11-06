@@ -41,7 +41,7 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
   };
 
   return (
-    <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#F4FBF7]/60 via-white to-white">
+    <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#F4FBF7]/65 via-white to-[#F4FBF7]/65">
       <CandiBentarVector />
       <RiceTerraceVector />
       <div className="container-page relative z-10 pb-10 pt-12 sm:pb-14 sm:pt-16">

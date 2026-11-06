@@ -8,6 +8,14 @@
 
   **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports existing unused-variable warnings in unrelated job/post-job components. No Kawung identifiers or artwork are present.
 
+- **Smoothing vector section transitions (2026-11-06)** - status: **DONE**.
+
+  **Objective** - Blend the vector-bearing homepage sections into adjacent content more smoothly and reduce the vector strength slightly without adding the Kawung artwork.
+
+  **Implementation** - Matched hero/featured background gradient endpoints, removed the boxed featured-section treatment, softened the How It Works and footer backgrounds, and added feathered masks to vector edges. Reduced vector opacity slightly.
+
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed; the build retains only existing warnings in unrelated job/post-job components. Browser-checked at 390px, 768px, and 1280px: no horizontal overflow, vectors hidden on mobile, and the section backgrounds blend continuously.
+
 - **Admin-configurable social links in dockable panel (2026-11-06)** - status: **DONE**.
 
   **Objective** - Keep the collapsed panel logo-only with a logo for every enabled social link, an always-visible chevron whose circular background appears only on hover/focus, and a translucent collapsed surface. Support docking at either screen edge and a lightly glassy mobile appearance, while preserving desktop styling. Let admins manage multiple external social/contact links and their bilingual card content.

@@ -19,10 +19,8 @@ export default function FeaturedJobs({ jobs }: { jobs: Job[] }) {
   if (featured.length === 0) return null;
 
   return (
-    <section className="container-page py-10 sm:py-14">
-      {/* Soft mint accent container so "Lowongan Unggulan" stands out from the
-          plain job grid below (Task 2B). */}
-      <div className="relative isolate overflow-hidden rounded-3xl bg-[#F4FBF7] px-4 py-8 ring-1 ring-emerald-500/10 sm:px-8 lg:py-12">
+    <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#F4FBF7]/65 via-[#F4FBF7]/35 to-background py-10 sm:py-14">
+      <div className="container-page relative isolate">
         <PuraMeruVector />
         <div className="relative z-10">
           <div className="flex items-end justify-between">

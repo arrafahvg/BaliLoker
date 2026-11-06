@@ -1,6 +1,6 @@
 export function CandiBentarVector() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 z-0 hidden h-[300px] w-80 md:block lg:h-[360px] lg:w-[420px]">
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 z-0 hidden h-[300px] w-80 md:block lg:h-[360px] lg:w-[420px]" style={{ maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)" }}>
       <svg viewBox="0 0 420 360" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMinYMax meet">
         <defs>
           <linearGradient id="cb-stone" x1="0" y1="0" x2="1" y2="1">
@@ -22,7 +22,7 @@ export function CandiBentarVector() {
             <circle cx="58" cy="299" r="4" fill="#C6A15B" opacity=".9" />
           </g>
         </defs>
-        <g opacity=".30">
+        <g opacity=".28">
           <path d="M0 350H420" stroke="#047857" strokeWidth="2" opacity=".65" />
           <path d="M137 350L166 310H248L278 350Z" fill="#A7C8B5" opacity=".58" />
           <path d="M170 350L187 316M245 350L228 316" stroke="#047857" strokeWidth="1.5" opacity=".65" />
@@ -63,7 +63,7 @@ export function CandiBentarVector() {
 
 export function RiceTerraceVector() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 z-0 hidden h-[260px] w-80 md:block lg:h-[350px] lg:w-[500px]">
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 z-0 hidden h-[260px] w-80 md:block lg:h-[350px] lg:w-[500px]" style={{ maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)" }}>
       <svg viewBox="0 0 520 360" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMaxYMax meet">
         <defs>
           <linearGradient id="rt-fade" x1="0" y1="0" x2="1" y2="0">
@@ -81,7 +81,7 @@ export function RiceTerraceVector() {
           </mask>
           <path id="rt-leaf" d="M0 0C11-13 28-14 43-2C27-6 13-4 0 0Z" />
         </defs>
-        <g mask="url(#rt-mask)">
+        <g mask="url(#rt-mask)" opacity=".95">
           <circle cx="386" cy="94" r="55" fill="#C6A15B" opacity=".10" />
           <circle cx="386" cy="94" r="38" fill="url(#rt-sun)" opacity=".68" />
           <circle cx="386" cy="94" r="48" fill="none" stroke="#C6A15B" strokeWidth="1.5" opacity=".6" />
@@ -123,7 +123,7 @@ export function RiceTerraceVector() {
 
 export function PuraMeruVector() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-8 z-0 hidden h-[300px] w-56 md:block lg:h-[370px] lg:w-[270px]">
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-8 z-0 hidden h-[300px] w-56 md:block lg:h-[370px] lg:w-[270px]" style={{ maskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, #000 82%, transparent 100%)" }}>
       <svg viewBox="0 0 300 380" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet">
         <defs>
           <linearGradient id="pm-roof" x1="0" y1="0" x2="1" y2="1">
@@ -136,7 +136,7 @@ export function PuraMeruVector() {
             <path d="M-93 10L-98 16M93 10L98 16" stroke="#C6A15B" strokeWidth="2" strokeLinecap="round" />
           </g>
         </defs>
-        <g opacity=".24">
+        <g opacity=".23">
           <path d="M150 15C140 29 143 42 150 51C157 42 160 29 150 15Z" fill="#C6A15B" />
           <circle cx="150" cy="14" r="6" fill="#047857" />
           <path d="M150 49V69" stroke="#064E3B" strokeWidth="4" />
@@ -174,7 +174,7 @@ export function PuraMeruVector() {
 
 export function PenjorVector() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 z-0 hidden h-[320px] w-56 md:block lg:h-[420px] lg:w-[290px]">
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 z-0 hidden h-[320px] w-56 md:block lg:h-[420px] lg:w-[290px]" style={{ maskImage: "linear-gradient(to bottom, transparent, #000 14%, #000 82%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 14%, #000 82%, transparent)" }}>
       <svg viewBox="0 0 320 420" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMinYMax meet">
         <defs>
           <path id="pn-leaf" d="M0 0C9-17 24-25 43-20C31-7 16-1 0 0Z" />
@@ -184,7 +184,7 @@ export function PenjorVector() {
             <circle cy="20" r="3" fill="#C6A15B" />
           </g>
         </defs>
-        <g opacity=".22">
+        <g opacity=".21">
           <path d="M4 420C20 286 42 157 110 77Q133 49 157 74Q170 90 169 123" fill="none" stroke="#A7C8B5" strokeWidth="7" strokeLinecap="round" />
           <path d="M112 78Q132 59 151 81" fill="none" stroke="#047857" strokeWidth="2" opacity=".7" />
           <path d="M54 420C64 300 80 185 158 83Q188 42 218 70Q235 87 231 132" fill="none" stroke="#064E3B" strokeWidth="8" strokeLinecap="round" />
@@ -225,7 +225,7 @@ export function PenjorVector() {
 
 export function FrangipaniVector() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 z-0 hidden h-56 w-64 md:block lg:h-[320px] lg:w-[360px]">
+    <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 z-0 hidden h-56 w-64 md:block lg:h-[320px] lg:w-[360px]" style={{ maskImage: "linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent)" }}>
       <svg viewBox="0 0 360 320" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMaxYMin meet">
         <defs>
           <linearGradient id="fp-petal-fill" x1="0" y1="0" x2="1" y2="1">
@@ -246,7 +246,7 @@ export function FrangipaniVector() {
             <circle r="2.4" fill="#064E3B" opacity=".8" />
           </g>
         </defs>
-        <g opacity=".20">
+        <g opacity=".19">
           <path d="M370 -10C324 43 283 80 250 114C211 154 171 181 139 219C119 242 91 272 64 315" fill="none" stroke="#064E3B" strokeWidth="8" strokeLinecap="round" />
           <path d="M365 -5C321 48 282 84 246 120C209 157 170 190 134 226" fill="none" stroke="#A7C8B5" strokeWidth="2.3" strokeLinecap="round" />
           <path d="M283 83C303 55 319 30 329 4M231 137C202 109 178 88 151 71M177 184C193 211 211 237 239 252M120 244C93 226 69 214 42 210" fill="none" stroke="#047857" strokeWidth="3.5" strokeLinecap="round" />
