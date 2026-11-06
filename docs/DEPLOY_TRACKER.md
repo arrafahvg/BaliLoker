@@ -13,6 +13,8 @@
 
 ## On staging — PENDING production promotion
 
+- **2026-11-06 — `ac152ca` — PENDING**: Add admin-configurable social CTAs, preconfigure BaliKerja's Facebook page, prefer the Facebook logo on the collapsed widget, and keep the collapsed panel translucent. Verified with acceptance checks, ESLint, TypeScript, production build, and a staging-backed local browser preview. No database changes.
+
 - **2026-11-06 — `ddb3abf` — PENDING**: Dockable Instagram side panel with right-edge-only vertical dragging, header and viewport bounds, collapsed/expanded states, and compact mobile sizing. Verified with widget acceptance checks, ESLint, TypeScript, production build, and a staging-backed local browser preview. No database changes.
 
 > ✅ Migration `web/supabase/migrations/023_events.sql` applied on **both** Supabase projects
