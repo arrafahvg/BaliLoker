@@ -7,6 +7,7 @@ import BrowseByCategory from "@/components/home/BrowseByCategory";
 import EmployerCTA from "@/components/home/EmployerCTA";
 import TrustSection from "@/components/home/TrustSection";
 import HowItWorks from "@/components/home/HowItWorks";
+import InstagramCTA from "@/components/home/InstagramCTA";
 
 export default function Home() {
   return (
@@ -19,6 +20,7 @@ export default function Home() {
       <HowItWorks />
       <EmployerCTA />
       <TrustSection />
+      <InstagramCTA />
     </>
   );
 }

@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Instagram CTA side widget, homepage-only (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Add an edge-anchored, collapsible Instagram/Facebook CTA widget that appears only on the main (`/`) page, with a collapsed 56px tab and an expandable panel; collapsing automatically when the user clicks/taps outside while expanded.
+
+  **Implementation** - Added `src/components/home/InstagramCTA.jsx` using the specified markup (`#balikerja-instagram-cta`, `role="complementary"`, right-anchored, `w-[56px]` collapsed / `w-[260px]` expanded, chevron toggle, drag handle, social icons/links). The chevron toggles expand/collapse and flips direction; a document-level `mousedown`/`touchstart` listener collapses the panel when clicking outside the widget while expanded. Wired `<InstagramCTA />` into `src/pages/Home.jsx` only, so it does not render on other routes.
+
+  **Validation** - Focused ESLint on the changed files passes with no errors; `npx tsc --noEmit` reports no errors in the changed files (remaining errors are pre-existing in unrelated files). Widget renders only on the Home route.
+
 - **Opaque homepage CV callout (2026-11-06, staging)** - status: **DONE**.
 
   **Objective** - Make the homepage CV callout background fully opaque while retaining its responsive layout and visual styling.
