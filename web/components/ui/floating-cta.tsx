@@ -25,12 +25,16 @@ export interface FloatingCTAProps {
   dragHandleAriaLabel?: string;
   expandAriaLabel?: string;
   dragAnnouncement?: string;
+  dockAnnouncement?: string;
   className?: string;
 }
 
+type DockSide = "left" | "right";
+
 interface StoredPanelPosition {
   top: number;
-  version: 2;
+  side: DockSide;
+  version: 3;
 }
 
 const DEFAULT_STORAGE_KEY = "balikerja:floating-instagram-cta:panel-position";
@@ -94,16 +98,20 @@ export function FloatingCTA({
   dragHandleAriaLabel = "Drag vertically to move widget",
   expandAriaLabel = "Expand Instagram widget",
   dragAnnouncement = "Widget moved to {position} pixels from the top",
+  dockAnnouncement = "Widget docked to the {side} edge",
   className,
 }: FloatingCTAProps) {
   const activeLinks = socialLinks.filter((link) => link.enabled && link.href);
   const [isExpanded, setIsExpanded] = React.useState(false);
   const [isDragging, setIsDragging] = React.useState(false);
   const [top, setTop] = React.useState(FALLBACK_HEADER_HEIGHT + HEADER_CLEARANCE);
+  const [dockSide, setDockSide] = React.useState<DockSide>("right");
   const [maxHeight, setMaxHeight] = React.useState<number>();
   const [announcement, setAnnouncement] = React.useState("");
   const widgetRef = React.useRef<HTMLElement>(null);
   const currentTopRef = React.useRef(top);
+  const dockSideRef = React.useRef<DockSide>("right");
+  const startPointerXRef = React.useRef(0);
   const startPointerYRef = React.useRef(0);
   const startTopRef = React.useRef(top);
   const isDraggingRef = React.useRef(false);
@@ -132,11 +140,11 @@ export function FloatingCTA({
     [getBounds]
   );
 
-  const persistTop = React.useCallback(
-    (value: number) => {
+  const savePosition = React.useCallback(
+    (value: number, side = dockSideRef.current) => {
       if (!persistPosition) return;
       try {
-        const payload: StoredPanelPosition = { top: value, version: 2 };
+        const payload: StoredPanelPosition = { top: value, side, version: 3 };
         window.localStorage.setItem(storageKey, JSON.stringify(payload));
       } catch {
         // Storage may be unavailable in private browsing or restricted contexts.
@@ -144,6 +152,11 @@ export function FloatingCTA({
     },
     [persistPosition, storageKey]
   );
+
+  const setDockSideValue = React.useCallback((side: DockSide) => {
+    dockSideRef.current = side;
+    setDockSide(side);
+  }, []);
 
   const setClampedTop = React.useCallback(
     (value: number) => {
@@ -161,12 +174,24 @@ export function FloatingCTA({
       setMaxHeight(availableHeight);
 
       let nextTop = currentTopRef.current;
+      let nextSide: DockSide = "right";
       try {
         const storedValue = window.localStorage.getItem(storageKey);
         if (storedValue) {
-          const parsed = JSON.parse(storedValue) as Partial<StoredPanelPosition>;
-          if (parsed.version === 2 && typeof parsed.top === "number" && Number.isFinite(parsed.top)) {
+          const parsed = JSON.parse(storedValue) as {
+            top?: unknown;
+            side?: unknown;
+            version?: unknown;
+          };
+          if (
+            (parsed.version === 2 || parsed.version === 3) &&
+            typeof parsed.top === "number" &&
+            Number.isFinite(parsed.top)
+          ) {
             nextTop = parsed.top;
+            if (parsed.version === 3 && (parsed.side === "left" || parsed.side === "right")) {
+              nextSide = parsed.side;
+            }
           } else {
             nextTop = minTop;
           }
@@ -174,6 +199,8 @@ export function FloatingCTA({
       } catch {
         nextTop = minTop;
       }
+      dockSideRef.current = nextSide;
+      setDockSide(nextSide);
       setClampedTop(nextTop);
     };
 
@@ -201,28 +228,40 @@ export function FloatingCTA({
     const resizeObserver = new ResizeObserver(() => {
       const nextTop = setClampedTop(currentTopRef.current);
       setMaxHeight(getBounds().availableHeight);
-      persistTop(nextTop);
+      savePosition(nextTop);
     });
     resizeObserver.observe(widget);
     return () => resizeObserver.disconnect();
-  }, [getBounds, isExpanded, persistTop, setClampedTop]);
+  }, [getBounds, isExpanded, savePosition, setClampedTop]);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (!draggable || (event.button !== 0 && event.pointerType === "mouse")) return;
 
     const dragHandle = event.currentTarget;
+    startPointerXRef.current = event.clientX;
     startPointerYRef.current = event.clientY;
     startTopRef.current = currentTopRef.current;
     isDraggingRef.current = false;
+    let didChangeSide = false;
     dragHandle.setPointerCapture(event.pointerId);
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
+      const deltaX = moveEvent.clientX - startPointerXRef.current;
       const deltaY = moveEvent.clientY - startPointerYRef.current;
-      if (!isDraggingRef.current && Math.abs(deltaY) > 5) {
+      if (!isDraggingRef.current && (Math.abs(deltaX) > 5 || Math.abs(deltaY) > 5)) {
         isDraggingRef.current = true;
         setIsDragging(true);
       }
-      if (isDraggingRef.current) setClampedTop(startTopRef.current + deltaY);
+      if (isDraggingRef.current) {
+        setClampedTop(startTopRef.current + deltaY);
+        if (!didChangeSide && Math.abs(deltaX) >= 48 && Math.abs(deltaX) > Math.abs(deltaY) * 1.25) {
+          const nextSide: DockSide = deltaX < 0 ? "left" : "right";
+          if (nextSide !== dockSideRef.current) {
+            setDockSideValue(nextSide);
+            didChangeSide = true;
+          }
+        }
+      }
     };
 
     const handlePointerUp = (upEvent: PointerEvent) => {
@@ -234,8 +273,12 @@ export function FloatingCTA({
         const nextTop = currentTopRef.current;
         setIsDragging(false);
         isDraggingRef.current = false;
-        persistTop(nextTop);
-        setAnnouncement(dragAnnouncement.replace("{position}", String(Math.round(nextTop))));
+        savePosition(nextTop);
+        setAnnouncement(
+          didChangeSide
+            ? dockAnnouncement.replace("{side}", dockSideRef.current)
+            : dragAnnouncement.replace("{position}", String(Math.round(nextTop)))
+        );
       }
 
       if (dragHandle.hasPointerCapture(upEvent.pointerId)) {
@@ -250,10 +293,18 @@ export function FloatingCTA({
 
   const handleDragKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     const delta = event.key === "ArrowUp" ? -24 : event.key === "ArrowDown" ? 24 : 0;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const nextSide: DockSide = event.key === "ArrowLeft" ? "left" : "right";
+      setDockSideValue(nextSide);
+      savePosition(currentTopRef.current, nextSide);
+      setAnnouncement(dockAnnouncement.replace("{side}", nextSide));
+      return;
+    }
     if (delta === 0) return;
     event.preventDefault();
     const nextTop = setClampedTop(currentTopRef.current + delta);
-    persistTop(nextTop);
+    savePosition(nextTop);
     setAnnouncement(dragAnnouncement.replace("{position}", String(Math.round(nextTop))));
   };
 
@@ -273,12 +324,19 @@ export function FloatingCTA({
         aria-label={title}
         style={{ top, maxHeight }}
         className={cn(
-          "group fixed right-0 z-40 overflow-y-auto overscroll-contain select-none",
-          "max-w-[calc(100vw-12px)] border border-r-0 border-border/80 shadow-xl shadow-black/10 backdrop-blur-md",
-          "transition-[width,top,border-radius,box-shadow,background-color] duration-300 ease-out motion-reduce:transition-none",
+          "group fixed z-40 overflow-y-auto overscroll-contain select-none",
+          "max-w-[calc(100vw-12px)] border border-border/80 shadow-xl shadow-black/10 backdrop-blur-md max-md:backdrop-blur-[2px]",
+          dockSide === "right" ? "right-0 border-r-0" : "left-0 border-l-0",
+          "transition-[width,top,left,right,border-radius,box-shadow,background-color] duration-300 ease-out motion-reduce:transition-none",
           isExpanded
-            ? "w-[min(320px,calc(100vw-40px))] sm:w-[min(410px,calc(100vw-12px))] rounded-l-2xl bg-card/95"
-            : "w-[56px] rounded-l-2xl bg-card/40",
+            ? cn(
+                "w-[min(320px,calc(100vw-40px))] sm:w-[min(410px,calc(100vw-12px))] bg-card/95 max-md:bg-card/55",
+                dockSide === "right" ? "rounded-l-2xl" : "rounded-r-2xl"
+              )
+            : cn(
+                "w-[56px] bg-card/40 max-md:bg-card/35",
+                dockSide === "right" ? "rounded-l-2xl" : "rounded-r-2xl"
+              ),
           isDragging && "cursor-grabbing shadow-2xl shadow-black/20 ring-2 ring-primary/40",
           className
         )}
@@ -312,7 +370,11 @@ export function FloatingCTA({
                 onClick={() => setIsExpanded(false)}
                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8"
               >
-                <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                {dockSide === "right" ? (
+                  <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                ) : (
+                  <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                )}
               </button>
             </div>
 
@@ -412,7 +474,11 @@ export function FloatingCTA({
               onClick={() => setIsExpanded(true)}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-foreground transition-colors hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              {dockSide === "right" ? (
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              )}
             </button>
           </div>
         )}

@@ -40,6 +40,7 @@ export function FloatingInstagramCTA({
       dragHandleAriaLabel={t("instagram_cta_drag_hint")}
       expandAriaLabel={t("instagram_cta_expand")}
       dragAnnouncement={t("instagram_cta_docked_announcement")}
+      dockAnnouncement={t("instagram_cta_side_announcement")}
       className={className}
     />
   );

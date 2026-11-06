@@ -34,17 +34,16 @@ function clampPanelTop(requestedTop, viewportHeight, widgetHeight, headerBottom,
 
 console.log("=== Testing Dockable Floating CTA ===");
 
-// Dragging cannot move above the page navigation, and horizontal input is ignored.
+// Vertical dragging stays within navigation and viewport bounds.
 assert.equal(clampPanelTop(-100, 800, 200, 64, 16), 72);
 assert.equal(clampPanelTop(80, 800, 200, 96, 16), 104);
 assert.equal(clampPanelTop(1000, 800, 200, 64, 16), 584);
 assert.equal(clampPanelTop(1000, 667, 220, 64, 80), 367);
 console.log("✔ Panel top stays within header and viewport bounds.");
 
-assert.ok(source.includes('"group fixed right-0'));
+assert.ok(source.includes('"group fixed z-40'));
 assert.ok(!source.includes("translate3d("));
-assert.ok(!source.includes("clientX"));
-assert.ok(source.includes('transition-[width,top,border-radius,box-shadow,background-color]'));
+assert.ok(source.includes('transition-[width,top,left,right,border-radius,box-shadow,background-color]'));
 assert.ok(source.includes('touch-none'));
 assert.ok(source.includes('window.innerWidth < 768 ? MOBILE_BOTTOM_CLEARANCE'));
 assert.ok(source.includes('document.querySelector("header")'));
@@ -60,13 +59,19 @@ assert.ok(source.includes("activeLinks.map((link) => ("));
 assert.ok(source.includes("SocialLogo icon={link.icon"));
 assert.ok(source.includes("socialLogoBackground(link.icon)"));
 assert.ok(!source.includes("Bali Kerja</span>"));
-assert.ok(source.includes("rounded-l-2xl bg-card/40"));
-assert.ok(source.includes("rounded-l-2xl bg-card/95"));
-assert.ok(source.includes('"w-[56px] rounded-l-2xl bg-card/40"'));
+assert.ok(source.includes('"rounded-l-2xl" : "rounded-r-2xl"'));
+assert.ok(source.includes("bg-card/95 max-md:bg-card/55"));
+assert.ok(source.includes('"w-[56px] bg-card/40 max-md:bg-card/35"'));
+assert.ok(source.includes("max-md:backdrop-blur-[2px]"));
+assert.ok(source.includes('dockSide === "right" ? "right-0 border-r-0" : "left-0 border-l-0"'));
+assert.ok(source.includes("Math.abs(deltaX) >= 48"));
+assert.ok(source.includes("deltaX < 0 ? \"left\" : \"right\""));
+assert.ok(source.includes("parsed.version === 2 || parsed.version === 3"));
+assert.ok(source.includes("version: 3"));
+assert.ok(source.includes('event.key === "ArrowLeft" || event.key === "ArrowRight"'));
 assert.ok(source.includes("min-h-[168px]"));
 assert.ok(source.includes("sm:min-h-[176px]"));
 assert.ok(!source.includes("min-[640px]:w-[72px]"));
-assert.ok(source.includes("version: 2"));
 console.log("✔ Panel is right-anchored, Y-only draggable, responsive, and collapsible.");
 
 assert.ok(source.includes("min-h-[168px]"));
@@ -85,6 +90,7 @@ assert.ok(instagram.includes('t("instagram_cta_expand")'));
 assert.ok(instagram.includes('t("instagram_cta_collapse")'));
 assert.ok(translations.includes('instagram_cta_expand: "Buka panel Instagram"'));
 assert.ok(translations.includes('instagram_cta_expand: "Expand Instagram panel"'));
+assert.ok(translations.includes('instagram_cta_side_announcement: "Widget moved to the {side} side"'));
 assert.ok(providers.includes("<FloatingInstagramCTA settings={settings} />"));
 assert.ok(socialConfig.includes("DEFAULT_FLOATING_SOCIAL_LINKS"));
 assert.ok(socialConfig.includes("titleId:"));
