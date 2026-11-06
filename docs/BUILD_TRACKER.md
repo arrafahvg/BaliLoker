@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Homepage-only social panel with outside-click collapse (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Show the floating social widget only on the homepage and collapse it when the user clicks or taps outside the expanded panel.
+
+  **Implementation** - Limited the widget render to the `/` route. While expanded, the panel listens for document pointer-down events and collapses only when the target is outside the panel; the listener is removed on collapse/unmount. No unrelated routes or panel behavior changed.
+
+  **Validation** - Floating-panel acceptance checks, changed-file ESLint, and `npx tsc --noEmit` passed. No database changes.
+
 - **Opaque homepage CV callout (2026-11-06, staging)** - status: **DONE**.
 
   **Objective** - Make the homepage CV callout background fully opaque while retaining its responsive layout and visual styling.

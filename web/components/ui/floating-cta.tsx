@@ -234,6 +234,19 @@ export function FloatingCTA({
     return () => resizeObserver.disconnect();
   }, [getBounds, isExpanded, savePosition, setClampedTop]);
 
+  React.useEffect(() => {
+    if (!isExpanded) return;
+
+    const collapseOnOutsidePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !widgetRef.current?.contains(event.target)) {
+        setIsExpanded(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", collapseOnOutsidePointerDown);
+    return () => document.removeEventListener("pointerdown", collapseOnOutsidePointerDown);
+  }, [isExpanded]);
+
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (!draggable || (event.button !== 0 && event.pointerType === "mouse")) return;
 
