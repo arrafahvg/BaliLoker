@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Opaque homepage CV callout (2026-11-06, staging)** - status: **DONE**.
+
+  **Objective** - Make the homepage CV callout background fully opaque while retaining its responsive layout and visual styling.
+
+  **Implementation** - Replaced the translucent primary/accent gradient stops with fully opaque pale green and sand colors.
+
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports only pre-existing unused-variable warnings in unrelated job/post-job components. The gradient stops are fully opaque.
+
 - **Responsive Balinese homepage illustrations without Kawung (2026-11-06, staging)** - status: **DONE**.
 
   **Objective** - Retain the responsive enhanced Balinese vector illustrations while excluding the Kawung batik fade; preserve the readable homepage editorial accent.

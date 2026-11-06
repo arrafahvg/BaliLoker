@@ -107,7 +107,7 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
 
         {/* CV Call To Action Banner */}
         <div className="mx-auto mt-6 max-w-3xl">
-          <div className="group relative overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/[0.08] via-accent/[0.08] to-primary/[0.03] p-3.5 sm:px-5 sm:py-4 shadow-sm transition-all hover:border-primary/40 hover:shadow-md">
+          <div className="group relative overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-r from-[#EAF5F0] via-[#F8F5E9] to-[#EAF5F0] p-3.5 shadow-sm transition-all hover:border-primary/40 hover:shadow-md sm:px-5 sm:py-4">
             <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20">
