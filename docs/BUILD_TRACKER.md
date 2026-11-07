@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Apply Balinese vector v2 designs (2026-11-07, staging)** - status: **DONE**.
+
+  **Objective** - Replace each currently displayed homepage Balinese illustration with its corresponding SVG from `Balinese vectors v2.html`, without adding the optional Kawung band.
+
+  **Implementation** - Replaced the gate, rice terraces, Pura Meru, penjor, and frangipani SVG markup with the attached v2 designs. Preserved the current top-level opacity values (0.24, 0.22, 0.23, 0.21, and 0.19), blur, masks, wrapper dimensions, responsive visibility, and section placements; applied the v2 frangipani rotation. The Kawung SVG is excluded.
+
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports pre-existing unused-variable warnings in unrelated job/post-job components. Browser-checked at 390px, 768px, and 1280px: no horizontal overflow, vectors hidden on mobile and visible at `md`, with opacity, blur, and masks intact. Confirmed the rendered page includes all five v2 vectors and no Kawung SVG.
+
 - **Keep social panel in place while mobile navigation is open (2026-11-07, staging)** - status: **IN PROGRESS**.
 
   **Objective** - Prevent an expanded mobile navigation from pushing the floating social panel out of its current position; allow the panel to overlap the open menu.
