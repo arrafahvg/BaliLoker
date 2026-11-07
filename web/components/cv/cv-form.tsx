@@ -375,7 +375,7 @@ function EducationForm({ data, onChange }: { data: CvData; onChange: (n: CvData)
         <div key={row.id} className="rounded-2xl border border-border bg-card p-4">
           <div className="mb-3 flex items-start justify-between gap-2">
             <p className="text-sm font-semibold text-foreground">
-              {t("cv_edu_degree")} #{index + 1}
+              {t("cv_edu_school")} #{index + 1}
             </p>
             <RowToolbar
               index={index}
@@ -385,14 +385,6 @@ function EducationForm({ data, onChange }: { data: CvData; onChange: (n: CvData)
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("cv_edu_degree")}>
-              <Input
-                value={row.degree}
-                maxLength={CV_LIMITS.degree}
-                onChange={(e) => patchRow(row.id, { degree: e.target.value })}
-                placeholder="SMK Perhotelan"
-              />
-            </Field>
             <Field label={t("cv_edu_school")}>
               <Input
                 value={row.school}
