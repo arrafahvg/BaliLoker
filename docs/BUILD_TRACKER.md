@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Polish homepage card transparency and footer frangipani placement (2026-11-07, staging and main)** - status: **DONE**.
+
+  **Objective** - Make the “Cara Kerja BaliKerja” cards subtly translucent like job cards and restore the footer frangipani to its original orientation with clearance from the viewport edge.
+
+  **Implementation** - Matched the How It Works cards to the job-card `bg-card/85` surface with `backdrop-blur-sm`. Removed the frangipani’s 180-degree rotation and inset its wrapper from the right edge (24px at tablet widths, 32px at large widths), keeping its existing opacity, blur, mask, and size.
+
+  **Validation** - Changed-file ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports pre-existing unused-variable warnings in unrelated job/post-job components. Browser-checked at mobile and desktop widths: no horizontal overflow, instructional cards compute to an 85% card surface with backdrop blur, and the upright footer frangipani stays inset from the viewport edge while retaining its blur and masks. Pushed to staging and main.
+
 - **Apply Balinese vector v2 designs (2026-11-07, staging)** - status: **DONE**.
 
   **Objective** - Replace each currently displayed homepage Balinese illustration with its corresponding SVG from `Balinese vectors v2.html`, without adding the optional Kawung band.
