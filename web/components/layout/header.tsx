@@ -76,7 +76,10 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/80 backdrop-blur-md">
+    <header
+      data-mobile-menu-open={open ? "true" : "false"}
+      className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/80 backdrop-blur-md"
+    >
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 font-heading text-lg font-extrabold tracking-tight">
           {siteLogoUrl ? (

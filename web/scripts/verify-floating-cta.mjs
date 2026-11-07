@@ -9,6 +9,7 @@ const instagram = fs.readFileSync(
   path.join(root, "components/layout/floating-instagram-cta.tsx"),
   "utf8"
 );
+const header = fs.readFileSync(path.join(root, "components/layout/header.tsx"), "utf8");
 const translations = fs.readFileSync(path.join(root, "lib/i18n/translations.ts"), "utf8");
 const providers = fs.readFileSync(path.join(root, "components/providers.tsx"), "utf8");
 const socialConfig = fs.readFileSync(path.join(root, "lib/floating-social-links.ts"), "utf8");
@@ -26,8 +27,15 @@ const settingsForm = fs.readFileSync(
 );
 const settingsAction = fs.readFileSync(path.join(root, "app/admin/(dashboard)/actions.ts"), "utf8");
 
-function clampPanelTop(requestedTop, viewportHeight, widgetHeight, headerBottom, bottomClearance) {
-  const minTop = Math.max(72, headerBottom + 8);
+function clampPanelTop(
+  requestedTop,
+  viewportHeight,
+  widgetHeight,
+  headerBottom,
+  bottomClearance,
+  mobileMenuOpen = false
+) {
+  const minTop = Math.max(72, mobileMenuOpen ? 64 : headerBottom + 8);
   const maxTop = Math.max(minTop, viewportHeight - widgetHeight - bottomClearance);
   return Math.max(minTop, Math.min(maxTop, requestedTop));
 }
@@ -39,6 +47,9 @@ assert.equal(clampPanelTop(-100, 800, 200, 64, 16), 72);
 assert.equal(clampPanelTop(80, 800, 200, 96, 16), 104);
 assert.equal(clampPanelTop(1000, 800, 200, 64, 16), 584);
 assert.equal(clampPanelTop(1000, 667, 220, 64, 80), 367);
+assert.equal(clampPanelTop(250, 800, 200, 480, 80, true), 250);
+assert.equal(clampPanelTop(-100, 800, 200, 480, 80, true), 72);
+assert.equal(clampPanelTop(250, 800, 200, 480, 80), 488);
 console.log("✔ Panel top stays within header and viewport bounds.");
 
 assert.ok(source.includes('"group fixed z-40'));
@@ -48,6 +59,9 @@ assert.ok(source.includes('"transition-[width,top,left,right,border-radius,box-s
 assert.ok(source.includes('touch-none'));
 assert.ok(source.includes('window.innerWidth < 768 ? MOBILE_BOTTOM_CLEARANCE'));
 assert.ok(source.includes('document.querySelector("header")'));
+assert.ok(source.includes('header?.getAttribute("data-mobile-menu-open") === "true"'));
+assert.ok(source.includes("mobileMenuOpen ? FALLBACK_HEADER_HEIGHT : headerBottom + HEADER_CLEARANCE"));
+assert.ok(header.includes('data-mobile-menu-open={open ? "true" : "false"}'));
 assert.ok(source.includes("new ResizeObserver(syncPosition)"));
 assert.ok(source.includes("new ResizeObserver(() =>"));
 assert.ok(source.includes("aria-expanded={isExpanded}"));

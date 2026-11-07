@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Keep social panel in place while mobile navigation is open (2026-11-07, staging)** - status: **IN PROGRESS**.
+
+  **Objective** - Prevent an expanded mobile navigation from pushing the floating social panel out of its current position; allow the panel to overlap the open menu.
+
+  **Implementation** - Expose the mobile menu's open state on the header and let the panel use its normal collapsed-header safe offset while that menu is open. The existing header clearance remains active when the menu is closed and on desktop.
+
+  **Validation** - Focused panel bounds acceptance checks, changed-file ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. Tests verify the current top is preserved when the expanded mobile menu is open, while normal expanded-header bounds still apply when closed. The build reports pre-existing unused-variable warnings in unrelated job/post-job components. No database changes.
+
 - **Branded social share preview (2026-11-06, staging)** - status: **DONE**.
 
   **Objective** - Ensure links shared to WhatsApp and other social platforms show a branded preview with the BaliKerja logo.

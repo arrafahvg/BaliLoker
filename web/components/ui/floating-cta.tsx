@@ -119,9 +119,11 @@ export function FloatingCTA({
   const getBounds = React.useCallback(() => {
     const header = document.querySelector("header");
     const headerBottom = header?.getBoundingClientRect().bottom ?? FALLBACK_HEADER_HEIGHT;
+    const mobileMenuOpen =
+      window.innerWidth < 768 && header?.getAttribute("data-mobile-menu-open") === "true";
     const minTop = Math.max(
       FALLBACK_HEADER_HEIGHT + HEADER_CLEARANCE,
-      headerBottom + HEADER_CLEARANCE
+      mobileMenuOpen ? FALLBACK_HEADER_HEIGHT : headerBottom + HEADER_CLEARANCE
     );
     const bottomClearance =
       window.innerWidth < 768 ? MOBILE_BOTTOM_CLEARANCE : DESKTOP_BOTTOM_CLEARANCE;
