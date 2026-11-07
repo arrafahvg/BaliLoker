@@ -107,7 +107,7 @@ export default function PricingView({ packages }: { packages: Package[] }) {
           {/* CTA */}
           <div className="mt-10 rounded-2xl bg-accent p-8 text-center">
             <h2 className="font-heading text-xl font-bold text-foreground">{t("employer_cta_title")}</h2>
-            <p className="mt-1 max-w-xl text-sm text-muted-foreground">{t("employer_cta_desc")}</p>
+            <p className="mt-1 mx-auto max-w-xl text-center text-sm text-muted-foreground">{t("employer_cta_desc")}</p>
             <Button asChild className="mt-4 rounded-full">
               <Link href="/post-job" className="inline-flex items-center gap-1.5">
                 {t("employer_cta_btn")} <ArrowRight className="h-4 w-4" />
