@@ -49,7 +49,7 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
           <div className="mb-5 flex items-center justify-center gap-3">
             <div className="h-5 w-1 rounded-full bg-emerald-600 dark:bg-emerald-500" aria-hidden="true" />
             <span className="text-sm font-semibold tracking-wide text-slate-800">
-              Lowongan kerja di Bali
+              {t("tagline")}
             </span>
           </div>
           <h1 className="font-heading text-4xl font-extrabold leading-[1.1] tracking-tight text-foreground sm:text-5xl">
