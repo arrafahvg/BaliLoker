@@ -229,7 +229,7 @@ export function FrangipaniVector() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute right-6 top-0 z-0 hidden h-56 w-64 md:block lg:right-8 lg:h-[320px] lg:w-[360px]"
+      className="pointer-events-none absolute right-0 top-0 z-0 hidden h-56 w-64 md:block lg:h-[320px] lg:w-[360px]"
       style={{ filter: "blur(0.5px)", maskImage: "linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent)" }}
     >
       <svg viewBox="0 0 320 320" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMaxYMax meet">

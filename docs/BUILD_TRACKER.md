@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Improve penjor visibility and align footer frangipani to page edge (2026-11-07, staging and main)** - status: **DONE**.
+
+  **Objective** - Make the How It Works cards transparent enough for the penjor background to show through and remove the right-side gap beside the upright footer frangipani.
+
+  **Implementation** - Made the How It Works cards fully transparent and removed their backdrop blur so the penjor remains visible through the cards. The footer frangipani wrapper is flush to the right edge, with its upright orientation and all existing opacity, blur, mask, and sizing retained.
+
+  **Validation** - Changed-file ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports only pre-existing unused-variable warnings in unrelated job/post-job components. The production preview returned HTTP 200, and browser inspection confirmed the cards compute to a transparent background with no backdrop filter. Pushed to staging and main.
+
 - **Polish homepage card transparency and footer frangipani placement (2026-11-07, staging and main)** - status: **DONE**.
 
   **Objective** - Make the “Cara Kerja BaliKerja” cards subtly translucent like job cards and restore the footer frangipani to its original orientation with clearance from the viewport edge.
