@@ -387,10 +387,10 @@ function EducationForm({ data, onChange }: { data: CvData; onChange: (n: CvData)
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("cv_edu_school")}>
               <Input
-                value={row.school}
-                maxLength={CV_LIMITS.school}
-                onChange={(e) => patchRow(row.id, { school: e.target.value })}
-                placeholder="SMK Negeri 3 Denpasar"
+                value={row.degree}
+                maxLength={CV_LIMITS.degree}
+                onChange={(e) => patchRow(row.id, { degree: e.target.value })}
+                placeholder="SMK Perhotelan"
               />
             </Field>
             <Field label={t("cv_exp_location")}>
