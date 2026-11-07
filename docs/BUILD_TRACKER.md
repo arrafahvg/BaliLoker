@@ -8,6 +8,15 @@
 
   **Validation** - Changed-file ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. The build reports only pre-existing unused-variable warnings in unrelated job/post-job components. The production preview returned HTTP 200, and browser inspection confirmed the cards compute to a transparent background with no backdrop filter. Pushed to staging and main.
 
+- **How It Works cards subtle backdrop blur (2026-11-07, staging)** - status: **IN PROGRESS**.
+
+  **Objective** - Add a subtle backdrop blur to the transparent How It Works cards.
+
+  **Implementation** - Added `backdrop-blur-sm` to the card className in `web/components/home/how-it-works.tsx`, keeping `bg-transparent`.
+
+  **Validation** - `npm run build` in `web/` passed. Local production server started and browser opened for review.
+
+
 - **Polish homepage card transparency and footer frangipani placement (2026-11-07, staging and main)** - status: **DONE**.
 
   **Objective** - Make the “Cara Kerja BaliKerja” cards subtly translucent like job cards and restore the footer frangipani to its original orientation with clearance from the viewport edge.
