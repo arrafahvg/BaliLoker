@@ -249,7 +249,11 @@ export async function sendModerationNotificationEmail(
       .select("contact_name, area")
       .eq("job_id", jobId)
       .maybeSingle();
-    if (!submission) return { status: "SKIPPED", error: "NO_SUBMISSION" };
+    if (!submission) {
+      // No submission row → do NOT bail; fall back to the default admin
+      // address so the moderator-notify alert is never silently dropped.
+      console.warn("MODERATION_NOTIFY_NO_SUBMISSION:", { jobId });
+    }
 
     const recipients = await getModerationNotificationRecipients();
     const origin = await getSiteOrigin();
@@ -259,7 +263,7 @@ export async function sendModerationNotificationEmail(
       job_id: jobId,
       job_title: job.title,
       company_name: job.company_name || "—",
-      job_location: submission.area || "—",
+      job_location: submission?.area || "—",
       moderation_url: moderationUrl,
     };
 
