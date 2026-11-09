@@ -228,9 +228,11 @@ export async function sendModerationNotificationEmail(
       .select("value")
       .eq("key", "moderation_notification_email")
       .maybeSingle();
-    const recipient = (setting?.value as string) ?? "admin@bali-kerja.com";
+    const rawRecipient = setting?.value as string | undefined;
+    const recipient = rawRecipient && rawRecipient.trim()
+      ? rawRecipient.trim()
+      : "admin@bali-kerja.com";
 
-    // Dedupe: one moderation-notify email per job.
     const { data: existing } = await supabaseAdmin
       .from("notifications")
       .select("id, status")
@@ -246,14 +248,14 @@ export async function sendModerationNotificationEmail(
     }
 
     const origin = await getSiteOrigin();
-    if (!origin) return { status: "FAILED", error: "SITE_ORIGIN_UNRESOLVED" };
+    const moderationUrl = origin ? "" + origin + "/admin/moderation" : "";
 
     const payload: ModerationNotificationPayload = {
       job_id: jobId,
       job_title: job.title,
       company_name: job.company_name || "—",
       job_location: submission.area || "—",
-      moderation_url: `${origin}/admin/moderation`,
+      moderation_url: moderationUrl,
     };
 
     let rowId: string;
@@ -276,13 +278,20 @@ export async function sendModerationNotificationEmail(
         .select("id")
         .single();
       if (insertError || !inserted) {
-        return { status: "FAILED", error: `ENQUEUE_FAILED: ${insertError?.message ?? "unknown"}` };
+        return { status: "FAILED", error: "ENQUEUE_FAILED: " + (insertError?.message ?? "unknown") };
       }
       rowId = inserted.id;
     }
 
+    if (!origin) {
+      await markFailed(rowId, "SITE_ORIGIN_UNRESOLVED");
+      console.error("MODERATION_NOTIFY_NO_ORIGIN:", { jobId, rowId, recipient });
+      return { status: "FAILED", notificationId: rowId, error: "SITE_ORIGIN_UNRESOLVED" };
+    }
+
     if (!isEmailConfigured()) {
       await markFailed(rowId, "EMAIL_NOT_CONFIGURED");
+      console.error("MODERATION_NOTIFY_NOT_CONFIGURED:", { jobId, rowId, recipient });
       return { status: "FAILED", notificationId: rowId, error: "EMAIL_NOT_CONFIGURED" };
     }
 
@@ -308,14 +317,14 @@ export async function sendModerationNotificationEmail(
     }
 
     await markFailed(rowId, result.error);
+    console.error("MODERATION_NOTIFY_SEND_FAILED:", { jobId, rowId, recipient, error: result.error });
     return { status: "FAILED", notificationId: rowId, error: result.error };
   } catch (err) {
     const error = err instanceof Error ? err.message : "UNKNOWN_ERROR";
-    console.error("MODERATION_NOTIFY_EMAIL_FAILED:", error);
+    console.error("MODERATION_NOTIFY_EMAIL_FAILED:", { jobId, error });
     return { status: "FAILED", error };
   }
 }
-
 /* ── CV export ready (§6, §37) ────────────────────────────────────────────── */
 
 const CV_EXPORT_KEY = "cv_export_ready";
