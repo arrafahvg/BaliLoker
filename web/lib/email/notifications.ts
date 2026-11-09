@@ -18,6 +18,7 @@ const MANAGE_LINK_KEY = "job_manage_link";
 const JOB_REJECTED_KEY = "job_rejected";
 const JOB_CHANGES_KEY = "job_changes_requested";
 const JOB_MODERATION_NOTIFY_KEY = "job_moderation_notify";
+export const DEFAULT_MODERATION_NOTIFICATION_EMAIL = "admin@bali-kerja.com";
 
 export type ManageLinkSendStatus = "SENT" | "FAILED" | "SKIPPED" | "QUEUED";
 
@@ -198,6 +199,33 @@ export interface ModerationNotifySendResult {
   error?: string;
 }
 
+async function getModerationNotificationRecipients(): Promise<string[]> {
+  const { data: setting, error: settingError } = await supabaseAdmin
+    .from("system_settings")
+    .select("value")
+    .eq("key", "moderation_notification_email")
+    .maybeSingle();
+  if (settingError) throw new Error(`MODERATION_NOTIFY_SETTING_FAILED: ${settingError.message}`);
+
+  const configured = String(setting?.value ?? "").trim();
+  if (configured && configured.toLowerCase() !== DEFAULT_MODERATION_NOTIFICATION_EMAIL) {
+    return [configured];
+  }
+
+  const { data: admins, error: adminsError } = await supabaseAdmin
+    .from("admins")
+    .select("email")
+    .eq("is_active", true);
+  if (adminsError) throw new Error(`MODERATION_NOTIFY_ADMINS_FAILED: ${adminsError.message}`);
+
+  const recipients = [...new Set(
+    (admins ?? [])
+      .map((admin) => admin.email.trim())
+      .filter((email) => email.length > 0),
+  )];
+  return recipients.length ? recipients : [DEFAULT_MODERATION_NOTIFICATION_EMAIL];
+}
+
 /**
  * Notify the admin (admin@bali-kerja.com) that a paid job-post payment has
  * settled and the job entered the moderation queue (PENDING_REVIEW).
@@ -223,30 +251,7 @@ export async function sendModerationNotificationEmail(
       .maybeSingle();
     if (!submission) return { status: "SKIPPED", error: "NO_SUBMISSION" };
 
-    const { data: setting } = await supabaseAdmin
-      .from("system_settings")
-      .select("value")
-      .eq("key", "moderation_notification_email")
-      .maybeSingle();
-    const rawRecipient = setting?.value as string | undefined;
-    const recipient = rawRecipient && rawRecipient.trim()
-      ? rawRecipient.trim()
-      : "admin@bali-kerja.com";
-
-    const { data: existing } = await supabaseAdmin
-      .from("notifications")
-      .select("id, status")
-      .eq("template_key", JOB_MODERATION_NOTIFY_KEY)
-      .eq("recipient", recipient)
-      .eq("payload->>job_id", jobId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (existing?.status === "SENT") {
-      return { status: "SKIPPED", notificationId: existing.id, error: "ALREADY_SENT" };
-    }
-
+    const recipients = await getModerationNotificationRecipients();
     const origin = await getSiteOrigin();
     const moderationUrl = origin ? "" + origin + "/admin/moderation" : "";
 
@@ -258,67 +263,92 @@ export async function sendModerationNotificationEmail(
       moderation_url: moderationUrl,
     };
 
-    let rowId: string;
-    if (existing?.id) {
-      rowId = existing.id;
-      await supabaseAdmin
-        .from("notifications")
-        .update({ status: "QUEUED", error: null, sent_at: null, payload })
-        .eq("id", rowId);
-    } else {
-      const { data: inserted, error: insertError } = await supabaseAdmin
-        .from("notifications")
-        .insert({
-          channel: "email",
-          recipient,
-          template_key: JOB_MODERATION_NOTIFY_KEY,
-          payload,
-          status: "QUEUED",
-        })
-        .select("id")
-        .single();
-      if (insertError || !inserted) {
-        return { status: "FAILED", error: "ENQUEUE_FAILED: " + (insertError?.message ?? "unknown") };
-      }
-      rowId = inserted.id;
-    }
-
     if (!origin) {
-      console.warn("MODERATION_NOTIFY_NO_ORIGIN:", { jobId, rowId, recipient });
+      console.warn("MODERATION_NOTIFY_NO_ORIGIN:", { jobId, recipients });
       // Proceed to send anyway — admin still gets notified even if the
       // moderation link can't be resolved to an absolute URL.
     }
 
-    if (!isEmailConfigured()) {
-      await markFailed(rowId, "EMAIL_NOT_CONFIGURED");
-      console.error("MODERATION_NOTIFY_NOT_CONFIGURED:", { jobId, rowId, recipient });
-      return { status: "FAILED", notificationId: rowId, error: "EMAIL_NOT_CONFIGURED" };
-    }
-
     const rendered = await renderModerationNotificationEmail(payload);
-    const result = await sendEmail({
-      to: recipient,
-      subject: rendered.subject,
-      html: rendered.html,
-      text: rendered.text,
-    });
-
-    if (result.sent) {
-      await supabaseAdmin
+    const outcomes = await Promise.all(recipients.map(async (recipient) => {
+      const { data: existing, error: existingError } = await supabaseAdmin
         .from("notifications")
-        .update({
-          status: "SENT",
-          sent_at: new Date().toISOString(),
-          error: null,
-          payload: { ...payload, subject: rendered.subject },
-        })
-        .eq("id", rowId);
-      return { status: "SENT", notificationId: rowId };
-    }
+        .select("id, status")
+        .eq("template_key", JOB_MODERATION_NOTIFY_KEY)
+        .eq("recipient", recipient)
+        .eq("payload->>job_id", jobId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (existingError) throw new Error(`MODERATION_NOTIFY_DEDUPE_FAILED: ${existingError.message}`);
 
-    await markFailed(rowId, result.error);
-    console.error("MODERATION_NOTIFY_SEND_FAILED:", { jobId, rowId, recipient, error: result.error });
-    return { status: "FAILED", notificationId: rowId, error: result.error };
+      if (existing?.status === "SENT") {
+        return { status: "SKIPPED" as const, notificationId: existing.id, error: "ALREADY_SENT" };
+      }
+
+      let rowId: string;
+      if (existing?.id) {
+        rowId = existing.id;
+        const { error } = await supabaseAdmin
+          .from("notifications")
+          .update({ status: "QUEUED", error: null, sent_at: null, payload })
+          .eq("id", rowId);
+        if (error) throw new Error(`MODERATION_NOTIFY_REQUEUE_FAILED: ${error.message}`);
+      } else {
+        const { data: inserted, error } = await supabaseAdmin
+          .from("notifications")
+          .insert({
+            channel: "email",
+            recipient,
+            template_key: JOB_MODERATION_NOTIFY_KEY,
+            payload,
+            status: "QUEUED",
+          })
+          .select("id")
+          .single();
+        if (error || !inserted) {
+          throw new Error(`ENQUEUE_FAILED: ${error?.message ?? "unknown"}`);
+        }
+        rowId = inserted.id;
+      }
+
+      if (!isEmailConfigured()) {
+        await markFailed(rowId, "EMAIL_NOT_CONFIGURED");
+        console.error("MODERATION_NOTIFY_NOT_CONFIGURED:", { jobId, rowId, recipient });
+        return { status: "FAILED" as const, notificationId: rowId, error: "EMAIL_NOT_CONFIGURED" };
+      }
+
+      const result = await sendEmail({
+        to: recipient,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+      });
+
+      if (result.sent) {
+        const { error } = await supabaseAdmin
+          .from("notifications")
+          .update({
+            status: "SENT",
+            sent_at: new Date().toISOString(),
+            error: null,
+            payload: { ...payload, subject: rendered.subject },
+          })
+          .eq("id", rowId);
+        if (error) throw new Error(`MODERATION_NOTIFY_MARK_SENT_FAILED: ${error.message}`);
+        return { status: "SENT" as const, notificationId: rowId };
+      }
+
+      await markFailed(rowId, result.error);
+      console.error("MODERATION_NOTIFY_SEND_FAILED:", { jobId, rowId, recipient, error: result.error });
+      return { status: "FAILED" as const, notificationId: rowId, error: result.error };
+    }));
+
+    const failed = outcomes.find((outcome) => outcome.status === "FAILED");
+    if (failed) return failed;
+    const sent = outcomes.find((outcome) => outcome.status === "SENT");
+    if (sent) return sent;
+    return outcomes[0] ?? { status: "FAILED", error: "NO_NOTIFICATION_RECIPIENTS" };
   } catch (err) {
     const error = err instanceof Error ? err.message : "UNKNOWN_ERROR";
     console.error("MODERATION_NOTIFY_EMAIL_FAILED:", { jobId, error });

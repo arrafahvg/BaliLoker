@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Fix moderation notification recipient routing (2026-11-09)** - status: **IN PROGRESS**.
+
+  **Objective** - Ensure live moderation alerts reach the admin account, and make the configured-mailbox override clear.
+
+  **Implementation** - The template test sends to the signed-in admin's `admins.email`, while live alerts previously went only to the seeded `admin@bali-kerja.com` system setting. Live alerts now go to all active admins when that seeded default is in place; a custom configured address remains an exclusive override. The settings page treats the legacy seed as blank and explains the routing behavior. Fresh-install SQL seeds now use an empty setting.
+
+  **Validation** - Focused ESLint, `npx tsc --noEmit`, and `npm run build` in `web/` passed. Build reports only pre-existing unused-variable warnings in unrelated job components. Staging delivery verification remains pending deployment.
+
 - **Improve penjor visibility and align footer frangipani to page edge (2026-11-07, staging and main)** - status: **DONE**.
 
   **Objective** - Make the How It Works cards transparent enough for the penjor background to show through and remove the right-side gap beside the upright footer frangipani.

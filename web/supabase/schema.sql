@@ -809,7 +809,7 @@ insert into public.system_settings (key, value) values
   ('pricing', '{"currency":"IDR","packages":["BASIC","FEATURED","PREMIUM"]}'),
   ('posting_limits', '{"max_active_per_company":50,"max_positions":99}'),
   ('site', '{"name":"BaliKerja","contact_email":"admin@balikerja.id"}'),
-  ('moderation_notification_email', '"admin@bali-kerja.com"')
+  ('moderation_notification_email', '""')
 on conflict (key) do nothing;
 
 -- ---------------------------------------------------------------------------

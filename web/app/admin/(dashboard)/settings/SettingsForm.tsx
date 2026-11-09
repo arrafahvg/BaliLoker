@@ -283,6 +283,9 @@ export default function SettingsForm({
             {field("WhatsApp number", "contact-whatsapp", "contact_whatsapp", current.contactWhatsapp)}
             {field("Instagram handle", "contact-instagram", "contact_instagram", current.contactInstagram)}
             {field("Moderation notification email", "moderation-email", "moderation_notification_email", current.moderationNotificationEmail)}
+            <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">
+              Leave blank to notify all active admin accounts. Enter an address to route moderation alerts only to that mailbox.
+            </p>
             <div className="sm:col-span-2 flex justify-end">{saveButton()}</div>
           </form>
         </CardContent>

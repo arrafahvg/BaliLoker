@@ -6,6 +6,7 @@ import {
   DEFAULT_FLOATING_SOCIAL_LINKS,
   parseFloatingSocialLinks,
 } from "@/lib/floating-social-links";
+import { DEFAULT_MODERATION_NOTIFICATION_EMAIL } from "@/lib/email/notifications";
 import SettingsForm from "./SettingsForm";
 
 export const metadata: Metadata = {
@@ -41,6 +42,7 @@ export default async function SettingsPage() {
 
   const cms = cmsRes.data ?? [];
   const sys = sysRes.data ?? [];
+  const moderationNotificationEmail = String(readSetting(sys, "moderation_notification_email", "")).trim();
 
   const current = {
     siteName: String(readSetting(cms, "site_name", "BaliKerja")),
@@ -58,7 +60,9 @@ export default async function SettingsPage() {
     paymentExpiryHours: readSetting(sys, "payment_expiry_hours", 24),
     postingMaxActivePerCompany: readSetting(sys, "posting_max_active_per_company", 50),
     postingMaxPositions: readSetting(sys, "posting_max_positions", 99),
-    moderationNotificationEmail: String(readSetting(sys, "moderation_notification_email", "admin@bali-kerja.com")),
+    moderationNotificationEmail: moderationNotificationEmail.toLowerCase() === DEFAULT_MODERATION_NOTIFICATION_EMAIL
+      ? ""
+      : moderationNotificationEmail,
   };
 
   const packages = (pkgRes.data ?? []).map((p) => ({
