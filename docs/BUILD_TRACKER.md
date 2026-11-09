@@ -2309,6 +2309,12 @@ pm run build succeeds |
 
   **Validation** — `npx tsc --noEmit` PASS; `npx eslint --max-warnings=0` on all changed files PASS; `npm run build` PASS.
 
+- **Fix: admin moderation notification email not being sent (2026-11-09)**: owner reported admin not receiving email when a paid job is waiting for review. Root cause: `sendModerationNotificationEmail()` returned `FAILED: SITE_ORIGIN_UNRESOLVED` **before** enqueuing a `notifications` row when `NEXT_PUBLIC_SITE_URL` was unset in the server (webhook/cron) context — so no row was ever created, nothing visible in `/admin/notifications`, and nothing retryable.
+  - **Fix A** — always enqueue the `notifications` row before the `getSiteOrigin()` check; if origin can't be resolved, mark the row `FAILED` with `SITE_ORIGIN_UNRESOLVED` so it appears in `/admin/notifications` and can be retried via `retryNotificationAction`.
+  - **Fix B** — fall back to `admin@bali-kerja.com` when `system_settings.moderation_notification_email` is an empty string (not just null/undefined).
+  - **Fix C** — added structured `console.error` logging with job ID and error code at each failure point.
+  - **Validation** — `npx tsc --noEmit` PASS; `npm run build` PASS. Committed to staging and main (2362cad).
+
 - **Staging-only: extra job titles 5→10, multi-type checklist, optional multiple locations (2026-10-28, staging)**: owner request — three posting-form enhancements, all O(1)–O(n) on tiny arrays (max 10 titles / 4 types / 5 locations), zero heavy scripts.
 
   **1. Extra titles cap 5 → 10** — `web/lib/job-titles.ts` `MAX_EXTRA_TITLES = 10`; migration `036_job_extra_titles_10.sql` raises the DB `CHECK jobs_extra_titles_max` from `<= 5` to `<= 10`, rebuilds `search_vector` to fold in slots 6..10, and (fixed during this pass) preserves `immutable_text_array_to_string(skills)` that migration 034 had added — the original 036 dropped the skills term from the vector. `schema.sql` mirrored: `<= 10` check + `[1..10]` slots. The shared `ExtraTitlesField` now offers up to 10 rows on every form (public wizard, `/admin/jobs/new`, `/admin/jobs/[id]`, employer re-edit) via one constant. i18n hint updated ("Maximum 10 roles" / "Maksimal 10 role").
