@@ -284,9 +284,9 @@ export async function sendModerationNotificationEmail(
     }
 
     if (!origin) {
-      await markFailed(rowId, "SITE_ORIGIN_UNRESOLVED");
-      console.error("MODERATION_NOTIFY_NO_ORIGIN:", { jobId, rowId, recipient });
-      return { status: "FAILED", notificationId: rowId, error: "SITE_ORIGIN_UNRESOLVED" };
+      console.warn("MODERATION_NOTIFY_NO_ORIGIN:", { jobId, rowId, recipient });
+      // Proceed to send anyway — admin still gets notified even if the
+      // moderation link can't be resolved to an absolute URL.
     }
 
     if (!isEmailConfigured()) {
