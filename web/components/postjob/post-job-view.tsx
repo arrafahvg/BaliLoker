@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Copy, CreditCard, Loader2, ShieldAlert } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { useTurnstileToken, TurnstileMount } from "@/components/ui/turnstile-widget";
@@ -172,7 +171,6 @@ const startPayment = async (submissionId: string, managementToken: string): Prom
 
 export default function PostJobView({ packages }: { packages: Package[] }) {
   const { t } = useLang();
-  const router = useRouter();
 
   const turnstile = useTurnstileToken();
   const [step, setStep] = useState(0);
@@ -347,8 +345,14 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
         return;
       }
 
-      // 2) Start payment (Midtrans Snap when configured; dev = skip)
-      router.push(`/manage/job/${data.managementToken}`);
+      // 2) Vacancy saved — show the redirecting interstitial to /manage/job/<token>
+      // instead of a silent client-side navigation, so the user never faces a blank
+      // page they might double-click or refresh through.
+      setPendingRedirect({
+        url: `/manage/job/${data.managementToken}`,
+        submissionId: data.submissionId,
+        managementToken: data.managementToken,
+      });
       return;
     } catch {
       showServerError("SUBMIT_FAILED");
@@ -553,7 +557,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
                   </>
                 ) : submitting ? (
                   <>
-                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t("processing_payment")}
+                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> {t("submitting")}
                   </>
                 ) : (
                   <>

@@ -2215,6 +2215,18 @@ pm run build succeeds |
 
 **Validation:** npm run build PASS (compile + lint + types). Sandbox E2E pending owner test on slow connection.
 
+### Post-job checkout silent-loading gap (2026-11-10)
+
+**Problem:** after Submit & Pay on /post-job, the main submit() flow did a silent `router.push(/manage/job/<token>)`. Between clicking Checkout and the management page rendering (force-dynamic SSR), the user saw only a misleading "Processing payment…" label with no reassurance the vacancy was saved, no redirect message, and no manual fallback — inviting double-clicks, refreshes, or clicking away mid-load.
+
+**Fix (web/components/postjob/post-job-view.tsx, web/lib/i18n/translations.ts):**
+- Replaced the silent `router.push` with `setPendingRedirect(...)` which renders the existing redirecting interstitial: spinner + "Your vacancy has been saved. We are redirecting you…" + Submission ID + Copy Link + direct manage link. Auto-navigates after ~400ms; after 6s a manual "Continue to Payment / Lanjut ke Pembayaran" button appears.
+- Changed the submit button label from `processing_payment` ("Processing payment…") to `submitting` ("Submitting…" / "Mengirim…") since the gateway payment isn't started during form submission — it begins on the manage page via PaymentPanel.
+- Removed now-unused `useRouter` import/declaration.
+- New i18n keys (id+en): `submitting`.
+
+**Validation:** npm run build PASS (compile + lint + types); tsc --noEmit clean.
+
 ### Homepage SEO section: wider + centered (2026-09-13)
 | # | Item | Status | Note |
 |---|------|--------|------|
