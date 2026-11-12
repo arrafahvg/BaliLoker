@@ -242,6 +242,16 @@ export const midtransProvider: PaymentProvider = {
     // gateway only allows cancel, not refund. Surface as a clear manual note.
     if (!res.ok) {
       const text = await res.text();
+      // 416: a previous refund for this transaction is still being processed (§2).
+      // Retry after a short delay using the same refund_key/idempotency key, or
+      // call the Status API to verify completion.
+      if (res.status === 416) {
+        return {
+          accepted: false,
+          settled: false,
+          message: `Midtrans refund still in progress (HTTP 416): ${text.slice(0, 200)}. Retry after a short delay using the same refund key, or call the Status API to verify if the refund has completed.`,
+        };
+      }
       return {
         accepted: false,
         settled: false,
@@ -249,9 +259,19 @@ export const midtransProvider: PaymentProvider = {
       };
     }
 
-    const data = (await res.json()) as { status_code?: string; refund_status?: string; transaction_status?: string };
+    const data = (await res.json()) as { status_code?: string; refund_status?: string; transaction_status?: string; status_message?: string };
     // 200 + refund accepted ("success" | "pending" | "challenge").
     if (data.status_code !== "200") {
+      // 416: a previous refund for this transaction is still being processed (§2).
+      // Retry after a short delay using the same refund_key/idempotency key, or
+      // call the Status API to verify completion.
+      if (data.status_code === "416") {
+        return {
+          accepted: false,
+          settled: false,
+          message: `Midtrans refund still in progress (416): ${data.status_message ?? "Previous refund request is still on process, please try again."}. Retry after a short delay using the same refund key, or call the Status API to verify if the refund has completed.`,
+        };
+      }
       // 412: gateway refuses the refund in the current state — typical causes:
       // the transaction was already refunded, a refund is pending, or the
       // payment method only allows refund after settlement (or cancel only).
