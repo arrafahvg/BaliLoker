@@ -1,6 +1,6 @@
 # BaliKerja Build Tracker
 
-- **Fix Cloudflare Worker CPU time limit exhaustion on Free Tier (2026-11-17)** - status: **IN PROGRESS**.
+- **Fix Cloudflare Worker CPU time limit exhaustion on Free Tier (2026-11-17)** - status: **DONE**.
 
   **Objective** - Resolve `Worker exceeded CPU time limit` (Cloudflare Error 1102) on `GET /` and keep the worker comfortably within the Cloudflare Workers Free Tier limits without upgrading to paid plan.
 
