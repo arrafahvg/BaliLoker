@@ -1,7 +1,8 @@
 import "server-only";
 
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { createClient, createPublicReadClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { EventRow, PublicEvent } from "@/types/database";
 
@@ -17,8 +18,8 @@ import type { EventRow, PublicEvent } from "@/types/database";
  * Still restricted to `status = 'PUBLISHED'`, which is the real visibility rule
  * (DRAFT/ARCHIVED rows must never reach the public site).
  */
-export async function getEventsForDisplay(limit?: number): Promise<PublicEvent[]> {
-  const supabase = await createClient();
+async function fetchEventsForDisplay(limit?: number): Promise<PublicEvent[]> {
+  const supabase = createPublicReadClient();
 
   let query = supabase
     .from("events")
@@ -35,6 +36,17 @@ export async function getEventsForDisplay(limit?: number): Promise<PublicEvent[]
   // Graceful degradation if the table doesn't exist yet
   if (error || !data) return [];
   return data as PublicEvent[];
+}
+
+/** Cached for 300s — events change only when an admin creates/edits one. */
+const getCachedEventsForDisplay = unstable_cache(
+  fetchEventsForDisplay,
+  ["public-events-display-v1"],
+  { revalidate: 300 }
+);
+
+export async function getEventsForDisplay(limit?: number): Promise<PublicEvent[]> {
+  return getCachedEventsForDisplay(limit);
 }
 
 /**

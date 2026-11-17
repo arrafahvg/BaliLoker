@@ -198,8 +198,8 @@ async function publicClient() {
  * Both conditions are required: `featured_end` alone would promote a BASIC
  * row, and the tier alone would resurrect an expired placement.
  */
-export async function getFeaturedJobs(limit = 6): Promise<Job[]> {
-  const supabase = await publicClient();
+async function fetchFeaturedJobs(limit = 6): Promise<Job[]> {
+  const supabase = createPublicReadClient();
   const { data, error } = await supabase
     .from("jobs")
     .select(jobCardSelectInnerPackage)
@@ -217,16 +217,19 @@ export async function getFeaturedJobs(limit = 6): Promise<Job[]> {
   return (data as unknown as PublicJobRow[]).map((row) => toPublicJob(row));
 }
 
-/**
- * The homepage "Semua Lowongan" (latest) row — the newest published jobs.
- *
- * Same reasoning as `getFeaturedJobs()`: the home page displayed 9 cards but
- * downloaded every published job to find them. The ordering matches
- * `getPublishedJobs()` exactly (published date DESC, then created date DESC)
- * so the homepage shows the same 9 rows it always did.
- */
-export async function getLatestJobs(limit = 9): Promise<Job[]> {
-  const supabase = await publicClient();
+/** Cached for 120s — featured placements change only when an admin edits a job. */
+const getCachedFeaturedJobs = unstable_cache(
+  fetchFeaturedJobs,
+  ["public-featured-jobs-v1"],
+  { revalidate: 120 }
+);
+
+export async function getFeaturedJobs(limit = 6): Promise<Job[]> {
+  return getCachedFeaturedJobs(limit);
+}
+
+async function fetchLatestJobs(limit = 9): Promise<Job[]> {
+  const supabase = createPublicReadClient();
   const { data, error } = await supabase
     .from("jobs")
     .select(jobCardSelect)
@@ -236,6 +239,17 @@ export async function getLatestJobs(limit = 9): Promise<Job[]> {
     .limit(limit);
   if (error) throw new Error(`PUBLIC_LATEST_JOBS_FAILED: ${error.message}`);
   return (data as unknown as PublicJobRow[]).map((row) => toPublicJob(row));
+}
+
+/** Cached for 60s — the newest jobs row changes as new jobs are published. */
+const getCachedLatestJobs = unstable_cache(
+  fetchLatestJobs,
+  ["public-latest-jobs-v1"],
+  { revalidate: 60 }
+);
+
+export async function getLatestJobs(limit = 9): Promise<Job[]> {
+  return getCachedLatestJobs(limit);
 }
 
 export async function getPublishedJobs(options?: { limit?: number }): Promise<Job[]> {
