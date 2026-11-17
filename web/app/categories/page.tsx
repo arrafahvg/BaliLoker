@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/categories" },
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export default async function CategoriesPage() {
   const [categories, counts] = await Promise.all([

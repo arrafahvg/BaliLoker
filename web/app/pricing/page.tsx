@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/pricing" },
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export default async function PricingPage() {
   const packages = await getActivePackages();

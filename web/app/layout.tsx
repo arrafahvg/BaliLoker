@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import type { Lang } from "@/types";
 import "./globals.css";
 import Providers from "@/components/providers";
@@ -56,9 +55,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  // The language cookie is shared between server and client, so the first
-  // client render always matches the server HTML (prevents hydration mismatch).
-  const lang = ((await cookies()).get("balikerja_lang")?.value === "en" ? "en" : "id") as Lang;
+  // Default to 'id' (Indonesian) for SSR / ISR so pages can be statically cached.
+  // LanguageProvider handles client-side language switching and cookie preference.
+  const lang: Lang = "id";
   // Admin can override any UI string via /admin/cms/translations (§38) and set
   // site-wide contact info via /admin/cms/settings + /admin/settings (§54/§81).
   // Both are fetched once server-side and passed through Providers so the same

@@ -4,8 +4,8 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { SITE_NAME, absoluteUrl } from "@/lib/seo";
 
-// CMS content can change, so render dynamically
-export const dynamic = "force-dynamic";
+// CMS content can change, revalidate every 5 minutes
+export const revalidate = 300;
 
 interface PageProps {
   params: Promise<{ slug: string }>;

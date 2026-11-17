@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import Link from "next/link";
 import type { Lang } from "@/types";
 
@@ -14,8 +13,7 @@ import type { Lang } from "@/types";
  * Bali-focused job portal. It mirrors the cookie-selected language, defaulting
  * to Indonesian (the primary market).
  */
-export default async function SeoContentSection() {
-  const lang = ((await cookies()).get("balikerja_lang")?.value === "en" ? "en" : "id") as Lang;
+export default function SeoContentSection({ lang = "id" }: { lang?: Lang }) {
 
   if (lang === "en") {
     return (
