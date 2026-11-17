@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 /**
  * Skeleton shown while the home sections stream in. It replaces the global

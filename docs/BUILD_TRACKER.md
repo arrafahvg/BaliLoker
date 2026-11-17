@@ -1,5 +1,18 @@
 # BaliKerja Build Tracker
 
+- **Fix Cloudflare Worker CPU time limit exhaustion on Free Tier (2026-11-17)** - status: **IN PROGRESS**.
+
+  **Objective** - Resolve `Worker exceeded CPU time limit` (Cloudflare Error 1102) on `GET /` and keep the worker comfortably within the Cloudflare Workers Free Tier limits without upgrading to paid plan.
+
+  **Implementation** -
+  1. Root cause: The homepage (`web/app/page.tsx`) and several content pages had `export const dynamic = "force-dynamic"`, forcing dynamic SSR on every hit and emitting `Cache-Control: private, no-cache, no-store`. In addition, `web/app/layout.tsx` read `cookies()` at the root level, and `web/components/home/seo-content-section.tsx` read `cookies()`, opting pages out of static ISR caching. A full Next.js SSR pass with 7+ Supabase queries and 62 KB of inline SVG components takes 50-150ms CPU, exceeding the 10ms per-request CPU limit on Free tier isolates. Furthermore, automated WordPress scanner probes (`/wp-includes/...`, `.php`, etc.) triggered full Next.js dynamic routing and Supabase queries, exhausting the account's daily burst allowance.
+  2. Fixed `web/app/page.tsx`: Replaced `force-dynamic` with `export const revalidate = 120` (ISR).
+  3. Fixed `web/app/layout.tsx` and `web/components/home/seo-content-section.tsx`: Removed server-side `cookies()` read from the root public layout and SEO component (defaulting to `"id"`), allowing static generation and ISR caching while preserving client-side language switching and cookie persistence via `LanguageProvider`.
+  4. Fixed content pages (`pricing`, `privacy`, `terms`, `faq`, `categories`, `[slug]`): Replaced `force-dynamic` with `export const revalidate = 300` (ISR).
+  5. Added scanner guard in `web/middleware.ts`: Fast-404s common bot/scanner probe patterns (`.php`, `wp-admin`, `wp-includes`, `wlwmanifest`, `xmlrpc`, `.env`, `.git`) with public edge caching headers before Next.js or Supabase is ever invoked.
+
+  **Validation** - `npx tsc --noEmit` passed cleanly; `eslint` on all touched files passed with 0 errors and 0 warnings; `npm run build:cf` (`opennextjs-cloudflare build` + `inject-scheduled.mjs`) succeeded with 51 static prerendered routes. Deploy to Cloudflare and live `wrangler tail` verification pending.
+
 - **Fix moderation notification recipient routing (2026-11-09)** - status: **DONE**.
 
   **Objective** - Ensure live moderation alerts reach the admin account, and make the configured-mailbox override clear.
