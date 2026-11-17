@@ -1,5 +1,13 @@
 # BaliKerja Build Tracker
 
+- **Fix SEO content section language toggle on homepage (2026-11-17)** - status: **DONE**.
+
+  **Objective** - Ensure the bottom-of-page SEO content block switches to English when the user toggles the language selector to "EN".
+
+  **Implementation** - Converted `web/components/home/seo-content-section.tsx` from a server component with a hardcoded `lang = "id"` default prop to a `"use client"` component that reads `lang` from `useLang()` (the existing `LanguageProvider` context). No changes to `layout.tsx` or `page.tsx` required — the component now reactively switches between the Indonesian and English copy when the user toggles the language.
+
+  **Validation** - `eslint --quiet` on the changed file passed with 0 errors; `npx tsc --noEmit` passed. Deployed via push to `main` and `staging`.
+
 - **Fix Cloudflare Worker CPU time limit exhaustion on Free Tier (2026-11-17)** - status: **DONE**.
 
   **Objective** - Resolve `Worker exceeded CPU time limit` (Cloudflare Error 1102) on `GET /` and keep the worker comfortably within the Cloudflare Workers Free Tier limits without upgrading to paid plan.

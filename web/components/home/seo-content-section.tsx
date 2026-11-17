@@ -1,5 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import type { Lang } from "@/types";
+import { useLang } from "@/lib/i18n/context";
 
 /**
  * Keyword-rich, fully indexable informational section shown at the bottom of
@@ -10,10 +12,11 @@ import type { Lang } from "@/types";
  * "lowongan kerja di Bali" or "loker Bali" by scanning real, crawlable text.
  * This block deliberately uses those natural-language phrases with useful,
  * factual copy plus strong internal links so the site is understood as a
- * Bali-focused job portal. It mirrors the cookie-selected language, defaulting
- * to Indonesian (the primary market).
+ * Bali-focused job portal. It reads the active language from LanguageProvider
+ * so it switches when the user toggles the language selector.
  */
-export default function SeoContentSection({ lang = "id" }: { lang?: Lang }) {
+export default function SeoContentSection() {
+  const { lang } = useLang();
 
   if (lang === "en") {
     return (
