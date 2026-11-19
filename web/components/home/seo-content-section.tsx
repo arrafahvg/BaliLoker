@@ -96,7 +96,7 @@ export default function SeoContentSection() {
           </h2>
           <p>
             BaliKerja adalah portal lowongan kerja publik untuk Bali yang menghimpun
-            informasi <strong>loker Bali</strong> dan <strong>lowongan kerja Bali</strong> terbaru dari berbagai perusahaan terverifikasi di seluruh pulau.
+            informasi lowongan kerja Bali (loker Bali) terbaru dari berbagai perusahaan terverifikasi di seluruh pulau.
             Mulai dari perhotelan (hospitality &amp; pariwisata), restoran &amp; kafe (F&amp;B), teknologi &amp; IT, retail, desain kreatif,
             hingga administrasi dan staf kantor. Setiap lowongan sudah diperiksa tim admin sebelum
             tayang, dan Anda bisa melamar langsung lewat WhatsApp, email, atau tautan resmi
