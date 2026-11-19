@@ -9,10 +9,12 @@ import HowItWorksSection from "@/components/home/how-it-works";
 import BannerSlot from "@/components/home/banner-slot";
 import SeoContentSection from "@/components/home/seo-content-section";
 import HomeEventsSection from "@/components/home/upcoming-events";
+import TestimonialsSection from "@/components/home/testimonials-section";
 import JsonLd from "@/components/seo/jsonld";
 import { getFeaturedJobs, getLatestJobs, getPublicCategories, getPublicLocations } from "@/lib/repositories/public-jobs";
 import { getPublicBanners, getPublicSettings, settingString } from "@/lib/repositories/public-content";
 import { getEventsForDisplay } from "@/lib/repositories/events";
+import { getPublicTestimonials } from "@/lib/repositories/testimonials";
 import { Skeleton } from "@/components/ui/label";
 import { JobGridSkeleton } from "@/components/jobs/job-card-skeleton";
 import { DEFAULT_KEYWORDS, SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
@@ -68,7 +70,7 @@ function HomeSkeleton() {
  * route's own render, so statuses stay correct while the skeleton still shows.
  */
 async function HomeContent() {
-  const [featured, latest, locations, categories, banners, settings, events] = await Promise.all([
+  const [featured, latest, locations, categories, banners, settings, events, testimonials] = await Promise.all([
     // The homepage shows 6 featured + 9 latest cards. Fetching exactly those
     // rows from the database instead of downloading every published job (and
     // filtering in the browser) is what keeps a cold home render inside the
@@ -82,6 +84,7 @@ async function HomeContent() {
     // One date-agnostic stream, capped at 5. The section renders a 6th
     // "Lihat Semua Acara" card as the last slide of the row.
     getEventsForDisplay(5),
+    getPublicTestimonials(),
   ]);
 
   const logo = settingString(settings, "site_logo_url", "");
@@ -192,6 +195,7 @@ async function HomeContent() {
           when 0 events exist. */}
       <HomeEventsSection events={events} />
       <HowItWorksSection />
+      <TestimonialsSection testimonials={testimonials} />
       <EmployerCTA />
       <TrustSection />
       <BannerSlot placement="home_bottom" banners={banners} />

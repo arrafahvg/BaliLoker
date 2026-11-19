@@ -1859,6 +1859,187 @@ export async function deleteAnnouncementAction(_: AnnouncementResult, formData: 
 }
 
 /* ──────────────────────────────────────────────────────────────
+   CMS Testimonials — social proof quotes & reviews
+   ────────────────────────────────────────────────────────────── */
+
+export type TestimonialResult = { error?: string; success?: string; id?: string };
+
+const VALID_TESTIMONIAL_TAGS = ["seeker", "employer", "general"] as const;
+
+export async function createTestimonialAction(_: TestimonialResult, formData: FormData): Promise<TestimonialResult> {
+  const admin = await requireAdmin("cms");
+  const name = String(formData.get("name") ?? "").trim();
+  const roleId = String(formData.get("roleId") ?? "").trim();
+  const roleEn = String(formData.get("roleEn") ?? "").trim();
+  const company = String(formData.get("company") ?? "").trim() || null;
+  const avatarUrl = String(formData.get("avatarUrl") ?? "").trim() || null;
+  const ratingRaw = parseInt(String(formData.get("rating") ?? "5"), 10);
+  const rating = isNaN(ratingRaw) ? 5 : Math.max(1, Math.min(5, ratingRaw));
+  const tagRaw = String(formData.get("tag") ?? "seeker").trim().toLowerCase();
+  const tag = (VALID_TESTIMONIAL_TAGS as readonly string[]).includes(tagRaw) ? tagRaw : "seeker";
+  const contentId = String(formData.get("contentId") ?? "").trim();
+  const contentEn = String(formData.get("contentEn") ?? "").trim();
+  const isActive = formData.get("isActive") === "on";
+  const displayOrderRaw = parseInt(String(formData.get("displayOrder") ?? "0"), 10);
+  const displayOrder = isNaN(displayOrderRaw) ? 0 : displayOrderRaw;
+
+  if (!name) return { error: "Nama pengisi testimoni wajib diisi." };
+  if (!roleId) return { error: "Posisi / peran (Bahasa Indonesia) wajib diisi." };
+  if (!contentId) return { error: "Isi testimoni (Bahasa Indonesia) wajib diisi." };
+
+  const { data: created, error } = await supabaseAdmin
+    .from("testimonials")
+    .insert({
+      name,
+      role_id: roleId,
+      role_en: roleEn,
+      company,
+      avatar_url: avatarUrl,
+      rating,
+      tag,
+      content_id: contentId,
+      content_en: contentEn,
+      is_active: isActive,
+      display_order: displayOrder,
+    })
+    .select("id")
+    .single();
+
+  if (error) return { error: `Gagal membuat testimoni: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "CREATE_TESTIMONIAL",
+    entity: "testimonial",
+    entity_id: created.id,
+    new_value: { name, role_id: roleId, rating, tag, is_active: isActive, display_order: displayOrder },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/admin/cms/testimonials");
+  return { success: `Testimoni dari "${name}" berhasil ditambahkan.`, id: created.id };
+}
+
+export async function updateTestimonialAction(_: TestimonialResult, formData: FormData): Promise<TestimonialResult> {
+  const admin = await requireAdmin("cms");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Identitas testimoni tidak ditemukan." };
+
+  const name = String(formData.get("name") ?? "").trim();
+  const roleId = String(formData.get("roleId") ?? "").trim();
+  const roleEn = String(formData.get("roleEn") ?? "").trim();
+  const company = String(formData.get("company") ?? "").trim() || null;
+  const avatarUrl = String(formData.get("avatarUrl") ?? "").trim() || null;
+  const ratingRaw = parseInt(String(formData.get("rating") ?? "5"), 10);
+  const rating = isNaN(ratingRaw) ? 5 : Math.max(1, Math.min(5, ratingRaw));
+  const tagRaw = String(formData.get("tag") ?? "seeker").trim().toLowerCase();
+  const tag = (VALID_TESTIMONIAL_TAGS as readonly string[]).includes(tagRaw) ? tagRaw : "seeker";
+  const contentId = String(formData.get("contentId") ?? "").trim();
+  const contentEn = String(formData.get("contentEn") ?? "").trim();
+  const isActive = formData.get("isActive") === "on";
+  const displayOrderRaw = parseInt(String(formData.get("displayOrder") ?? "0"), 10);
+  const displayOrder = isNaN(displayOrderRaw) ? 0 : displayOrderRaw;
+
+  if (!name) return { error: "Nama pengisi testimoni wajib diisi." };
+  if (!roleId) return { error: "Posisi / peran (Bahasa Indonesia) wajib diisi." };
+  if (!contentId) return { error: "Isi testimoni (Bahasa Indonesia) wajib diisi." };
+
+  const { data: prev } = await supabaseAdmin
+    .from("testimonials")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin
+    .from("testimonials")
+    .update({
+      name,
+      role_id: roleId,
+      role_en: roleEn,
+      company,
+      avatar_url: avatarUrl,
+      rating,
+      tag,
+      content_id: contentId,
+      content_en: contentEn,
+      is_active: isActive,
+      display_order: displayOrder,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+
+  if (error) return { error: `Gagal memperbarui testimoni: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "EDIT_TESTIMONIAL",
+    entity: "testimonial",
+    entity_id: id,
+    previous_value: prev ?? null,
+    new_value: { name, role_id: roleId, rating, tag, is_active: isActive, display_order: displayOrder },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/admin/cms/testimonials");
+  return { success: `Testimoni dari "${name}" berhasil diperbarui.` };
+}
+
+export async function deleteTestimonialAction(_: TestimonialResult, formData: FormData): Promise<TestimonialResult> {
+  const admin = await requireAdmin("cms");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { error: "Identitas testimoni tidak ditemukan." };
+
+  const { data: prev } = await supabaseAdmin
+    .from("testimonials")
+    .select("name, is_active")
+    .eq("id", id)
+    .maybeSingle();
+
+  const { error } = await supabaseAdmin
+    .from("testimonials")
+    .delete()
+    .eq("id", id);
+
+  if (error) return { error: `Gagal menghapus testimoni: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "DELETE_TESTIMONIAL",
+    entity: "testimonial",
+    entity_id: id,
+    previous_value: prev ?? null,
+  });
+
+  revalidatePath("/");
+  revalidatePath("/admin/cms/testimonials");
+  return { success: `Testimoni "${prev?.name ?? id}" berhasil dihapus.` };
+}
+
+export async function toggleTestimonialActiveAction(id: string, nextActive: boolean): Promise<TestimonialResult> {
+  const admin = await requireAdmin("cms");
+  if (!id) return { error: "Identitas testimoni tidak ditemukan." };
+
+  const { error } = await supabaseAdmin
+    .from("testimonials")
+    .update({ is_active: nextActive, updated_at: new Date().toISOString() })
+    .eq("id", id);
+
+  if (error) return { error: `Gagal mengubah status testimoni: ${error.message}` };
+
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: admin.id,
+    action: "EDIT_TESTIMONIAL",
+    entity: "testimonial",
+    entity_id: id,
+    new_value: { is_active: nextActive },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/admin/cms/testimonials");
+  return { success: `Status testimoni berhasil diubah ke ${nextActive ? "Aktif" : "Nonaktif"}.` };
+}
+
+/* ──────────────────────────────────────────────────────────────
    CMS Translations — spec §38
    ────────────────────────────────────────────────────────────── */
 

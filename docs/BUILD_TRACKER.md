@@ -1,5 +1,33 @@
 # BaliKerja Build Tracker
 
+- **Homepage Testimonials Section with Bilingual Admin CMS and Seeds (2026-11-19, staging)** - status: **IN PROGRESS**.
+
+  **Objective** - Implement a high-converting, visually branded testimonial section on the main homepage that seamlessly aligns with BaliKerja's emerald & dark slate theme, supports bilingual switching (ID/EN) for seekers and employers, can be fully managed (create, edit, reorder, toggle active, delete) from the Admin CMS (`/admin/cms/testimonials`), and includes authentic seed testimonials.
+
+  **Implementation** -
+  1. **Database Schema & Seeds** (`web/supabase/migrations/041_testimonials.sql`):
+     - Created `public.testimonials` table with `id`, `name`, `role_id`, `role_en`, `company`, `avatar_url`, `rating` (1-5), `tag` ('seeker' | 'employer' | 'general'), `content_id`, `content_en`, `is_active`, `display_order`, and timestamps.
+     - Configured RLS with `public read testimonials` policy (`is_active = true`).
+     - Added 5 authentic seed testimonials covering job seekers (barista in Canggu, front office in Nusa Dua, graphic designer in Denpasar) and local employers/business owners (boutique resort GM in Ubud, cafe founder in Seminyak).
+  2. **Repository & Caching** (`web/lib/repositories/testimonials.ts`):
+     - Added `getPublicTestimonials()` with 120s ISR caching (`unstable_cache`) via public read client.
+     - Added graceful fallback to built-in seed array if the database table has not yet been populated in staging/remote DB.
+     - Added `getAdminTestimonials()` using `supabaseAdmin` for the admin portal.
+  3. **Admin Actions & CMS UI** (`web/app/admin/(dashboard)/actions.ts` & `web/app/admin/(dashboard)/cms/testimonials/`):
+     - Created `createTestimonialAction`, `updateTestimonialAction`, `deleteTestimonialAction`, and `toggleTestimonialActiveAction` with role check (`requireAdmin("cms")`), audit logging (`CREATE_TESTIMONIAL`, `EDIT_TESTIMONIAL`, `DELETE_TESTIMONIAL`), and cache revalidation (`/`, `/admin/cms/testimonials`).
+     - Built `TestimonialsList.tsx` with summary cards (Total, Active, Seekers, Employers), keyword search, category filter pills, inline active toggle, edit modal with live card preview and avatar upload via `/api/upload` (logos bucket), and delete confirmation dialog.
+     - Added "Testimonials" entry to `web/components/admin/admin-sidebar.tsx` under CMS navigation.
+  4. **Frontend Component & Homepage Integration** (`web/components/home/testimonials-section.tsx` & `web/app/page.tsx`):
+     - Designed responsive, accessible testimonial section using BaliKerja's design system: card-basis swipeable scroll-snap track with desktop arrow controls and page dot indicators, 5-star ratings, seeker/employer tag badges, watermark quote decorations, and avatar/initials badges.
+     - Added client-side category filtering ("Semua Cerita", "Pencari Kerja", "Pemberi Kerja").
+     - Fully bilingual: dynamically renders `role_id`/`role_en` and `content_id`/`content_en` based on active language via `useLang()`.
+     - Placed between `HowItWorksSection` and `EmployerCTA` on `web/app/page.tsx` to provide immediate social proof.
+  5. **i18n Translations** (`web/lib/i18n/translations.ts`):
+     - Added keys `testimonials_badge`, `testimonials_title`, `testimonials_sub`, `testimonials_filter_all`, `testimonials_tag_seeker`, `testimonials_tag_employer`, `testimonials_prev`, `testimonials_next`, `testimonials_goto` to both Indonesian and English dictionaries.
+
+  **Validation** - `npx tsc --noEmit` passed with 0 errors; `next build` passed with 0 errors producing 52 prerendered routes including `/admin/cms/testimonials`; ESLint on all touched files passed with 0 errors and 0 warnings.
+
+
 - **Targeted SEO optimization for Indonesian search queries (2026-11-19)** - status: **DONE**.
 - **Revert hero subtitle to original text (2026-11-19)** - status: **DONE**.
 

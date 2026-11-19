@@ -48,6 +48,9 @@ export type AuditAction =
   | "CHANGE_PRICING"
   | "CHANGE_SETTINGS"
   | "CHANGE_CMS"
+  | "CREATE_TESTIMONIAL"
+  | "EDIT_TESTIMONIAL"
+  | "DELETE_TESTIMONIAL"
   | "CREATE_ADMIN"
   | "REMOVE_ADMIN";
 
@@ -83,10 +86,7 @@ export interface JobLocation {
   created_at: string;
 }
 
-export interface JobBranch {
-  regency: string;
-  area: string;
-}
+
 
 export interface JobType {
   id: string;
@@ -360,4 +360,39 @@ export interface JobBranch {
   regency: string;
   area: string;
 }
+
+export type TestimonialTag = "seeker" | "employer" | "general";
+
+export interface TestimonialRow {
+  id: string;
+  name: string;
+  role_id: string;
+  role_en: string;
+  company: string | null;
+  avatar_url: string | null;
+  rating: number;
+  tag: TestimonialTag;
+  content_id: string;
+  content_en: string;
+  is_active: boolean;
+  display_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublicTestimonial {
+  id: string;
+  name: string;
+  roleId: string;
+  roleEn: string;
+  company: string | null;
+  avatarUrl: string | null;
+  rating: number;
+  tag: TestimonialTag;
+  contentId: string;
+  contentEn: string;
+  displayOrder: number;
+}
+
+
 

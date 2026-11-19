@@ -102,6 +102,7 @@ const sections: NavSectionDef[] = [
           { name: "Pages", href: "/admin/cms/pages" },
           { name: "Banners", href: "/admin/cms/banners" },
           { name: "Announcements", href: "/admin/cms/announcements" },
+          { name: "Testimonials", href: "/admin/cms/testimonials" },
           { name: "Translations", href: "/admin/cms/translations" },
           { name: "Settings", href: "/admin/settings" },
         ],
