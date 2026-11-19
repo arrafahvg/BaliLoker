@@ -15,14 +15,15 @@ import { getPublicBanners, getPublicSettings, settingString } from "@/lib/reposi
 import { getEventsForDisplay } from "@/lib/repositories/events";
 import { Skeleton } from "@/components/ui/label";
 import { JobGridSkeleton } from "@/components/jobs/job-card-skeleton";
-import { SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
+import { DEFAULT_KEYWORDS, SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: `${SITE_NAME} | Lowongan Kerja di Bali`,
+  title: "Loker Bali & Lowongan Kerja di Bali Terbaru | BaliKerja",
   description: siteDescriptionId(),
+  keywords: DEFAULT_KEYWORDS,
   alternates: { canonical: "/" },
   openGraph: {
-    title: `${SITE_NAME} | Lowongan Kerja di Bali`,
+    title: "Loker Bali & Lowongan Kerja di Bali Terbaru | BaliKerja",
     description: siteDescriptionId(),
     type: "website",
     locale: "id_ID",
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${SITE_NAME} | Lowongan Kerja di Bali`,
+    title: "Loker Bali & Lowongan Kerja di Bali Terbaru | BaliKerja",
     description: siteDescriptionId(),
   },
 };
@@ -91,7 +92,7 @@ async function HomeContent() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: SITE_NAME,
-    alternateName: "Loker Bali · BaliKerja",
+    alternateName: ["Loker Bali", "Lowongan Kerja Bali", "Lowongan Bali", "BaliKerja"],
     url: siteUrl(),
     description: siteDescriptionId(),
     inLanguage: ["id", "en"],
@@ -113,6 +114,58 @@ async function HomeContent() {
     description: siteDescriptionId(),
     ...(logo ? { logo: { "@type": "ImageObject", url: logo } } : {}),
     areaServed: { "@type": "Place", name: "Bali, Indonesia" },
+  };
+
+  const homeJobs = [...featured, ...latest];
+  const itemListJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Lowongan Kerja & Loker Bali Terbaru",
+    itemListElement: homeJobs.slice(0, 15).map((j, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      url: absoluteUrl(`/jobs/${j.slug}`),
+      name: `${j.title} di ${j.company}`,
+    })),
+  };
+
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: [
+      {
+        "@type": "Question",
+        name: "Di mana mencari info loker Bali dan lowongan kerja Bali terbaru?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Anda dapat menemukan lowongan kerja Bali dan info loker Bali terbaru setiap hari di portal BaliKerja (bali-kerja.com), mencakup area Denpasar, Badung (Canggu, Seminyak, Kuta), Gianyar (Ubud), hingga Buleleng.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Apakah melamar lowongan kerja di BaliKerja dipungut biaya?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Tidak. Melamar pekerjaan di BaliKerja 100% gratis untuk semua pencari kerja, tanpa dipungut biaya apapun dan tanpa wajib registrasi akun. Pelamar bisa langsung menghubungi kontak resmi WhatsApp atau email perusahaan.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Lowongan apa saja yang paling banyak dicari di Bali?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Lowongan paling populer di Bali meliputi sektor hospitality & pariwisata (hotel, resort, villa), restoran & F&B (barista, chef, server), administrasi, retail & sales, hingga industri IT dan kreatif.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Bagaimana cara perusahaan memasang lowongan kerja di BaliKerja?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Perusahaan atau pemilik usaha dapat langsung memasang lowongan melalui menu Pasang Lowongan di BaliKerja dengan proses cepat dan harga terjangkau untuk menjangkau ribuan pencari kerja lokal Bali.",
+        },
+      },
+    ],
   };
 
   return (
@@ -144,7 +197,7 @@ async function HomeContent() {
       <BannerSlot placement="home_bottom" banners={banners} />
       {/* §16 preserves the main order — the crawlable SEO text sits just before the footer. */}
       <SeoContentSection />
-      <JsonLd data={[webSiteJsonLd, organizationJsonLd]} />
+      <JsonLd data={[webSiteJsonLd, organizationJsonLd, itemListJsonLd, faqJsonLd]} />
     </>
   );
 }

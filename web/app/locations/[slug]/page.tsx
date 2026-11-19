@@ -15,11 +15,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // 404 from generateMetadata so the HTTP status is real (the app shell in
   // app/loading.tsx has already been streamed by the time the page body runs).
   if (!loc) notFound();
-  const title = "Lowongan Kerja di " + loc.name + " Bali Terbaru — Lamar Gratis | BaliKerja";
-  const description = "Temukan lowongan kerja terbaru di " + loc.name + ", Bali. Semua lowongan ditinjau admin, lamar langsung via WhatsApp atau email. Gratis untuk pencari kerja.";
+  const title = "Loker " + loc.name + " Bali: Lowongan Kerja Terbaru di " + loc.name + " | BaliKerja";
+  const description = "Temukan info loker " + loc.name + " dan lowongan kerja di " + loc.name + ", Bali terbaru. Semua lowongan terverifikasi, lamar langsung via WhatsApp atau email gratis.";
   return {
     title,
     description,
+    keywords: [
+      `loker ${loc.name.toLowerCase()}`,
+      `lowongan kerja ${loc.name.toLowerCase()}`,
+      "loker bali",
+      `loker ${loc.name.toLowerCase()} bali`,
+      `lowongan kerja di ${loc.name.toLowerCase()}`,
+      "balikerja",
+    ],
     alternates: { canonical: "/locations/" + slug },
     openGraph: { title, description, type: "website", siteName: SITE_NAME, locale: "id_ID", url: absoluteUrl(`/locations/${slug}`) },
     twitter: { card: "summary_large_image", title, description },

@@ -49,6 +49,26 @@ export default function SeoContentSection() {
               <Link href="/post-job" className="font-medium text-primary hover:underline">Post a job at a cheap price</Link> and reach local talent. See our{" "}
               <Link href="/guide" className="font-medium text-primary hover:underline">quick guide</Link> to get started.
             </p>
+
+            <div className="mt-8 border-t border-border/60 pt-6">
+              <h3 className="font-heading text-lg font-semibold text-foreground">
+                Frequently Asked Questions about Bali Jobs
+              </h3>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div className="rounded-lg border border-border/60 bg-background/50 p-4">
+                  <h4 className="font-medium text-foreground">Where can I find the latest jobs in Bali?</h4>
+                  <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                    BaliKerja curates open positions across Denpasar, Badung, Gianyar, and all Bali regencies, updated daily from verified businesses.
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border/60 bg-background/50 p-4">
+                  <h4 className="font-medium text-foreground">Is it free to apply for jobs in BaliKerja?</h4>
+                  <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                    Yes, 100% free for job seekers. No account registration is required; you apply directly to employers via WhatsApp, email, or application link.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -64,30 +84,62 @@ export default function SeoContentSection() {
           </h2>
           <p>
             BaliKerja adalah portal lowongan kerja publik untuk Bali yang menghimpun
-            lowongan kerja (loker) terbaru dari berbagai perusahaan di seluruh pulau.
-            Mulai dari hospitality &amp; pariwisata, F&amp;B, IT, retail, desain kreatif,
-            hingga pekerjaan kantoran. Setiap lowongan sudah diperiksa admin sebelum
-            tayang, dan Anda bisa melamar langsung lewat WhatsApp, email, atau tautan
-            pemberi kerja. Gratis 100% untuk pencari kerja, tanpa registrasi.
+            informasi <strong>loker Bali</strong> dan <strong>lowongan kerja Bali</strong> terbaru dari berbagai perusahaan terverifikasi di seluruh pulau.
+            Mulai dari perhotelan (hospitality &amp; pariwisata), restoran &amp; kafe (F&amp;B), teknologi &amp; IT, retail, desain kreatif,
+            hingga administrasi dan staf kantor. Setiap lowongan sudah diperiksa tim admin sebelum
+            tayang, dan Anda bisa melamar langsung lewat WhatsApp, email, atau tautan resmi
+            pemberi kerja. Gratis 100% untuk seluruh pencari kerja, tanpa registrasi akun.
           </p>
           <p>
-            Lowongan kerja paling banyak tersedia di{" "}
-            <Link href="/locations/badung" className="font-medium text-primary hover:underline">Badung (Canggu, Seminyak, Kuta)</Link>,{" "}
+            Peluang kerja dan info <strong>lowongan Bali</strong> paling banyak tersedia di{" "}
+            <Link href="/locations/badung" className="font-medium text-primary hover:underline">Badung (Canggu, Seminyak, Kuta, Jimbaran)</Link>,{" "}
             <Link href="/locations/denpasar" className="font-medium text-primary hover:underline">Denpasar</Link>,{" "}
             <Link href="/locations/gianyar" className="font-medium text-primary hover:underline">Gianyar / Ubud</Link>,{" "}
-            <Link href="/locations/buleleng" className="font-medium text-primary hover:underline">Buleleng</Link>, serta{" "}
-            <Link href="/categories/hospitality-tourism" className="font-medium text-primary hover:underline">sektor hospitality di Bali</Link>. Lowongan baru
-            ditambahkan setiap hari, dan Anda bisa memfilter berdasarkan lokasi, kategori,
-            tipe pekerjaan, dan rentang gaji.
+            <Link href="/locations/buleleng" className="font-medium text-primary hover:underline">Buleleng / Singaraja</Link>, serta{" "}
+            <Link href="/categories/hospitality-tourism" className="font-medium text-primary hover:underline">sektor perhotelan &amp; hospitality Bali</Link>. Lowongan baru
+            ditambahkan setiap hari, dan Anda bisa memfilter berdasarkan lokasi wilayah, kategori spesialisasi,
+            tipe pekerjaan (full-time, part-time, freelance), dan rentang gaji bulanan.
           </p>
           <p>
-            Sedang mencari kerja?{" "}
+            Sedang mencari karir baru?{" "}
             <Link href="/jobs" className="font-medium text-primary hover:underline">Lihat semua lowongan kerja di Bali</Link>, telusuri per{" "}
-            <Link href="/categories" className="font-medium text-primary hover:underline">kategori pekerjaan</Link>, atau jelajahi lowongan per{" "}
+            <Link href="/categories" className="font-medium text-primary hover:underline">kategori pekerjaan</Link>, atau jelajahi loker per{" "}
             <Link href="/locations/badung" className="font-medium text-primary hover:underline">wilayah dan kabupaten di Bali</Link>. Ingin memasang lowongan?{" "}
-            <Link href="/post-job" className="font-medium text-primary hover:underline">Pasang dengan harga murah</Link> dan jangkau pencari kerja lokal. Baca{" "}
+            <Link href="/post-job" className="font-medium text-primary hover:underline">Pasang loker dengan harga murah</Link> dan jangkau pencari kerja lokal Bali. Baca{" "}
             <Link href="/guide" className="font-medium text-primary hover:underline">panduan singkat</Link> untuk memulai.
           </p>
+
+          <div className="mt-8 border-t border-border/60 pt-6">
+            <h3 className="font-heading text-lg font-semibold text-foreground sm:text-xl">
+              Pertanyaan Umum Seputar Loker &amp; Lowongan Kerja di Bali (FAQ)
+            </h3>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-lg border border-border/60 bg-background/50 p-4">
+                <h4 className="font-medium text-foreground">Di mana mencari info loker Bali dan lowongan kerja Bali terbaru?</h4>
+                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                  Anda dapat menemukan lowongan kerja Bali dan info loker Bali terbaru setiap hari di BaliKerja (bali-kerja.com), mencakup area Denpasar, Badung (Canggu, Seminyak, Kuta), Gianyar (Ubud), hingga Buleleng.
+                </p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-background/50 p-4">
+                <h4 className="font-medium text-foreground">Apakah melamar lowongan kerja di BaliKerja dipungut biaya?</h4>
+                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                  Tidak. Melamar pekerjaan di BaliKerja 100% gratis untuk semua pencari kerja, tanpa dipungut biaya apapun dan tanpa wajib registrasi. Pelamar langsung terhubung ke kontak resmi HRD perusahaan via WhatsApp atau email.
+                </p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-background/50 p-4">
+                <h4 className="font-medium text-foreground">Lowongan apa saja yang paling banyak dicari di Bali?</h4>
+                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                  Sektor paling diminati meliputi perhotelan &amp; villa (hospitality), restoran &amp; kafe (barista, cook, waiter), retail, administrasi kantor, serta industri digital dan IT.
+                </p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-background/50 p-4">
+                <h4 className="font-medium text-foreground">Bagaimana cara perusahaan memasang info loker Bali?</h4>
+                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                  Perusahaan atau pemilik usaha dapat langsung memasang lowongan melalui menu Pasang Lowongan dengan proses cepat dan harga terjangkau untuk menjangkau talenta lokal Bali.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

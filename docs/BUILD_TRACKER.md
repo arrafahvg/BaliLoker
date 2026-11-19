@@ -1,5 +1,28 @@
 # BaliKerja Build Tracker
 
+- **Targeted SEO optimization for Indonesian search queries (2026-11-19)** - status: **DONE**.
+
+  **Objective** - Optimize Google Search discovery for Indonesian job seekers actively querying high-intent search terms like "loker bali", "lowongan bali", "lowongan kerja bali", and location/category variants, without breaking existing layout, ISR caching, or bilingual support.
+
+  **Implementation** -
+  1. Title tags & meta descriptions:
+     - Updated homepage title in `web/app/page.tsx` from `BaliKerja | Lowongan Kerja di Bali` to `Loker Bali & Lowongan Kerja di Bali Terbaru | BaliKerja`, and default title in `web/app/layout.tsx`.
+     - Refined `siteDescriptionId()` in `web/lib/seo.ts` to include high-traffic terms ("loker Bali", "lowongan kerja Bali", "Denpasar", "Badung", "Gianyar").
+     - Updated `/jobs` metadata to target `Loker Bali Terbaru — Info Lowongan Kerja di Bali`.
+     - Updated `/locations/[slug]` and `/categories/[slug]` metadata to include both `Loker [Location/Category] Bali` and `Lowongan Kerja`.
+     - Enhanced `/jobs/[slug]` job detail title to `${job.title} di ${job.company} — Loker & Lowongan Kerja Bali`.
+  2. Keywords metadata: Added exported `DEFAULT_KEYWORDS` (`loker bali`, `lowongan bali`, `lowongan kerja bali`, `loker bali terbaru`, `loker denpasar`, `loker badung`, etc.) across `layout.tsx`, `page.tsx`, and route pages.
+  3. Structured data (Schema.org):
+     - Added `alternateName: ["Loker Bali", "Lowongan Kerja Bali", "Lowongan Bali", "BaliKerja"]` to homepage `WebSite` JSON-LD.
+     - Added `ItemList` schema on the homepage containing the featured and latest vacancies for immediate crawler enumeration.
+     - Added `FAQPage` schema on the homepage targeting common seeker queries ("Di mana mencari info loker Bali...", "Apakah melamar gratis...", etc.).
+     - Added fallback `validThrough` (60-day window) in `JobPosting` schema (`/jobs/[slug]`) to eliminate GSC optional field warnings for jobs without a specified deadline.
+  4. On-page copy:
+     - Kept homepage H1 hero text as "Temukan Kerja di Bali", and updated subtitle to "Info loker Bali dan lowongan kerja terbaru hari ini dari berbagai industri di seluruh Bali."
+     - Enriched `web/components/home/seo-content-section.tsx` with targeted natural Indonesian phrases and an on-page FAQ section matching the structured data.
+
+  **Validation** - `npx tsc --noEmit` passed with 0 errors; `eslint` on all touched files passed with 0 errors and 0 warnings.
+
 - **Fix SEO content section language toggle on homepage (2026-11-17)** - status: **DONE**.
 
   **Objective** - Ensure the bottom-of-page SEO content block switches to English when the user toggles the language selector to "EN".

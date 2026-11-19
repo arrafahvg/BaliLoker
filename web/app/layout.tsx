@@ -4,6 +4,7 @@ import "./globals.css";
 import Providers from "@/components/providers";
 import AnnouncementMarquee from "@/components/home/announcement-marquee";
 import { getPublicLayoutData, getPublicSettings } from "@/lib/repositories/public-content";
+import { DEFAULT_KEYWORDS } from "@/lib/seo";
 
 /**
  * Favicon is admin-manageable via /admin/settings → Branding (cms_settings.favicon_url).
@@ -23,10 +24,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
   return {
     title: {
-      default: "BaliKerja — Lowongan Kerja di Bali",
+      default: "BaliKerja — Loker Bali & Lowongan Kerja di Bali Terbaru",
       template: "%s · BaliKerja",
     },
-    description: "Temukan lowongan kerja terbaru di Bali. Gratis untuk pencari kerja, pasang lowongan dengan harga murah.",
+    description: "Info loker Bali dan lowongan kerja Bali terbaru hari ini. Gratis untuk pencari kerja, pasang lowongan dengan harga murah.",
+    keywords: DEFAULT_KEYWORDS,
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
     applicationName: "BaliKerja",
     category: "jobs",

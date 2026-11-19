@@ -38,7 +38,7 @@ export const id: Dict = {
   guide_employers_cta: "Pasang Lowongan Sekarang",
   footer_guide: "Cara Pakai",
   hero_title: "Temukan Kerja di Bali",
-  hero_subtitle: "Lowongan kerja terbaru dari berbagai perusahaan di seluruh Bali.",
+  hero_subtitle: "Info loker Bali dan lowongan kerja terbaru hari ini dari berbagai industri di seluruh Bali.",
   hero_search_placeholder: "Posisi, perusahaan, atau skill",
   hero_location: "Lokasi",
   hero_category: "Kategori",

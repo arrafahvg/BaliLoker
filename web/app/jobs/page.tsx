@@ -11,14 +11,26 @@ import {
   type JobSearchFilters,
 } from "@/lib/repositories/public-jobs";
 import { getPublicBanners } from "@/lib/repositories/public-content";
-import { SITE_NAME, siteUrl } from "@/lib/seo";
+import { DEFAULT_KEYWORDS, SITE_NAME, siteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Lowongan Kerja di Bali",
-  description: "Cari dan filter lowongan kerja terbaru di Bali berdasarkan lokasi, kategori, dan tipe pekerjaan. Gratis untuk pencari kerja, tanpa registrasi.",
+  title: "Loker Bali Terbaru — Info Lowongan Kerja di Bali",
+  description: "Cari info loker Bali dan lowongan kerja Bali terbaru hari ini berdasarkan lokasi, kategori, dan gaji. Lamar gratis langsung via WhatsApp & email tanpa ribet.",
+  keywords: DEFAULT_KEYWORDS,
   alternates: { canonical: "/jobs" },
-  openGraph: { title: "Lowongan Kerja di Bali", description: "Cari dan filter lowongan kerja terbaru di Bali berdasarkan lokasi, kategori, dan tipe pekerjaan.", type: "website", siteName: SITE_NAME, locale: "id_ID", url: siteUrl() + "/jobs" },
-  twitter: { card: "summary_large_image", title: "Lowongan Kerja di Bali", description: "Cari dan filter lowongan kerja terbaru di Bali berdasarkan lokasi, kategori, dan tipe pekerjaan." },
+  openGraph: {
+    title: "Loker Bali Terbaru — Info Lowongan Kerja di Bali",
+    description: "Cari info loker Bali dan lowongan kerja Bali terbaru hari ini berdasarkan lokasi, kategori, dan gaji.",
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "id_ID",
+    url: siteUrl() + "/jobs",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Loker Bali Terbaru — Info Lowongan Kerja di Bali",
+    description: "Cari info loker Bali dan lowongan kerja Bali terbaru hari ini berdasarkan lokasi, kategori, dan gaji.",
+  },
 };
 
 export const dynamic = "force-dynamic";

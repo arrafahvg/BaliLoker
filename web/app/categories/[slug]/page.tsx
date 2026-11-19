@@ -29,15 +29,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title =
     lang === "en"
       ? `Latest ${label} Jobs in Bali — Apply Free | BaliKerja`
-      : `Lowongan Kerja ${label} Terbaru di Bali — Lamar Gratis | BaliKerja`;
+      : `Loker ${label} Bali & Lowongan Kerja Terbaru | BaliKerja`;
   const description =
     lang === "en"
       ? `Find the latest ${label} jobs in Bali. Every listing is reviewed by our team, and you can apply directly over WhatsApp or email. Free for job seekers, no sign-up.`
-      : `Temukan lowongan kerja ${label} terbaru di Bali. Semua lowongan ditinjau admin, lamar langsung via WhatsApp atau email. Gratis untuk pencari kerja, tanpa registrasi.`;
+      : `Info loker ${label} di Bali dan lowongan kerja terbaru. Semua lowongan terverifikasi, lamar langsung via WhatsApp atau email gratis tanpa ribet.`;
 
   return {
     title,
     description,
+    keywords: [
+      `loker ${label.toLowerCase()} bali`,
+      `lowongan kerja ${label.toLowerCase()} bali`,
+      "loker bali",
+      "lowongan bali",
+      "lowongan kerja bali",
+      "balikerja",
+    ],
     alternates: { canonical: "/categories/" + slug },
     openGraph: {
       title,

@@ -16,12 +16,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // app/loading.tsx is already streamed by the time the page body runs).
   if (!job) notFound();
 
-  const title = `${job.title} di ${job.company} — Lowongan Kerja di Bali`;
+  const title = `${job.title} di ${job.company} — Loker & Lowongan Kerja Bali`;
   const description = plainText(job.description, 160);
 
   return {
     title,
     description,
+    keywords: [
+      job.title.toLowerCase(),
+      `${job.title.toLowerCase()} bali`,
+      `loker ${job.title.toLowerCase()} bali`,
+      `lowongan ${job.title.toLowerCase()} bali`,
+      "loker bali",
+      "lowongan kerja bali",
+      job.company,
+      job.area || job.regency,
+      "balikerja",
+    ].filter(Boolean) as string[],
     alternates: { canonical: `/jobs/${job.slug}` },
     openGraph: {
       title,
@@ -50,6 +61,9 @@ export default async function JobDetailPage({ params }: PageProps) {
   const salaryVisible = job.salaryVisible && job.salaryMin;
   const jobUrl = absoluteUrl(`/jobs/${job.slug}`);
   const postedDate = job.publishedAt ? new Date(job.publishedAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const defaultValidThrough = new Date(
+    (job.publishedAt ? new Date(job.publishedAt).getTime() : Date.now()) + 60 * 24 * 60 * 60 * 1000
+  ).toISOString().slice(0, 10);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -60,7 +74,7 @@ export default async function JobDetailPage({ params }: PageProps) {
     identifier: { "@type": "PropertyValue", name: SITE_NAME, value: job.slug },
     url: jobUrl,
     datePosted: postedDate,
-    ...(job.deadline ? { validThrough: job.deadline } : {}),
+    validThrough: job.deadline || defaultValidThrough,
     hiringOrganization: {
       "@type": "Organization",
       name: job.company,

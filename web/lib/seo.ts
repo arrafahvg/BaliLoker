@@ -16,6 +16,22 @@ export const SITE_TAGLINE_EN = "Jobs in Bali";
 /** Region this job portal serves. Used in structured data & copy. */
 export const SITE_REGION = "Bali, Indonesia";
 
+/** Default high-intent SEO keywords for search engines. */
+export const DEFAULT_KEYWORDS = [
+  "loker bali",
+  "lowongan bali",
+  "lowongan kerja bali",
+  "lowongan kerja di bali",
+  "loker bali terbaru",
+  "loker denpasar",
+  "loker badung",
+  "loker gianyar",
+  "loker ubud",
+  "kerja di bali",
+  "info loker bali",
+  "balikerja",
+];
+
 /** Strip any trailing slashes so URL joins are clean. */
 export function siteUrl(): string {
   const raw = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -30,9 +46,9 @@ export function absoluteUrl(path: string): string {
 /** Primary Indonesian meta description (the main market / search language). */
 export function siteDescriptionId(): string {
   return (
-    "Temukan lowongan kerja terbaru di Bali dari berbagai perusahaan. " +
-    "Gratis untuk pencari kerja, tanpa registrasi. Loker Bali: hospitality, " +
-    "F&B, IT, retail dan banyak lagi. Pasang lowongan mulai dari murah."
+    "Info loker Bali dan lowongan kerja Bali terbaru hari ini. " +
+    "Temukan lowongan kerja di Denpasar, Badung, Gianyar & seluruh Bali. " +
+    "Gratis untuk pencari kerja, lamar langsung via WhatsApp & email tanpa ribet."
   );
 }
 
