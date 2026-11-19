@@ -1,6 +1,7 @@
 # BaliKerja Build Tracker
 
 - **Targeted SEO optimization for Indonesian search queries (2026-11-19)** - status: **DONE**.
+- **Revert hero subtitle to original text (2026-11-19)** - status: **DONE**.
 
   **Objective** - Optimize Google Search discovery for Indonesian job seekers actively querying high-intent search terms like "loker bali", "lowongan bali", "lowongan kerja bali", and location/category variants, without breaking existing layout, ISR caching, or bilingual support.
 
