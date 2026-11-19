@@ -1,5 +1,17 @@
 # BaliKerja Build Tracker
 
+- **FAQ Section English Parity Fix (2026-11-19, staging→main)** - status: **DONE**.
+
+  **Objective** - Fix bug where the FAQ section ("Pertanyaan Umum Seputar Loker & Lowongan Kerja di Bali") on the homepage showed 4 cards in Bahasa Indonesia but only 2 cards when the user switched to English.
+
+  **Root cause** - `web/components/home/seo-content-section.tsx` had 4 `<div>` FAQ cards in the Indonesian (default) return block but only 2 in the English (`lang === "en"`) block — the two entries for "most in-demand job types" and "how to post a vacancy" were simply missing from the English branch.
+
+  **Fix** - Added the two missing English FAQ cards matching topics 3 & 4 from the Indonesian version:
+  - "What types of jobs are most in demand in Bali?" (hospitality, F&B, retail, admin, digital/IT)
+  - "How can a company post a job vacancy in Bali?" (Post a Job menu, affordable, local talent)
+
+  **Validation** - `npx tsc --noEmit` passed with 0 errors; `next build` passed with 0 errors, 52 static pages prerendered; no new ESLint warnings introduced.
+
 - **Homepage Testimonials Section with Bilingual Admin CMS and Seeds (2026-11-19, staging)** - status: **IN PROGRESS**.
 
   **Objective** - Implement a high-converting, visually branded testimonial section on the main homepage that seamlessly aligns with BaliKerja's emerald & dark slate theme, supports bilingual switching (ID/EN) for seekers and employers, can be fully managed (create, edit, reorder, toggle active, delete) from the Admin CMS (`/admin/cms/testimonials`), and includes authentic seed testimonials.

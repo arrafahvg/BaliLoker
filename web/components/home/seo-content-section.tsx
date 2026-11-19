@@ -67,6 +67,18 @@ export default function SeoContentSection() {
                     Yes, 100% free for job seekers. No account registration is required; you apply directly to employers via WhatsApp, email, or application link.
                   </p>
                 </div>
+                <div className="rounded-lg border border-border/60 bg-background/50 p-4">
+                  <h4 className="font-medium text-foreground">What types of jobs are most in demand in Bali?</h4>
+                  <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                    The most popular sectors include hospitality &amp; villas, restaurants &amp; cafés (barista, cook, waiter), retail, office administration, and the digital &amp; IT industry.
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border/60 bg-background/50 p-4">
+                  <h4 className="font-medium text-foreground">How can a company post a job vacancy in Bali?</h4>
+                  <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                    Businesses and employers can post a vacancy directly through the Post a Job menu — a fast process at an affordable price to reach local Bali talent.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
