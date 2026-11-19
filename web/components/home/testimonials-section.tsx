@@ -172,7 +172,7 @@ export default function TestimonialsSection({ testimonials }: TestimonialsSectio
           aria-label={t("testimonials_title")}
           tabIndex={0}
           className={cn(
-            "-mx-4 mt-6 flex snap-x snap-mandatory gap-6 overflow-x-auto px-4 pb-2",
+            "-mx-4 mt-6 flex snap-x snap-mandatory gap-6 overflow-x-auto px-6 pb-2 sm:px-4",
             "scroll-smooth rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
             "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           )}

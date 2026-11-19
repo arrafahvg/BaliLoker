@@ -36,8 +36,10 @@
      - Placed between `HowItWorksSection` and `EmployerCTA` on `web/app/page.tsx` to provide immediate social proof.
   5. **i18n Translations** (`web/lib/i18n/translations.ts`):
      - Added keys `testimonials_badge`, `testimonials_title`, `testimonials_sub`, `testimonials_filter_all`, `testimonials_tag_seeker`, `testimonials_tag_employer`, `testimonials_prev`, `testimonials_next`, `testimonials_goto` to both Indonesian and English dictionaries.
+  6. **Mobile layout fix — cards stuck to left screen edge** (`web/components/home/testimonials-section.tsx` and `web/components/home/upcoming-events.tsx`):
+     - On mobile, the event cards ("Acara & Job Fair di Bali") and testimonial cards sat flush against the left side of the screen because the scroll track's `-mx-4`/`px-4` canceled out to the `container-page` content edge (only 1rem from the viewport). Changed the track padding to `px-6 sm:px-4` (keeping `-mx-4`), giving mobile cards ~1.5rem breathing room on each side while preserving the flush edge-to-edge scroll behavior on `sm:` and up.
 
-  **Validation** - `npx tsc --noEmit` passed with 0 errors; `next build` passed with 0 errors producing 52 prerendered routes including `/admin/cms/testimonials`; ESLint on all touched files passed with 0 errors and 0 warnings.
+  **Validation** - `npx tsc --noEmit` passed with 0 errors; `next build` passed with 0 errors producing 52 prerendered pages; ESLint on all touched files passed with 0 errors and 0 warnings. Mobile card-padding fix verified in both `testimonials-section.tsx` and `upcoming-events.tsx`.
 
 
 - **Targeted SEO optimization for Indonesian search queries (2026-11-19)** - status: **DONE**.
