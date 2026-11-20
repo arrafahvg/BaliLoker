@@ -23,38 +23,27 @@ interface WhatsAppPhoneInputProps {
   "aria-label"?: string;
 }
 
-/** Shared field styling mirroring @/components/ui/input so the whole control
- *  looks like a single Input. */
-const fieldBase =
-  "flex h-11 appearance-none bg-transparent text-sm outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+/** Same styling as @/components/ui/input so each pill matches existing inputs. */
+const baseInput =
+  "flex h-11 items-center rounded-xl border border-input bg-background text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50";
 
-/** Outer container: the single border + radius that makes both parts look like one input. */
-const containerBase = cn(
-  fieldBase,
-  "relative inline-flex items-center gap-0 border border-input rounded-xl bg-background",
-  "focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40",
-);
-
-/** Left country code select — no border/radius of its own; it lives inside the container pill. */
+/** Left country code pill — clickable dropdown trigger. */
 const selectBase = cn(
-  fieldBase,
+  baseInput,
   "w-auto px-3 pr-10 cursor-pointer text-sm",
   "hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50",
 );
 
-/** Right local-digit number input — no border/radius of its own. */
+/** Right number input pill. */
 const inputBase = cn(
-  fieldBase,
+  baseInput,
   "flex-1 px-3 py-2 placeholder:text-muted-foreground",
 );
 
 /**
- * Reusable WhatsApp / phone input with a left-attached country code dropdown.
- *
- * Parent form state holds the full digits-only international number
- * (`${countryCode}${localDigits}`). Only `localDigits` is rendered inside the
- * text `<input>`. All formatting (`+`, spaces, dashes, leading `0`) is stripped
- * in real time and duplicate country codes / trunk zeros are normalized away.
+ * Reusable WhatsApp / phone input with two separate pills:
+ * a left country code dropdown and a right local-digit input.
+ * Each pill has its own border, rounded corners, and focus ring.
  */
 export function WhatsAppPhoneInput({
   value,
@@ -123,8 +112,8 @@ export function WhatsAppPhoneInput({
   );
 
   return (
-    <div className={containerBase} role="group" aria-label={ariaLabel ?? "Nomor WhatsApp / Phone"}>
-      {/* Country code section — chevron lives inside so it reads as a dropdown trigger. */}
+    <div className="inline-flex items-center gap-2" role="group" aria-label={ariaLabel ?? "Nomor WhatsApp / Phone"}>
+      {/* Country code pill — chevron lives inside so it reads as a dropdown trigger. */}
       <div className="relative">
         <select
           value={countryCode.code}
@@ -141,7 +130,7 @@ export function WhatsAppPhoneInput({
           ))}
         </select>
         <ChevronDown
-          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground group-hover:text-foreground transition-colors"
+          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden
         />
       </div>
