@@ -106,7 +106,14 @@ export function parsePhoneInput(raw: string, countryCode: string): ParsedPhone {
 
   // 3) Strip national trunk zeros — keep digits if stripping would empty.
   const stripped = digits.replace(/^0+/, "");
-  const local = stripped !== "" ? stripped : digits;
+  let local = stripped !== "" ? stripped : digits;
+
+  // 4) Cap total digits at 15 (E.164 maximum) so we never store more than
+  //    a valid international number allows.
+  const maxLocal = 15 - code.length;
+  if (local.length > maxLocal) {
+    local = local.slice(0, maxLocal);
+  }
 
   return { local, full: `${code}${local}`, matched: code };
 }

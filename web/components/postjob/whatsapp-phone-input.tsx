@@ -141,7 +141,6 @@ export function WhatsAppPhoneInput({
       <input
         type="tel"
         inputMode="numeric"
-        maxLength={14}
         value={localDigits}
         onChange={handleInputChange}
         placeholder={inputPlaceholder}
