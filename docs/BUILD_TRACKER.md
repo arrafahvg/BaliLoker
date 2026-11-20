@@ -27,6 +27,8 @@
 
   **Follow-up (acae990)** — Fixed double country code bug: `parsePhoneInput` now strips the leading country code whenever digits start with the active code and there are meaningful digits after it (regardless of length). So `6281234567890` under ID (+62) stays `6281234567890` instead of `626281234567890`. Smart `+` paste also strips the detected code from digits so `+61412345678` yields `61412345678` not `6161412345678`. The input always emits the full digits-only international number.
 
+  **Follow-up (0327a6e)** — Fixed paste dropping the last digit: HTML `maxLength={14}` counted every raw character (dashes included), so pasting `082-11442-112-5` (15 chars) was truncated to `082-11442-112-` before `onChange` fired. Removed `maxLength` from the input and enforce digit-based length in `parsePhoneInput` instead — cap total digits at 15 (E.164 maximum). Now `082-11442-112-5` correctly stores `6282114421125` with all digits preserved.
+
 - **FAQ Section English Parity Fix (2026-11-19, staging→main)** - status: **DONE**.
 
   **Objective** - Fix bug where the FAQ section ("Pertanyaan Umum Seputar Loker & Lowongan Kerja di Bali") on the homepage showed 4 cards in Bahasa Indonesia but only 2 cards when the user switched to English.
