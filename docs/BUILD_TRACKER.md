@@ -25,6 +25,8 @@
 
   **Follow-up (eaf3cb0)** — Added `appearance-none` to the country code select so the browser's native dropdown arrow no longer shows a second chevron beside our `ChevronDown` icon. Reduced country pill padding (`px-2 pr-9`) so it sizes proportionally to its content instead of being oversized. Each pill still keeps its own independent border, radius, and focus ring.
 
+  **Follow-up (acae990)** — Fixed double country code bug: `parsePhoneInput` now strips the leading country code whenever digits start with the active code and there are meaningful digits after it (regardless of length). So `6281234567890` under ID (+62) stays `6281234567890` instead of `626281234567890`. Smart `+` paste also strips the detected code from digits so `+61412345678` yields `61412345678` not `6161412345678`. The input always emits the full digits-only international number.
+
 - **FAQ Section English Parity Fix (2026-11-19, staging→main)** - status: **DONE**.
 
   **Objective** - Fix bug where the FAQ section ("Pertanyaan Umum Seputar Loker & Lowongan Kerja di Bali") on the homepage showed 4 cards in Bahasa Indonesia but only 2 cards when the user switched to English.
