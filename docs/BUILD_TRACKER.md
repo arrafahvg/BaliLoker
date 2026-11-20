@@ -19,6 +19,8 @@
 
   **Follow-up (481c6bf)** — Split into two side-by-side pills: country code dropdown and number input separated by a gap, each with its own `rounded-xl` pill shape, same height and focus ring. The chevron now sits *inside* the country code pill (`right-3` within a relative wrapper) so it's unambiguous that the left segment is a clickable dropdown trigger rather than a static label floating next to the number.
 
+  **Follow-up (3ddca43)** — Reverted to a single unified container pill matching the existing `Input` styling (single `border border-input rounded-xl` + focus ring on the outer wrapper; borderless/transparent inner select + input). Eliminates the double-border / broken separation between two separate pills. Chevron still lives inside the left country section so it reads as a clickable dropdown trigger.
+
 - **FAQ Section English Parity Fix (2026-11-19, staging→main)** - status: **DONE**.
 
   **Objective** - Fix bug where the FAQ section ("Pertanyaan Umum Seputar Loker & Lowongan Kerja di Bali") on the homepage showed 4 cards in Bahasa Indonesia but only 2 cards when the user switched to English.
