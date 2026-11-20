@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import JobInfoStep, { plainTextLength } from "./job-info-step";
 import { parseExtraTitles, TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
 import CompanyStep from "./company-step";
+import { isValidPhone } from "@/lib/phone";
 import PackageStep from "./package-step";
 import PreviewStep from "./preview-step";
 
@@ -126,6 +127,8 @@ const SERVER_ERROR_KEY: Record<string, string> = {
   CONTACT_NAME_REQUIRED: "err_required",
   CONTACT_EMAIL_INVALID: "err_email",
   CONTACT_PHONE_REQUIRED: "err_phone",
+  CONTACT_PHONE_INVALID: "err_phone",
+  APPLY_WHATSAPP_INVALID: "err_phone",
   TERMS_NOT_AGREED: "err_terms",
   PACKAGE_REQUIRED: "err_select",
   SALARY_INVALID: "err_salary_invalid",
@@ -179,7 +182,7 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
   const [verifyingTurnstile, setVerifyingTurnstile] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [showErrors, setShowErrors] = useState(false);
-  const [result, setResult] = useState<{ managementToken: string; submissionId: string } | null>(null);
+  const [result] = useState<{ managementToken: string; submissionId: string } | null>(null);
   const [copied, setCopied] = useState<null | "short" | "full">(null);
   // Interstitial while the browser navigates to the Midtrans payment page —
   // on slow connections the navigation can take a while (or stall), so the
@@ -229,10 +232,10 @@ export default function PostJobView({ packages }: { packages: Package[] }) {
         plainTextLength(form.description) >= 30;
     if (step === 1) {
       const hasApply = form.applyMethods.length > 0 &&
-        (form.applyMethods.includes("wa") ? form.whatsapp.trim().length >= 9 : true) &&
+        (!form.applyMethods.includes("wa") || isValidPhone(form.whatsapp)) &&
         (form.applyMethods.includes("email") ? /.+@.+\..+/.test(form.email) : true) &&
         (form.applyMethods.includes("external") ? /^https?:\/\//.test(form.applyUrl.trim()) : true);
-      return hasApply && !!form.contactName && /.+@.+\..+/.test(form.contactEmail) && form.contactPhone.trim().length >= 9;
+      return hasApply && !!form.contactName && /.+@.+\..+/.test(form.contactEmail) && isValidPhone(form.contactPhone);
     }
     if (step === 2) return !!form.pkgId;
     if (step === 3) return form.confirmAccurate && form.agreeTerms;

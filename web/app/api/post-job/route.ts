@@ -6,6 +6,7 @@ import { createJobSubmission } from "@/lib/repositories/submission";
 import { parseExtraTitles, TITLE_MAX, TITLE_MIN } from "@/lib/job-titles";
 import { getCategoriesBySlugs, getJobTypesByNames, getLocationsByNames } from "@/lib/repositories/posting";
 import { detectRiskSignals, persistRiskFlags } from "@/lib/risk";
+import { normalizePhone, isValidPhone } from "@/lib/phone";
 
 /**
  * POST /api/post-job — employer submission (spec §10–13, §44, §55).
@@ -105,7 +106,7 @@ export async function POST(request: NextRequest) {
   const packageCode = str("packageCode");
   const contactName = str("contactName");
   const contactEmail = str("contactEmail");
-  const contactPhone = str("contactPhone");
+  const contactPhone = normalizePhone(str("contactPhone"));
   const workMode = ["onsite", "hybrid", "remote"].includes(str("workMode")) ? str("workMode") : "onsite";
 
   if (title.length < TITLE_MIN || title.length > TITLE_MAX) return bad("TITLE_LENGTH");
@@ -120,6 +121,7 @@ export async function POST(request: NextRequest) {
   if (!contactName) return bad("CONTACT_NAME_REQUIRED");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) return bad("CONTACT_EMAIL_INVALID");
   if (!contactPhone) return bad("CONTACT_PHONE_REQUIRED");
+  if (!isValidPhone(contactPhone)) return bad("CONTACT_PHONE_INVALID");
   if (body.agreeTerms !== true) return bad("TERMS_NOT_AGREED");
   if (!packageCode) return bad("PACKAGE_REQUIRED");
 
@@ -131,11 +133,15 @@ export async function POST(request: NextRequest) {
 
   // Application methods (§11) — at least one valid
   const applyWeb = body.applyWeb === true;
-  const whatsapp = str("applyWhatsapp").replace(/[^0-9+]/g, "");
+  const applyMethods: string[] = Array.isArray(body.applyMethods)
+    ? [...new Set(body.applyMethods.map(String).filter(Boolean))]
+    : [];
+  const whatsapp = normalizePhone(str("applyWhatsapp"));
   const applyEmail = str("applyEmail");
   const applyUrl = str("applyUrl");
   const hasApply = Boolean(whatsapp) || Boolean(applyEmail) || Boolean(applyUrl) || applyWeb;
   if (!hasApply) return bad("APPLY_METHOD_REQUIRED");
+  if (applyMethods.includes("wa") && !isValidPhone(whatsapp)) return bad("APPLY_WHATSAPP_INVALID");
   if (applyUrl && !/^https?:\/\//.test(applyUrl)) return bad("APPLY_URL_INVALID");
 
   const listSlugs = (value: unknown, fallback: string) => Array.isArray(value) ? [...new Set([...value.map((v) => String(v).trim()).filter(Boolean), fallback].filter(Boolean))] : [fallback];
