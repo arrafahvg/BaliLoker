@@ -27,17 +27,22 @@ interface WhatsAppPhoneInputProps {
 const fieldBase =
   "flex h-11 appearance-none border border-input bg-background text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50";
 
-/** Left-attached country code select. Looks clickable on hover so users know it opens a list. */
+/** Left pill: country code select. Chevron lives inside this pill so it's
+ *  obvious it's a clickable dropdown trigger. */
 const selectBase = cn(
   fieldBase,
-  "w-auto rounded-l-xl border-r-0 px-3 pr-9 cursor-pointer hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50",
+  "w-auto rounded-xl border-r-0 px-3 pr-9 cursor-pointer hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50",
 );
 
-/** Right-side local-digit text input. */
+/** Right pill: local-digit text input. */
 const inputBase = cn(
   fieldBase,
-  "flex-1 rounded-r-xl border-l-0 px-3 py-2 placeholder:text-muted-foreground",
+  "flex-1 rounded-xl border-l-0 border-r-0 px-3 py-2 placeholder:text-muted-foreground",
 );
+
+/** Focus ring wraps both pills when either has focus. */
+const focusRing =
+  "focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40";
 
 /**
  * Reusable WhatsApp / phone input with a left-attached country code dropdown.
@@ -114,25 +119,35 @@ export function WhatsAppPhoneInput({
   );
 
   return (
-    <div className="relative group flex items-center gap-0" role="group" aria-label={ariaLabel ?? "Nomor WhatsApp / Phone"}>
-      <select
-        value={countryCode.code}
-        onChange={handleCountryChange}
-        disabled={disabled}
-        required={required}
-        aria-label="Country code"
-        className={selectBase}
-      >
-        {COUNTRY_CODES.map((c) => (
-          <option key={c.code} value={c.code}>
-            {c.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground group-hover:text-foreground transition-colors"
-        aria-hidden
-      />
+    <div
+      className={cn(
+        "relative inline-flex items-center gap-2",
+        focusRing,
+      )}
+      role="group"
+      aria-label={ariaLabel ?? "Nomor WhatsApp / Phone"}
+    >
+      {/* Country code pill — chevron lives inside this wrapper so it reads as a dropdown trigger. */}
+      <div className="relative">
+        <select
+          value={countryCode.code}
+          onChange={handleCountryChange}
+          disabled={disabled}
+          required={required}
+          aria-label="Country code"
+          className={selectBase}
+        >
+          {COUNTRY_CODES.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground group-hover:text-foreground transition-colors"
+          aria-hidden
+        />
+      </div>
       <input
         type="tel"
         inputMode="numeric"
