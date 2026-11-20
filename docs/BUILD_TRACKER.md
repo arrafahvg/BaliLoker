@@ -23,6 +23,8 @@
 
   **Follow-up (d281e14)** — Two fully separate pills again, but now each pill independently carries `border border-input rounded-xl` and its own `focus:border-primary focus:ring-2 focus:ring-ring/40`. Removed the shared outer container that drew one big green rectangle around both pills on focus. Result: consistent border thickness on both pills, each pill rounded individually, and focusing one pill only rings that pill.
 
+  **Follow-up (eaf3cb0)** — Added `appearance-none` to the country code select so the browser's native dropdown arrow no longer shows a second chevron beside our `ChevronDown` icon. Reduced country pill padding (`px-2 pr-9`) so it sizes proportionally to its content instead of being oversized. Each pill still keeps its own independent border, radius, and focus ring.
+
 - **FAQ Section English Parity Fix (2026-11-19, staging→main)** - status: **DONE**.
 
   **Objective** - Fix bug where the FAQ section ("Pertanyaan Umum Seputar Loker & Lowongan Kerja di Bali") on the homepage showed 4 cards in Bahasa Indonesia but only 2 cards when the user switched to English.
