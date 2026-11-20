@@ -27,10 +27,11 @@ interface WhatsAppPhoneInputProps {
 const baseInput =
   "flex h-11 items-center rounded-xl border border-input bg-background text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50";
 
-/** Left country code pill — clickable dropdown trigger. */
+/** Left country code pill — clickable dropdown trigger. appearance-none hides
+ *  the browser's native dropdown arrow so only our ChevronDown shows. */
 const selectBase = cn(
   baseInput,
-  "w-auto px-3 pr-10 cursor-pointer text-sm",
+  "appearance-none w-auto px-2 pr-9 cursor-pointer text-sm",
   "hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50",
 );
 
