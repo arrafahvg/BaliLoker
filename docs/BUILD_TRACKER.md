@@ -1,5 +1,20 @@
 # BaliKerja Build Tracker
 
+
+- **WhatsApp / phone inputs on /post-job support country codes & auto-sanitization (2026-11-20, staging)** - status: **DONE** (implementation commit `a71cb77`).
+
+  **Objective** - Let employers type/paste local or international WhatsApp/phone numbers naturally while guaranteeing form state, DB, and wa.me/<number> links always carry a clean digits-only international number (no `+`, spaces, dashes, or leading `0`).
+
+  **Implementation**
+  1. **Shared util (`web/lib/phone.ts`)**: `COUNTRY_CODES` (15 codes incl. ID/AU/SG/MY/US/UK/FR/DE/NL/JP/KR/IN/PH/TH/VN/AE), `parsePhoneInput()` (smart `+` paste → longest-prefix country match, strip formatting, drop duplicate country code when length > code.length + 5, strip trunk zeros), `normalizePhone()` backend fallback (`08…` → `628…`), `isValidPhone()` E.164 (`/^[1-9][0-9]{7,14}$/`, `62` needs ≥10 digits).
+  2. **`WhatsAppPhoneInput` component (`web/components/postjob/whatsapp-phone-input.tsx`)**: left-attached country `<select>` (default ID +62) + numeric `<input>` mirroring existing Input styling (h-11, rounded-xl, border border-input, focus:ring-ring/40); stores `${countryCode}${localDigits}` digits-only.
+  3. **`web/components/postjob/company-step.tsx`**: WhatsApp application field label → `WhatsApp Number`; contact field keeps `WhatsApp / Phone *`; both use `WhatsAppPhoneInput`; `Same as application WhatsApp` checkbox syncs contact phone when WhatsApp method is set.
+  4. **`web/components/postjob/post-job-view.tsx`**: `canNext()` step 1 uses `isValidPhone()` for WhatsApp (when selected) and contact phone; added `APPLY_WHATSAPP_INVALID` / `CONTACT_PHONE_INVALID` → `err_phone`.
+  5. **`web/app/api/post-job/route.ts`**: `applyWhatsapp`/`contactPhone` normalized via `normalizePhone()` (drops `+`, converts `08…` → `628…`); validates `isValidPhone` → `APPLY_WHATSAPP_INVALID`/`CONTACT_PHONE_INVALID`. DB storage format unchanged (digits-only, no `+`).
+  6. **Translations (`web/lib/i18n/translations.ts`)**: added `whatsapp_number` and `whatsapp_same_as_application` to both id and en.
+
+  **Validation** - `tsc --noEmit` PASS; `eslint --max-warnings=0` on all 6 changed/added files PASS; `npm run build` PASS (incl. `/post-job` and `/api/post-job`). `wa.me/<number>` links consume stored digits-only values, so both `62…` and non-`62` numbers render without `+` or double country codes. Email / External Link / Apply on Site flows untouched.
+
 - **FAQ Section English Parity Fix (2026-11-19, staging→main)** - status: **DONE**.
 
   **Objective** - Fix bug where the FAQ section ("Pertanyaan Umum Seputar Loker & Lowongan Kerja di Bali") on the homepage showed 4 cards in Bahasa Indonesia but only 2 cards when the user switched to English.
