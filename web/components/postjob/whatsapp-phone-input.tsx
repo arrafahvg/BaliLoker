@@ -66,13 +66,16 @@ export function WhatsAppPhoneInput({
   }, [value, countryCode.code]);
 
   // Digits rendered inside the text input (country code + leading zeros stripped).
+  // If stripping zeros would empty the value, keep the digits so a leading `0`
+  // (e.g. `0812…`) remains visible while typing.
   const localDigits = useMemo(() => {
     if (!value) return "";
     let digits = value;
     if (digits.startsWith(countryCode.code)) {
       digits = digits.slice(countryCode.code.length);
     }
-    return digits.replace(/^0+/, "");
+    const stripped = digits.replace(/^0+/, "");
+    return stripped !== "" ? stripped : digits;
   }, [value, countryCode.code]);
 
   const inputPlaceholder = useMemo(
@@ -94,8 +97,8 @@ export function WhatsAppPhoneInput({
         const c = COUNTRY_CODES.find((x) => x.code === parsed.matched);
         if (c) setCountryCode(c);
       }
-      // Only emit a non-empty full number when there are real local digits.
-      onChange(parsed.local ? parsed.full : "");
+      // Always emit the full international number (digits-only, no `+`).
+      onChange(parsed.full);
     },
     [countryCode.code, onChange],
   );

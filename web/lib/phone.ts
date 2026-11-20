@@ -76,8 +76,10 @@ export interface ParsedPhone {
  *     match against the country code list (longest first) and switch to it.
  *  2. Strip all formatting characters (done by digit stripping).
  *  3. Prevent duplicate country code: when digits start with the active code
- *     and are longer than code.length + 5, drop the leading code.
- *  4. Strip national trunk zeros (leading `0`).
+ *     and there are meaningful digits after it, drop the leading code.
+ *  4. Strip national trunk zeros (leading `0`). If stripping would leave
+ *     nothing, keep the digits as-is so typing a leading `0` (e.g. `0812…`)
+ *     doesn't wipe the input.
  */
 export function parsePhoneInput(raw: string, countryCode: string): ParsedPhone {
   let digits = stripDigits(raw);
@@ -88,16 +90,23 @@ export function parsePhoneInput(raw: string, countryCode: string): ParsedPhone {
     const matched = findCountryCode(digits);
     if (matched) {
       code = matched;
+      digits = digits.slice(code.length);
     }
   }
 
-  // 3) Prevent duplicate country code.
-  if (code && digits.startsWith(code) && digits.length > code.length + 5) {
+  // 2) Prevent duplicate country code.
+  if (
+    code &&
+    digits.startsWith(code) &&
+    digits.length > code.length &&
+    digits.slice(code.length).replace(/^0+/, "").length > 0
+  ) {
     digits = digits.slice(code.length);
   }
 
-  // 4) Strip national trunk zeros.
-  const local = digits.replace(/^0+/, "");
+  // 3) Strip national trunk zeros — keep digits if stripping would empty.
+  const stripped = digits.replace(/^0+/, "");
+  const local = stripped !== "" ? stripped : digits;
 
   return { local, full: `${code}${local}`, matched: code };
 }
