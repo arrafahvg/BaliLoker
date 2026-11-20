@@ -6,8 +6,10 @@ import { useLang } from "@/lib/i18n/context";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Field, Err } from "./form-fields";
+import { Field, Err, CheckToggle } from "./form-fields";
 import { ImageUpload } from "./image-upload";
+import { WhatsAppPhoneInput } from "./whatsapp-phone-input";
+import { isValidPhone } from "@/lib/phone";
 import type { PostForm } from "./post-job-view";
 import type { SetFn } from "./job-info-step";
 
@@ -43,8 +45,12 @@ export default function CompanyStep({
 }) {
   const { t } = useLang();
 
+
+  /** When checked, the contact WhatsApp/Phone mirrors the application WhatsApp number. */
+  const [sameAsApplication, setSameAsApplication] = useState(false);
+
+
   const emailOk = (v: string) => /.+@.+\..+/.test(v.trim());
-  const phoneOk = (v: string) => v.replace(/\D/g, "").length >= 9;
 
   /** "web" selection opens a keep-link-safe warning that must be confirmed. */
   const [webWarnOpen, setWebWarnOpen] = useState(false);
@@ -132,9 +138,9 @@ export default function CompanyStep({
       )}
 
       {form.applyMethods.includes("wa") && (
-        <Field label={`${t("whatsapp")} (62...)`}>
-          <Input value={form.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} placeholder="6281234567890" inputMode="tel" />
-          {showErrors && !phoneOk(form.whatsapp) && <Err>{t("err_phone")}</Err>}
+        <Field label={t("whatsapp_number")}>
+          <WhatsAppPhoneInput value={form.whatsapp} onChange={(full) => set("whatsapp", full)} />
+          {showErrors && !isValidPhone(form.whatsapp) && <Err>{t("err_phone")}</Err>}
         </Field>
       )}
       {form.applyMethods.includes("email") && (
@@ -175,9 +181,25 @@ export default function CompanyStep({
             <Input value={form.contactEmail} onChange={(e) => set("contactEmail", e.target.value)} type="email" placeholder="email@perusahaan.com" />
             {showErrors && !emailOk(form.contactEmail) && <Err>{t("err_email")}</Err>}
           </Field>
+          {form.applyMethods.includes("wa") && form.whatsapp.trim().length > 0 && (
+            <CheckToggle
+              label={t("whatsapp_same_as_application")}
+              checked={sameAsApplication}
+              onChange={(v) => {
+                setSameAsApplication(v);
+                if (v) set("contactPhone", form.whatsapp);
+              }}
+            />
+          )}
           <Field label={`${t("whatsapp")} / ${t("phone")} *`}>
-            <Input value={form.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} inputMode="tel" placeholder="6281234567890" />
-            {showErrors && !phoneOk(form.contactPhone) && <Err>{t("err_phone")}</Err>}
+            <WhatsAppPhoneInput
+              value={sameAsApplication ? form.whatsapp : form.contactPhone}
+              onChange={(full) => {
+                setSameAsApplication(false);
+                set("contactPhone", full);
+              }}
+            />
+            {showErrors && !isValidPhone(form.contactPhone) && <Err>{t("err_phone")}</Err>}
           </Field>
           <p className="text-xs text-muted-foreground">{t("contact_note") || "Digunakan untuk status persetujuan dan tautan kelola lowongan."}</p>
         </div>

@@ -1,5 +1,34 @@
 # BaliKerja Build Tracker
 
+
+- **WhatsApp / phone inputs on /post-job support country codes & auto-sanitization (2026-11-20, staging)** - status: **DONE** (implementation commit `a71cb77`).
+
+  **Objective** - Let employers type/paste local or international WhatsApp/phone numbers naturally while guaranteeing form state, DB, and wa.me/<number> links always carry a clean digits-only international number (no `+`, spaces, dashes, or leading `0`).
+
+  **Implementation**
+  1. **Shared util (`web/lib/phone.ts`)**: `COUNTRY_CODES` (15 codes incl. ID/AU/SG/MY/US/UK/FR/DE/NL/JP/KR/IN/PH/TH/VN/AE), `parsePhoneInput()` (smart `+` paste → longest-prefix country match, strip formatting, drop duplicate country code when length > code.length + 5, strip trunk zeros), `normalizePhone()` backend fallback (`08…` → `628…`), `isValidPhone()` E.164 (`/^[1-9][0-9]{7,14}$/`, `62` needs ≥10 digits).
+  2. **`WhatsAppPhoneInput` component (`web/components/postjob/whatsapp-phone-input.tsx`)**: left-attached country `<select>` (default ID +62) + numeric `<input>` mirroring existing Input styling (h-11, rounded-xl, border border-input, focus:ring-ring/40); stores `${countryCode}${localDigits}` digits-only.
+  3. **`web/components/postjob/company-step.tsx`**: WhatsApp application field label → `WhatsApp Number`; contact field keeps `WhatsApp / Phone *`; both use `WhatsAppPhoneInput`; `Same as application WhatsApp` checkbox syncs contact phone when WhatsApp method is set.
+  4. **`web/components/postjob/post-job-view.tsx`**: `canNext()` step 1 uses `isValidPhone()` for WhatsApp (when selected) and contact phone; added `APPLY_WHATSAPP_INVALID` / `CONTACT_PHONE_INVALID` → `err_phone`.
+  5. **`web/app/api/post-job/route.ts`**: `applyWhatsapp`/`contactPhone` normalized via `normalizePhone()` (drops `+`, converts `08…` → `628…`); validates `isValidPhone` → `APPLY_WHATSAPP_INVALID`/`CONTACT_PHONE_INVALID`. DB storage format unchanged (digits-only, no `+`).
+  6. **Translations (`web/lib/i18n/translations.ts`)**: added `whatsapp_number` and `whatsapp_same_as_application` to both id and en.
+
+  **Validation** - `tsc --noEmit` PASS; `eslint --max-warnings=0` on all 6 changed/added files PASS; `npm run build` PASS (incl. `/post-job` and `/api/post-job`). `wa.me/<number>` links consume stored digits-only values, so both `62…` and non-`62` numbers render without `+` or double country codes. Email / External Link / Apply on Site flows untouched.
+
+  **Follow-up (8d9a03a)** — Made the country code selector clearly interactive: `cursor-pointer`, `hover:bg-secondary` on the ID (+62) segment, larger chevron that darkens on hover (`group-hover:text-foreground`), so users know it opens a dropdown rather than being a static label.
+
+  **Follow-up (481c6bf)** — Split into two side-by-side pills: country code dropdown and number input separated by a gap, each with its own `rounded-xl` pill shape, same height and focus ring. The chevron now sits *inside* the country code pill (`right-3` within a relative wrapper) so it's unambiguous that the left segment is a clickable dropdown trigger rather than a static label floating next to the number.
+
+  **Follow-up (3ddca43)** — Reverted to a single unified container pill matching the existing `Input` styling (single `border border-input rounded-xl` + focus ring on the outer wrapper; borderless/transparent inner select + input). Eliminates the double-border / broken separation between two separate pills. Chevron still lives inside the left country section so it reads as a clickable dropdown trigger.
+
+  **Follow-up (d281e14)** — Two fully separate pills again, but now each pill independently carries `border border-input rounded-xl` and its own `focus:border-primary focus:ring-2 focus:ring-ring/40`. Removed the shared outer container that drew one big green rectangle around both pills on focus. Result: consistent border thickness on both pills, each pill rounded individually, and focusing one pill only rings that pill.
+
+  **Follow-up (eaf3cb0)** — Added `appearance-none` to the country code select so the browser's native dropdown arrow no longer shows a second chevron beside our `ChevronDown` icon. Reduced country pill padding (`px-2 pr-9`) so it sizes proportionally to its content instead of being oversized. Each pill still keeps its own independent border, radius, and focus ring.
+
+  **Follow-up (acae990)** — Fixed double country code bug: `parsePhoneInput` now strips the leading country code whenever digits start with the active code and there are meaningful digits after it (regardless of length). So `6281234567890` under ID (+62) stays `6281234567890` instead of `626281234567890`. Smart `+` paste also strips the detected code from digits so `+61412345678` yields `61412345678` not `6161412345678`. The input always emits the full digits-only international number.
+
+  **Follow-up (0327a6e)** — Fixed paste dropping the last digit: HTML `maxLength={14}` counted every raw character (dashes included), so pasting `082-11442-112-5` (15 chars) was truncated to `082-11442-112-` before `onChange` fired. Removed `maxLength` from the input and enforce digit-based length in `parsePhoneInput` instead — cap total digits at 15 (E.164 maximum). Now `082-11442-112-5` correctly stores `6282114421125` with all digits preserved.
+
 - **FAQ Section English Parity Fix (2026-11-19, staging→main)** - status: **DONE**.
 
   **Objective** - Fix bug where the FAQ section ("Pertanyaan Umum Seputar Loker & Lowongan Kerja di Bali") on the homepage showed 4 cards in Bahasa Indonesia but only 2 cards when the user switched to English.
