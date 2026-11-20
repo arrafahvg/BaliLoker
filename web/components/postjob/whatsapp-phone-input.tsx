@@ -23,26 +23,30 @@ interface WhatsAppPhoneInputProps {
   "aria-label"?: string;
 }
 
-/** Shared field styling mirroring @/components/ui/input so both parts look like one input. */
+/** Shared field styling mirroring @/components/ui/input so the whole control
+ *  looks like a single Input. */
 const fieldBase =
-  "flex h-11 appearance-none border border-input bg-background text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50";
+  "flex h-11 appearance-none bg-transparent text-sm outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
-/** Left pill: country code select. Chevron lives inside this pill so it's
- *  obvious it's a clickable dropdown trigger. */
+/** Outer container: the single border + radius that makes both parts look like one input. */
+const containerBase = cn(
+  fieldBase,
+  "relative inline-flex items-center gap-0 border border-input rounded-xl bg-background",
+  "focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40",
+);
+
+/** Left country code select — no border/radius of its own; it lives inside the container pill. */
 const selectBase = cn(
   fieldBase,
-  "w-auto rounded-xl border-r-0 px-3 pr-9 cursor-pointer hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50",
+  "w-auto px-3 pr-10 cursor-pointer text-sm",
+  "hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50",
 );
 
-/** Right pill: local-digit text input. */
+/** Right local-digit number input — no border/radius of its own. */
 const inputBase = cn(
   fieldBase,
-  "flex-1 rounded-xl border-l-0 border-r-0 px-3 py-2 placeholder:text-muted-foreground",
+  "flex-1 px-3 py-2 placeholder:text-muted-foreground",
 );
-
-/** Focus ring wraps both pills when either has focus. */
-const focusRing =
-  "focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40";
 
 /**
  * Reusable WhatsApp / phone input with a left-attached country code dropdown.
@@ -119,15 +123,8 @@ export function WhatsAppPhoneInput({
   );
 
   return (
-    <div
-      className={cn(
-        "relative inline-flex items-center gap-2",
-        focusRing,
-      )}
-      role="group"
-      aria-label={ariaLabel ?? "Nomor WhatsApp / Phone"}
-    >
-      {/* Country code pill — chevron lives inside this wrapper so it reads as a dropdown trigger. */}
+    <div className={containerBase} role="group" aria-label={ariaLabel ?? "Nomor WhatsApp / Phone"}>
+      {/* Country code section — chevron lives inside so it reads as a dropdown trigger. */}
       <div className="relative">
         <select
           value={countryCode.code}
