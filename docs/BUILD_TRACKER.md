@@ -15,6 +15,8 @@
 
   **Validation** - `tsc --noEmit` PASS; `eslint --max-warnings=0` on all 6 changed/added files PASS; `npm run build` PASS (incl. `/post-job` and `/api/post-job`). `wa.me/<number>` links consume stored digits-only values, so both `62…` and non-`62` numbers render without `+` or double country codes. Email / External Link / Apply on Site flows untouched.
 
+  **Follow-up (8d9a03a)** — Made the country code selector clearly interactive: `cursor-pointer`, `hover:bg-secondary` on the ID (+62) segment, larger chevron that darkens on hover (`group-hover:text-foreground`), so users know it opens a dropdown rather than being a static label.
+
 - **FAQ Section English Parity Fix (2026-11-19, staging→main)** - status: **DONE**.
 
   **Objective** - Fix bug where the FAQ section ("Pertanyaan Umum Seputar Loker & Lowongan Kerja di Bali") on the homepage showed 4 cards in Bahasa Indonesia but only 2 cards when the user switched to English.
