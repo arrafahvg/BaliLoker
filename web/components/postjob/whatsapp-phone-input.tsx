@@ -27,10 +27,10 @@ interface WhatsAppPhoneInputProps {
 const fieldBase =
   "flex h-11 appearance-none border border-input bg-background text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50";
 
-/** Left-attached country code select. */
+/** Left-attached country code select. Looks clickable on hover so users know it opens a list. */
 const selectBase = cn(
   fieldBase,
-  "w-auto rounded-l-xl border-r-0 px-3 pr-9",
+  "w-auto rounded-l-xl border-r-0 px-3 pr-9 cursor-pointer hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50",
 );
 
 /** Right-side local-digit text input. */
@@ -114,7 +114,7 @@ export function WhatsAppPhoneInput({
   );
 
   return (
-    <div className="flex items-center gap-0" role="group" aria-label={ariaLabel ?? "Nomor WhatsApp / Phone"}>
+    <div className="relative group flex items-center gap-0" role="group" aria-label={ariaLabel ?? "Nomor WhatsApp / Phone"}>
       <select
         value={countryCode.code}
         onChange={handleCountryChange}
@@ -130,7 +130,7 @@ export function WhatsAppPhoneInput({
         ))}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground group-hover:text-foreground transition-colors"
         aria-hidden
       />
       <input
