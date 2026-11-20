@@ -17,6 +17,8 @@
 
   **Follow-up (8d9a03a)** — Made the country code selector clearly interactive: `cursor-pointer`, `hover:bg-secondary` on the ID (+62) segment, larger chevron that darkens on hover (`group-hover:text-foreground`), so users know it opens a dropdown rather than being a static label.
 
+  **Follow-up (481c6bf)** — Split into two side-by-side pills: country code dropdown and number input separated by a gap, each with its own `rounded-xl` pill shape, same height and focus ring. The chevron now sits *inside* the country code pill (`right-3` within a relative wrapper) so it's unambiguous that the left segment is a clickable dropdown trigger rather than a static label floating next to the number.
+
 - **FAQ Section English Parity Fix (2026-11-19, staging→main)** - status: **DONE**.
 
   **Objective** - Fix bug where the FAQ section ("Pertanyaan Umum Seputar Loker & Lowongan Kerja di Bali") on the homepage showed 4 cards in Bahasa Indonesia but only 2 cards when the user switched to English.
