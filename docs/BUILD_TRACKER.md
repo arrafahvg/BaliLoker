@@ -21,6 +21,8 @@
 
   **Follow-up (3ddca43)** — Reverted to a single unified container pill matching the existing `Input` styling (single `border border-input rounded-xl` + focus ring on the outer wrapper; borderless/transparent inner select + input). Eliminates the double-border / broken separation between two separate pills. Chevron still lives inside the left country section so it reads as a clickable dropdown trigger.
 
+  **Follow-up (d281e14)** — Two fully separate pills again, but now each pill independently carries `border border-input rounded-xl` and its own `focus:border-primary focus:ring-2 focus:ring-ring/40`. Removed the shared outer container that drew one big green rectangle around both pills on focus. Result: consistent border thickness on both pills, each pill rounded individually, and focusing one pill only rings that pill.
+
 - **FAQ Section English Parity Fix (2026-11-19, staging→main)** - status: **DONE**.
 
   **Objective** - Fix bug where the FAQ section ("Pertanyaan Umum Seputar Loker & Lowongan Kerja di Bali") on the homepage showed 4 cards in Bahasa Indonesia but only 2 cards when the user switched to English.
