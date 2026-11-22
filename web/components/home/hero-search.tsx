@@ -51,12 +51,6 @@ export default function HeroSearch({
 
   return (
     <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#F4FBF7]/65 via-white to-[#F4FBF7]/65">
-      {children ?? (
-        <>
-          <CandiBentarVector />
-          <RiceTerraceVector />
-        </>
-      )}
       <div className="container-page relative z-10 pb-10 pt-12 sm:pb-14 sm:pt-16">
         <div className="mx-auto max-w-2xl text-center">
           <div className="mb-5 flex items-center justify-center gap-3">
@@ -163,6 +157,16 @@ export default function HeroSearch({
           </span>
         </div>
       </div>
+      {/* Decorative SVG vectors rendered AFTER the text content in DOM order.
+          They are absolute-positioned so visual output is identical, but placing
+          them last means the browser encounters the <h1> early in the HTML stream
+          (~2 KB in) instead of after 253 KB of inline SVG — fixing NO_LCP. */}
+      {children ?? (
+        <>
+          <CandiBentarVector />
+          <RiceTerraceVector />
+        </>
+      )}
     </section>
   );
 }
