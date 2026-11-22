@@ -1401,7 +1401,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 | 13 | Dynamic sitemap | §41 | DONE (DB) | Codex | Sitemap reads published Supabase jobs plus live categories and locations; commit `e3b0871`. |
 
-| 14 | Performance (Lighthouse 90+) | §42 | NOT MEASURED | — | run Lighthouse against production build |
+| 14 | Performance (Lighthouse 90+) | §42 | IN PROGRESS | Cline | ISR caching + scanner guard + KV merge done (Error 1102 fixed). Added Cache-Control headers for _next/static/_next/image/favicon (zero CPU). PageSpeed/Lighthouse baseline still pending measurement. |
 
 | 15 | Mobile UX + bottom nav | §58 | DONE | Claude | sticky bottom nav rendered |
 
@@ -1805,7 +1805,7 @@ Legend: `☐` NOT STARTED · `…` IN PROGRESS · `✓` DONE · `⤯` DEFERRED �
 
 | §41 | Sitemap | ✓ |
 
-| §42 | Performance | ⚠ NOT MEASURED |
+| §42 | Performance | ⚠ IN PROGRESS |
 
 | §43 | Caching | ✓ |
 
