@@ -51,7 +51,14 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
       if (!cancelled) setIsAdmin(Boolean(admin));
     };
 
-    void check();
+    const runCheck = () => {
+      if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+        window.requestIdleCallback(() => void check());
+      } else {
+        setTimeout(() => void check(), 1000);
+      }
+    };
+    runCheck();
     const { data: sub } = supabase.auth.onAuthStateChange(() => {
       if (!cancelled) check();
     });
@@ -84,8 +91,15 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
         <Link href="/" className="flex items-center gap-2 font-heading text-lg font-extrabold tracking-tight">
           {siteLogoUrl ? (
             // Admin-uploaded logo via /admin/settings → Branding.
+            // Explicit width & height prevent layout shifts (CLS) while CSS maintains aspect ratio.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={siteLogoUrl} alt="BaliKerja" className="h-9 w-auto max-w-[160px] object-contain" />
+            <img
+              src={siteLogoUrl}
+              alt="BaliKerja"
+              width={140}
+              height={36}
+              className="h-9 w-auto max-w-[160px] object-contain"
+            />
           ) : (
             <>
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">

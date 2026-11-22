@@ -69,6 +69,9 @@ export default function EventCard({ event, compact = false, className }: EventCa
           <img
             src={event.poster_url}
             alt={event.title}
+            width={360}
+            height={225}
+            decoding="async"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
           />

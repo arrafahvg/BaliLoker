@@ -12,7 +12,16 @@ import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { setRouteLoading } from "@/components/layout/route-loading-overlay";
 import { CandiBentarVector, RiceTerraceVector } from "@/components/home/balinese-section-vectors";
 
-export default function HeroSearch({ locations, categories }: { locations: Location[]; categories: Category[] }) {
+export default function HeroSearch({
+  locations,
+  categories,
+  children,
+}: {
+  locations: Location[];
+  categories: Category[];
+  /** Optional background vector decorations rendered on the server to keep them out of client JS. */
+  children?: React.ReactNode;
+}) {
   const { t, lang } = useLang();
   const router = useRouter();
   const params = useSearchParams();
@@ -42,8 +51,12 @@ export default function HeroSearch({ locations, categories }: { locations: Locat
 
   return (
     <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#F4FBF7]/65 via-white to-[#F4FBF7]/65">
-      <CandiBentarVector />
-      <RiceTerraceVector />
+      {children ?? (
+        <>
+          <CandiBentarVector />
+          <RiceTerraceVector />
+        </>
+      )}
       <div className="container-page relative z-10 pb-10 pt-12 sm:pb-14 sm:pt-16">
         <div className="mx-auto max-w-2xl text-center">
           <div className="mb-5 flex items-center justify-center gap-3">

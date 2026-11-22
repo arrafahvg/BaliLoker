@@ -40,7 +40,10 @@ export function LogoImage({ src, alt, name, icon, className }: LogoImageProps) {
     <img
       src={src}
       alt={alt}
+      width={48}
+      height={48}
       loading="lazy"
+      decoding="async"
       onError={() => setBroken(true)}
       className={cn("h-full w-full object-cover", className)}
     />
