@@ -44,13 +44,13 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: {
       card: "summary_large_image",
     },
-    // Google Search Console ownership verification. Set
-    // NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION to the `content` value Google gives
-    // you (URL property → "HTML tag" method) and Next.js renders
-    // <meta name="google-site-verification" content="...">. Leave unset when
-    // verifying via DNS TXT instead (no meta tag is rendered).
-    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
-      ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } }
+    // Google Search Console ownership verification — HTML tag method, staging only.
+    // Rendered only on Vercel Preview deployments (VERCEL_ENV === "preview", i.e. the
+    // staging branch at https://staging-vegasproject.vercel.app/). Never rendered on
+    // Production (main), where VERCEL_ENV === "production".
+    // Token: PuKViV7BiKMPaCGey5H0MK2HLM06yc1b82d6nVOXcKc
+    ...(process.env.VERCEL_ENV === "preview"
+      ? { verification: { google: "PuKViV7BiKMPaCGey5H0MK2HLM06yc1b82d6nVOXcKc" } }
       : {}),
     ...(favicon ? { icons: { icon: favicon } } : {}),
   };
