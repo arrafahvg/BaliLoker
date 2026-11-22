@@ -154,13 +154,43 @@ async function HomeContent() {
       <BannerSlot placement="home_top" banners={banners} />
       <Suspense
         fallback={
-          <div className="container-page pt-12 pb-16">
-            <div className="mx-auto max-w-2xl space-y-3">
-              <Skeleton className="h-5 w-40 rounded-full" />
-              <Skeleton className="h-9 w-3/4 rounded-lg" />
-              <Skeleton className="h-11 rounded-full" />
+          /*
+           * This skeleton must match HeroSearch's rendered height as closely as
+           * possible. A height mismatch between the fallback and the real hero
+           * is what produced CLS 0.143 on desktop — everything below the hero
+           * shifted down when HeroSearch replaced the skeleton after hydration.
+           *
+           * Structure mirrors hero-search.tsx exactly:
+           *   - section wrapper with same padding (pt-12 pb-10 sm:pt-16 sm:pb-14)
+           *   - tagline row  → h-5
+           *   - h1 block     → h-9 sm:h-11  (text-4xl sm:text-5xl)
+           *   - subtitle     → h-5
+           *   - search form  → h-[52px] (the pill form bar)
+           *   - CV CTA card  → h-[76px] sm:h-[72px]
+           *   - trust badges → h-5
+           */
+          <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#F4FBF7]/65 via-white to-[#F4FBF7]/65">
+            <div className="container-page relative z-10 pb-10 pt-12 sm:pb-14 sm:pt-16">
+              <div className="mx-auto max-w-2xl space-y-5 text-center">
+                {/* tagline row */}
+                <Skeleton className="mx-auto h-5 w-36 rounded-full" />
+                {/* h1 */}
+                <Skeleton className="mx-auto h-9 w-3/4 rounded-lg sm:h-11" />
+                {/* subtitle */}
+                <Skeleton className="mx-auto h-5 w-2/3 rounded-md" />
+              </div>
+              {/* search form bar */}
+              <Skeleton className="mx-auto mt-8 h-[52px] max-w-3xl rounded-full" />
+              {/* CV CTA card */}
+              <Skeleton className="mx-auto mt-6 h-[76px] max-w-3xl rounded-2xl sm:h-[72px]" />
+              {/* trust badges row */}
+              <div className="mx-auto mt-6 flex max-w-3xl justify-center gap-6">
+                <Skeleton className="h-4 w-28 rounded-md" />
+                <Skeleton className="h-4 w-24 rounded-md" />
+                <Skeleton className="h-4 w-28 rounded-md" />
+              </div>
             </div>
-          </div>
+          </section>
         }
       >
         <HeroSearch locations={locations} categories={categories}>
