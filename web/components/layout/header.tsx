@@ -91,15 +91,16 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 font-heading text-lg font-extrabold tracking-tight">
           {siteLogoUrl ? (
-            // Admin-uploaded logo via /admin/settings → Branding.
-            // next/image with priority: above-the-fold, helps LCP.
-            // Explicit width & height prevent layout shifts (CLS).
+            // No `priority` - the logo is only 36 px tall and must NOT become
+            // the LCP candidate. priority injects a preload hint that makes Lighthouse
+            // select this tiny image as LCP, failing the minimum-size threshold (NO_LCP
+            // on desktop). The <h1> in HeroSearch is the correct LCP element.
+            // Explicit width and height prevent layout shifts (CLS).
             <Image
               src={siteLogoUrl}
               alt="BaliKerja"
               width={140}
               height={36}
-              priority
               className="h-9 w-auto max-w-[160px] object-contain"
               unoptimized={siteLogoUrl.startsWith("http") && !siteLogoUrl.includes("supabase")}
             />
