@@ -1,18 +1,73 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="https://db.com/logo_v2.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#1a6b5a" />
     <meta name="description" content="BaliKerja — Temukan lowongan kerja terbaru di Bali. Gratis untuk pencari kerja, pasang lowongan mulai Rp5.000." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" fetchpriority="high" />
     <title>BaliKerja — Lowongan Kerja di Bali</title>
+    <style>
+      /* Minimal critical styles so the pre-render shell is visually correct
+         before Tailwind/React loads. These match index.css CSS variables. */
+      :root {
+        --bg: hsl(40, 40%, 99%);
+        --fg: hsl(200, 18%, 12%);
+        --primary: hsl(174, 58%, 26%);
+        --muted-fg: hsl(200, 8%, 46%);
+        --font-heading: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+        --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+      }
+      body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); }
+      #hero-shell { padding: 3rem 1rem 2.5rem; text-align: center; }
+      #hero-shell h1 {
+        margin: 1.25rem auto 0;
+        max-width: 42rem;
+        font-family: var(--font-heading);
+        font-size: clamp(2rem, 5vw, 3rem);
+        font-weight: 800;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        color: var(--fg);
+      }
+      #hero-shell p {
+        margin: 1rem auto 0;
+        max-width: 36rem;
+        font-size: 1.0625rem;
+        color: var(--muted-fg);
+      }
+      #hero-shell .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        border: 1px solid color-mix(in srgb, var(--primary) 20%, transparent);
+        background: color-mix(in srgb, var(--primary) 5%, transparent);
+        border-radius: 9999px;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--primary);
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!--
+        Static pre-render of the Hero section.
+        React's createRoot().render() will replace this automatically on mount.
+        Purpose: give Lighthouse / PageSpeed a real <h1> LCP element that is
+        present in the initial HTML, before any JavaScript executes.
+      -->
+      <div id="hero-shell" aria-hidden="false">
+        <span class="badge">Lowongan kerja di Bali</span>
+        <h1>Temukan Kerja di Bali</h1>
+        <p>Lowongan kerja terbaru dari berbagai perusahaan di seluruh Bali. Gratis untuk pencari kerja, tanpa registrasi.</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
