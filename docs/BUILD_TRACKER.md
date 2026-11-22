@@ -1401,7 +1401,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 | 13 | Dynamic sitemap | §41 | DONE (DB) | Codex | Sitemap reads published Supabase jobs plus live categories and locations; commit `e3b0871`. |
 
-| 14 | Performance (Lighthouse 90+) | §42 | IN PROGRESS | Cline | ISR caching + scanner guard + KV merge done (Error 1102 fixed). Added Cache-Control headers for _next/static/_next/image/favicon (zero CPU). PageSpeed/Lighthouse baseline still pending measurement. |
+| 14 | Performance (Lighthouse 90+) | §42 | IN PROGRESS | Cline | ISR + scanner guard + KV merge + Cache-Control headers done. next/image on LogoImage/EventCard (2.9MB -> ~200KB est). FeaturedJobs CLS fixed (removed redundant client filter). Lighthouse desktop: score 38, LCP 2.9s, CLS 0.143, TBT 1710ms. Pending: TTFB 1.4s, TBT reduction, re-measure. |
 
 | 15 | Mobile UX + bottom nav | §58 | DONE | Claude | sticky bottom nav rendered |
 
