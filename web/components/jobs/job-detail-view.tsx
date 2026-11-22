@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -352,11 +353,12 @@ export default function JobDetailView({
                   className="group relative mt-5 block w-full overflow-hidden rounded-xl border border-border bg-secondary/40"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <Image
                     src={posterUrl}
                     alt={`${job.title} — ${job.company}`}
                     loading="lazy"
                     className="mx-auto max-h-[70vh] w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]"
+                    unoptimized={posterUrl.startsWith("http") && !posterUrl.includes("supabase")}
                   />
                   <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white">
                     <Maximize2 className="h-3 w-3" aria-hidden /> {t("view_poster")}
@@ -556,10 +558,11 @@ export default function JobDetailView({
         >
           <DialogCloseButton onClose={() => setPosterOpen(false)} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <Image
             src={posterUrl}
             alt={`${job.title} — ${job.company}`}
             className="mx-auto max-h-[80vh] w-auto max-w-full rounded-lg object-contain"
+            unoptimized={posterUrl.startsWith("http") && !posterUrl.includes("supabase")}
           />
         </Dialog>
       )}
