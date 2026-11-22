@@ -68,13 +68,10 @@ export default function HeroSearch({
         <form
           onSubmit={submit}
           className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border bg-card p-2 shadow-xl shadow-primary/5 lg:rounded-full lg:p-2"
-          {/* WebMCP declarative annotation — lets AI agents identify and
-              interact with this search form reliably without DOM scraping.
-              https://developer.chrome.com/docs/ai/webmcp/declarative-api */}
-          {...({
-            "mcp-tool": "search_jobs",
-            "mcp-description": "Search for job listings in Bali by keyword, location, and category",
-          } as Record<string, string>)}
+          // WebMCP declarative annotation: lets AI agents identify and interact
+          // with this search form reliably without DOM scraping.
+          // https://developer.chrome.com/docs/ai/webmcp/declarative-api
+          {...({ "mcp-tool": "search_jobs", "mcp-description": "Search for job listings in Bali by keyword, location, and category" } as Record<string, string>)}
         >
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
             <div className="relative flex-1">
