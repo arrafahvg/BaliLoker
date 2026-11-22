@@ -201,7 +201,7 @@ export default function TestimonialsSection({ testimonials }: TestimonialsSectio
                   <div>
                     {/* Top Row: Stars & Tag */}
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-0.5" aria-label={`${item.rating} out of 5 stars`}>
+                      <div className="flex items-center gap-0.5" role="img" aria-label={`${item.rating} out of 5 stars`}>
                         {Array.from({ length: 5 }, (_, i) => (
                           <Star
                             key={i}

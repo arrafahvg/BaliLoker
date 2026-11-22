@@ -37,8 +37,8 @@ export default function BannerSlot({
 
   return (
     <div className="container-page space-y-5 pb-6 sm:pb-8">
-      {placed.map((b, i) => (
-        <BannerImage key={b.id} banner={b} className="aspect-[1200/300] h-auto w-full rounded-2xl" priority={i === 0} />
+      {placed.map((b) => (
+        <BannerImage key={b.id} banner={b} className="aspect-[1200/300] h-auto w-full rounded-2xl" priority={false} />
       ))}
     </div>
   );

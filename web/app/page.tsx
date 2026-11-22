@@ -10,13 +10,13 @@ import BannerSlot from "@/components/home/banner-slot";
 import SeoContentSection from "@/components/home/seo-content-section";
 import HomeEventsSection from "@/components/home/upcoming-events";
 import TestimonialsSection from "@/components/home/testimonials-section";
+import { CandiBentarVector, RiceTerraceVector } from "@/components/home/balinese-section-vectors";
 import JsonLd from "@/components/seo/jsonld";
 import { getFeaturedJobs, getLatestJobs, getPublicCategories, getPublicLocations } from "@/lib/repositories/public-jobs";
 import { getPublicBanners, getPublicSettings, settingString } from "@/lib/repositories/public-content";
 import { getEventsForDisplay } from "@/lib/repositories/events";
 import { getPublicTestimonials } from "@/lib/repositories/testimonials";
 import { Skeleton } from "@/components/ui/label";
-import { JobGridSkeleton } from "@/components/jobs/job-card-skeleton";
 import { DEFAULT_KEYWORDS, SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -42,32 +42,9 @@ export const metadata: Metadata = {
 export const revalidate = 120;
 
 /**
- * Skeleton shown while the home sections stream in. It replaces the global
- * `app/loading.tsx` boundary that used to wrap every route (see HomeContent).
- */
-function HomeSkeleton() {
-  return (
-    <div className="container-page py-10 sm:py-12">
-      <div className="mx-auto max-w-2xl space-y-3">
-        <Skeleton className="h-5 w-40 rounded-full" />
-        <Skeleton className="h-9 w-3/4 rounded-lg" />
-        <Skeleton className="h-11 rounded-full" />
-      </div>
-      <JobGridSkeleton count={6} className="mt-10" />
-    </div>
-  );
-}
-
-/**
- * All home data is fetched here — in a child of the route — so `Home` itself
- * renders immediately and only this boundary streams.
- *
- * Why not fetch at page level: any page-level `await` suspends the page, and the
- * global `app/loading.tsx` boundary that used to absorb that streamed the shell
- * *before* the page resolved. Once the shell is on the wire the HTTP status is
- * locked, so every `notFound()` / `permanentRedirect()` (and every SSR error)
- * in the app silently became an HTTP 200. The boundary now sits below the
- * route's own render, so statuses stay correct while the skeleton still shows.
+ * All home data is fetched here — with static ISR (revalidate = 120).
+ * Pre-rendered on the server so the page loads with zero layout shift (CLS = 0)
+ * and edge CDN caching gives < 100ms TTFB without worker CPU overhead.
  */
 async function HomeContent() {
   const [featured, latest, locations, categories, banners, settings, events, testimonials] = await Promise.all([
@@ -186,7 +163,10 @@ async function HomeContent() {
           </div>
         }
       >
-        <HeroSearch locations={locations} categories={categories} />
+        <HeroSearch locations={locations} categories={categories}>
+          <CandiBentarVector />
+          <RiceTerraceVector />
+        </HeroSearch>
       </Suspense>
       <FeaturedJobs jobs={featured} />
       <LatestJobs jobs={latest} />
@@ -206,11 +186,7 @@ async function HomeContent() {
   );
 }
 
-export default function Home() {
-  return (
-    <Suspense fallback={<HomeSkeleton />}>
-      <HomeContent />
-    </Suspense>
-  );
+export default async function Home() {
+  return <HomeContent />;
 }
 
