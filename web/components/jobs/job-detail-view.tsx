@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Wallet, Clock, Calendar, GraduationCap, Users, Globe,
   Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft, FileText,
-  ChevronDown, Loader2, Maximize2, Heart,
+  ChevronDown, Image as PosterIcon, Loader2, Maximize2, Heart,
 } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
@@ -353,7 +353,25 @@ export default function JobDetailView({
                   aria-label={t("view_poster")}
                   className="group relative mt-5 block w-full overflow-hidden rounded-xl border border-border bg-secondary/40"
                 >
-                  <div className="relative flex h-full w-full items-center justify-center">
+                  {/* Poster area always keeps a minimum height so it never collapses
+                      while loading (no "flash of nothing"). A placeholder surface
+                      with a spinner is shown until the image loads, then the real
+                      poster fades in. */}
+                  <div className="relative flex w-full items-center justify-center min-h-[150px] sm:min-h-[200px]">
+                    {!posterLoaded && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-secondary/30">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border mb-2 bg-secondary/60">
+                          <PosterIcon
+                            className="h-5 w-5 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <Loader2
+                          className="h-5 w-5 animate-spin text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    )}
                     <Image
                       src={posterUrl}
                       alt={`${job.title} — ${job.company}`}
@@ -364,16 +382,6 @@ export default function JobDetailView({
                       className="mx-auto max-h-[70vh] w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]"
                       unoptimized={posterUrl.startsWith("http") && !posterUrl.includes("supabase")}
                     />
-                    {!posterLoaded && (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="relative flex h-10 w-10 items-center justify-center rounded-full border border-border/60">
-                          <Loader2
-                            className="h-5 w-5 animate-spin text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </div>
-                      </div>
-                    )}
                   </div>
                   <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white">
                     <Maximize2 className="h-3 w-3" aria-hidden /> {t("view_poster")}
