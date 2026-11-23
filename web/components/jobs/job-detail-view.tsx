@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Wallet, Clock, Calendar, GraduationCap, Users, Globe,
   Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft, FileText,
-  ChevronDown, Maximize2, Heart,
+  ChevronDown, Loader2, Maximize2, Heart,
 } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
 import { formatIDR } from "@/data/seed";
@@ -151,6 +151,7 @@ export default function JobDetailView({
   const router = useRouter();
   const [applyOpen, setApplyOpen] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
+  const [posterLoaded, setPosterLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -352,14 +353,25 @@ export default function JobDetailView({
                   aria-label={t("view_poster")}
                   className="group relative mt-5 block w-full overflow-hidden rounded-xl border border-border bg-secondary/40"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <Image
-                    src={posterUrl}
-                    alt={`${job.title} — ${job.company}`}
-                    loading="lazy"
-                    className="mx-auto max-h-[70vh] w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]"
-                    unoptimized={posterUrl.startsWith("http") && !posterUrl.includes("supabase")}
-                  />
+                  {posterLoaded ? (
+                    <Image
+                      src={posterUrl}
+                      alt={`${job.title} — ${job.company}`}
+                      loading="lazy"
+                      onLoad={() => setPosterLoaded(true)}
+                      className="mx-auto max-h-[70vh] w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]"
+                      unoptimized={posterUrl.startsWith("http") && !posterUrl.includes("supabase")}
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center">
+                      <div className="relative flex h-10 w-10 items-center justify-center rounded-full border border-border/60">
+                        <Loader2
+                          className="h-5 w-5 animate-spin text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </div>
+                  )}
                   <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white">
                     <Maximize2 className="h-3 w-3" aria-hidden /> {t("view_poster")}
                   </span>
