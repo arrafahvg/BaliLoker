@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { unstable_cache } from "next/cache";
 import {
   getPublicCategories,
   getPublicCompanySlugs,
   getPublicLocations,
   getPublishedJobIndex,
 } from "@/lib/repositories/public-jobs";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicReadClient } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/seo";
 
 /**
@@ -26,7 +27,47 @@ function loc(base: string, path: string): string {
     .replace(/'/g, "&apos;");
 }
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
+export const revalidate = 300; // regenerate every 5 minutes via ISR
+
+/**
+ * Cached event slug fetcher — uses the public (anon) read client so it is
+ * safe inside unstable_cache (no cookies() dynamic API call).
+ */
+const getCachedEventSlugs = unstable_cache(
+  async (): Promise<{ slug: string; updated_at: string | null }[]> => {
+    const supabase = createPublicReadClient();
+    const { data } = await supabase
+      .from("events")
+      .select("slug, updated_at")
+      .eq("status", "PUBLISHED");
+    return (data ?? []).filter((e) => typeof e.slug === "string") as {
+      slug: string;
+      updated_at: string | null;
+    }[];
+  },
+  ["sitemap-events-v1"],
+  { revalidate: 300 }
+);
+
+/**
+ * Cached CMS page slug fetcher — same reasoning as getCachedEventSlugs.
+ */
+const getCachedCmsPageSlugs = unstable_cache(
+  async (): Promise<{ slug: string; updated_at: string | null }[]> => {
+    const supabase = createPublicReadClient();
+    const { data } = await supabase
+      .from("cms_pages")
+      .select("slug, updated_at")
+      .eq("is_published", true);
+    return (data ?? []).filter((p) => typeof p.slug === "string") as {
+      slug: string;
+      updated_at: string | null;
+    }[];
+  },
+  ["sitemap-cms-pages-v1"],
+  { revalidate: 300 }
+);
 
 /** Slugs that have a dedicated static route and must not re-appear from CMS pages. */
 const RESERVED_CMS_SLUGS = new Set([
@@ -107,19 +148,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Public event pages
   let eventRoutes: MetadataRoute.Sitemap = [];
   try {
-    const supabase = await createClient();
-    const { data: events } = await supabase
-      .from("events")
-      .select("slug, updated_at")
-      .eq("status", "PUBLISHED");
-    eventRoutes = (events ?? [])
-      .filter((e) => typeof e.slug === "string")
-      .map((e) => ({
-        url: loc(base, `/events/${e.slug}`),
-        changeFrequency: "weekly" as const,
-        priority: 0.7,
-        ...(e.updated_at ? { lastModified: new Date(e.updated_at) } : {}),
-      }));
+    const events = await getCachedEventSlugs();
+    eventRoutes = events.map((e) => ({
+      url: loc(base, `/events/${e.slug}`),
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+      ...(e.updated_at ? { lastModified: new Date(e.updated_at) } : {}),
+    }));
   } catch {
     // Graceful fallback
   }
@@ -127,13 +162,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Admin-published CMS landing pages (custom slugs), excluding static routes.
   let cmsRoutes: MetadataRoute.Sitemap = [];
   try {
-    const supabase = await createClient();
-    const { data: pages } = await supabase
-      .from("cms_pages")
-      .select("slug, updated_at")
-      .eq("is_published", true);
-    cmsRoutes = (pages ?? [])
-      .filter((p) => typeof p.slug === "string" && !RESERVED_CMS_SLUGS.has(p.slug))
+    const pages = await getCachedCmsPageSlugs();
+    cmsRoutes = pages
+      .filter((p) => !RESERVED_CMS_SLUGS.has(p.slug))
       .map((p) => ({
         url: loc(base, `/${p.slug}`),
         changeFrequency: "monthly" as const,

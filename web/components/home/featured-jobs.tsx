@@ -10,10 +10,11 @@ import { PuraMeruVector } from "@/components/home/balinese-section-vectors";
 
 export default function FeaturedJobs({ jobs }: { jobs: Job[] }) {
   const { t } = useLang();
-  const featured = jobs
-    .filter((j) => j.tier === "premium" || j.tier === "featured")
-    .sort((a, b) => (a.tier === "premium" ? -1 : 1) - (b.tier === "premium" ? -1 : 1))
-    .slice(0, 6);
+  // The server already fetched featured jobs via getFeaturedJobs(6), which filters
+  // featured_end > now() AND tier in (premium, featured). No client-side filtering
+  // needed — using the jobs directly prevents the CLS that occurred when the
+  // section rendered empty on the server and filled on the client.
+  const featured = jobs.slice(0, 6);
 
   // Hide the entire section when no featured jobs exist
   if (featured.length === 0) return null;

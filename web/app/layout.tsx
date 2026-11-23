@@ -72,6 +72,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     await getPublicLayoutData(lang);
   return (
     <html lang={lang}>
+      <head>
+        {/* ARD manifest link relation — lets AI agents discover capabilities
+            by reading the page head, as an alternative to the well-known path.
+            https://ardregistry.net/ */}
+        <link rel="ard" type="application/ard+json" href="/.well-known/ard.json" />
+      </head>
       <body className="antialiased">
         <AnnouncementMarquee items={announcements} />
         <Providers initialLang={lang} translationOverrides={translationOverrides} settings={settings}>

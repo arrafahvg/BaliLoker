@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { cn } from "@/lib/utils";
 import { useState } from "react";
+import Image from "next/image";
 
 interface LogoImageProps {
   src?: string;
@@ -37,7 +38,7 @@ export function LogoImage({ src, alt, name, icon, className }: LogoImageProps) {
     );
   }
   return (
-    <img
+    <Image
       src={src}
       alt={alt}
       width={48}
@@ -46,6 +47,8 @@ export function LogoImage({ src, alt, name, icon, className }: LogoImageProps) {
       decoding="async"
       onError={() => setBroken(true)}
       className={cn("h-full w-full object-cover", className)}
+      sizes="(max-width: 768px) 48px, 48px"
+      unoptimized={src.startsWith("http") && !src.includes("supabase")}
     />
   );
 }

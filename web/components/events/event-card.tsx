@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { Calendar, MapPin, Building, ArrowRight, Tag, Check, Clock } from "lucide-react";
 import { formatEventDateRange, isEventPast } from "@/lib/events/format";
 import { cn } from "@/lib/utils";
@@ -65,15 +66,17 @@ export default function EventCard({ event, compact = false, className }: EventCa
         className={`relative w-full overflow-hidden bg-muted ${compact ? "aspect-[16/9]" : "aspect-[16/10]"}`}
       >
         {event.poster_url ? (
+          // next/image with remotePatterns for Supabase: auto WebP/AVIF + resize.
           // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={event.poster_url}
             alt={event.title}
             width={360}
             height={225}
             decoding="async"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-            loading="lazy"
+            sizes="(max-width: 768px) 100vw, 360px"
+            unoptimized={event.poster_url.startsWith("http") && !event.poster_url.includes("supabase")}
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-primary/10 via-card to-secondary p-4 text-center">

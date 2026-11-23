@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { Mail, MapPin, MessageCircle, Waves } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
@@ -57,14 +58,14 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
           <div>
             <div className="flex items-center gap-2 font-heading text-lg font-extrabold">
               {logoUrl ? (
-                // Explicit width & height prevent layout shifts (CLS) while CSS maintains aspect ratio.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                // next/image: auto WebP/AVIF + resize. Explicit dimensions prevent CLS.
+                <Image
                   src={logoUrl}
                   alt="BaliKerja"
                   width={140}
                   height={32}
                   className="h-8 w-auto max-w-[140px] object-contain"
+                  unoptimized={logoUrl.startsWith("http") && !logoUrl.includes("supabase")}
                 />
               ) : (
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">

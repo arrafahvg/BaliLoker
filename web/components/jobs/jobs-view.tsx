@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, MapPin, Frown, ChevronLeft, ChevronRight, X, ArrowUpDown } from "lucide-react";
@@ -325,10 +326,17 @@ export default function JobsView({
                       href={href || "#"}
                       target={href ? "_blank" : undefined}
                       rel={href ? "noopener noreferrer" : undefined}
-                      className="block overflow-hidden rounded-xl border border-border bg-muted"
+                      className="relative block h-40 overflow-hidden rounded-xl border border-border bg-muted"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={banner.imageUrl} alt={banner.title} className="h-40 w-full object-cover" loading="lazy" />
+                      <Image
+                        src={banner.imageUrl}
+                        alt={banner.title}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 100vw, 260px"
+                        unoptimized={banner.imageUrl.startsWith("http") && !banner.imageUrl.includes("supabase")}
+                      />
                     </a>
                   );
                 })}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Menu, ShieldCheck, X, Waves, ChevronDown } from "lucide-react";
 import { useLang } from "@/lib/i18n/context";
@@ -90,15 +91,18 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 font-heading text-lg font-extrabold tracking-tight">
           {siteLogoUrl ? (
-            // Admin-uploaded logo via /admin/settings → Branding.
-            // Explicit width & height prevent layout shifts (CLS) while CSS maintains aspect ratio.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            // No `priority` - the logo is only 36 px tall and must NOT become
+            // the LCP candidate. priority injects a preload hint that makes Lighthouse
+            // select this tiny image as LCP, failing the minimum-size threshold (NO_LCP
+            // on desktop). The <h1> in HeroSearch is the correct LCP element.
+            // Explicit width and height prevent layout shifts (CLS).
+            <Image
               src={siteLogoUrl}
               alt="BaliKerja"
               width={140}
               height={36}
               className="h-9 w-auto max-w-[160px] object-contain"
+              unoptimized={siteLogoUrl.startsWith("http") && !siteLogoUrl.includes("supabase")}
             />
           ) : (
             <>

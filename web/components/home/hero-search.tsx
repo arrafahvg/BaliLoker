@@ -51,12 +51,6 @@ export default function HeroSearch({
 
   return (
     <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#F4FBF7]/65 via-white to-[#F4FBF7]/65">
-      {children ?? (
-        <>
-          <CandiBentarVector />
-          <RiceTerraceVector />
-        </>
-      )}
       <div className="container-page relative z-10 pb-10 pt-12 sm:pb-14 sm:pt-16">
         <div className="mx-auto max-w-2xl text-center">
           <div className="mb-5 flex items-center justify-center gap-3">
@@ -74,6 +68,10 @@ export default function HeroSearch({
         <form
           onSubmit={submit}
           className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border bg-card p-2 shadow-xl shadow-primary/5 lg:rounded-full lg:p-2"
+          // WebMCP declarative annotation: lets AI agents identify and interact
+          // with this search form reliably without DOM scraping.
+          // https://developer.chrome.com/docs/ai/webmcp/declarative-api
+          {...({ "mcp-tool": "search_jobs", "mcp-description": "Search for job listings in Bali by keyword, location, and category" } as Record<string, string>)}
         >
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
             <div className="relative flex-1">
@@ -83,6 +81,7 @@ export default function HeroSearch({
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder={t("hero_search_placeholder")}
                 className="w-full rounded-xl border-0 bg-transparent py-3 pl-10 pr-3 text-sm outline-none placeholder:text-muted-foreground sm:rounded-full sm:pl-11"
+                {...({ "mcp-name": "keyword", "mcp-description": "Job title, skill, or company name" } as Record<string, string>)}
               />
             </div>
             {/* Location + category sit side-by-side on desktop (one visual group). */}
@@ -163,6 +162,16 @@ export default function HeroSearch({
           </span>
         </div>
       </div>
+      {/* Decorative SVG vectors rendered AFTER the text content in DOM order.
+          They are absolute-positioned so visual output is identical, but placing
+          them last means the browser encounters the <h1> early in the HTML stream
+          (~2 KB in) instead of after 253 KB of inline SVG — fixing NO_LCP. */}
+      {children ?? (
+        <>
+          <CandiBentarVector />
+          <RiceTerraceVector />
+        </>
+      )}
     </section>
   );
 }

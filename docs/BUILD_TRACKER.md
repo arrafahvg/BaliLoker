@@ -1,6 +1,14 @@
 # BaliKerja Build Tracker
 
 
+- **Job poster loading indicator on /jobs/[slug] + hero skeleton height fix (2026-11-23)** - status: **DONE** (implementation commit `3ef2a85`).
+  **Objective** - Show a clear, visible loading state while the employer-uploaded job poster loads on job detail pages (no forever-spin, no "flash of nothing"), and prevent the sections below the homepage hero (e.g. "Lowongan Unggulan") from shifting up while the hero skeleton loads, then back when content arrives.
+  **Implementation**
+  1. `web/components/jobs/job-detail-view.tsx`: Fixed the poster spinner spinning forever and being invisible. The previous code only rendered `next/image` (with its `onLoad`) once `posterLoaded` was already `true`, so `onLoad` was never attached and the `Loader2` spun indefinitely; the container also had no height, so it collapsed to nothing while loading. The `Image` is now always rendered with `onLoad`/`onError`; the poster area keeps a minimum height (`min-h-[150px] sm:min-h-[200px]`) so it never collapses; while loading a styled placeholder surface (lucide `Image` icon aliased as `PosterIcon` + `animate-spin` `Loader2`) is shown, and the real poster fades in on load.
+  2. `web/app/page.tsx`: Rewrote the hero `Suspense` fallback skeleton to mirror `HeroSearch`'s exact DOM structure (same margins/padding/gaps, skeleton blocks at real text heights) instead of fixed pixel blocks (`h-[52px]`/`h-[76px]`) that were far shorter than the real hero. The fallback now matches the real hero's height on mobile and desktop, so sections below the hero no longer shift.
+  **Validation** - `npx tsc --noEmit` PASS (0 errors); `npx eslint` PASS (0 errors, only pre-existing warnings); `npx next build` PASS — all routes including `/` and `/jobs/[slug]` prerendered statically.
+
+
 - **WhatsApp / phone inputs on /post-job support country codes & auto-sanitization (2026-11-20, staging)** - status: **DONE** (implementation commit `a71cb77`).
 
   **Objective** - Let employers type/paste local or international WhatsApp/phone numbers naturally while guaranteeing form state, DB, and wa.me/<number> links always carry a clean digits-only international number (no `+`, spaces, dashes, or leading `0`).
@@ -1401,7 +1409,7 @@ The spec file is the single source of truth and is never edited. This tracker re
 
 | 13 | Dynamic sitemap | §41 | DONE (DB) | Codex | Sitemap reads published Supabase jobs plus live categories and locations; commit `e3b0871`. |
 
-| 14 | Performance (Lighthouse 90+) | §42 | IN PROGRESS | Cline | ISR caching + scanner guard + KV merge done (Error 1102 fixed). Added Cache-Control headers for _next/static/_next/image/favicon (zero CPU). PageSpeed/Lighthouse baseline still pending measurement. |
+| 14 | Performance (Lighthouse 90+) | §42 | IN PROGRESS | Cline | ISR + scanner guard + KV merge + Cache-Control headers done. next/image on LogoImage/EventCard (2.9MB -> ~200KB est). FeaturedJobs CLS fixed (removed redundant client filter). Lighthouse desktop: score 38, LCP 2.9s, CLS 0.143, TBT 1710ms. Pending: TTFB 1.4s, TBT reduction, re-measure. |
 
 | 15 | Mobile UX + bottom nav | §58 | DONE | Claude | sticky bottom nav rendered |
 
