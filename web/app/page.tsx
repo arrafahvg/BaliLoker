@@ -169,25 +169,55 @@ async function HomeContent() {
            *   - CV CTA card  → h-[76px] sm:h-[72px]
            *   - trust badges → h-5
            */
-          <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#F4FBF7]/65 via-white to-[#F4FBF7]/65">
+          <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#F4FBF7]/65 via-white to-[#F4FBF7]/65" aria-hidden="true">
             <div className="container-page relative z-10 pb-10 pt-12 sm:pb-14 sm:pt-16">
-              <div className="mx-auto max-w-2xl space-y-5 text-center">
-                {/* tagline row */}
-                <Skeleton className="mx-auto h-5 w-36 rounded-full" />
-                {/* h1 */}
-                <Skeleton className="mx-auto h-9 w-3/4 rounded-lg sm:h-11" />
-                {/* subtitle */}
-                <Skeleton className="mx-auto h-5 w-2/3 rounded-md" />
+              <div className="mx-auto max-w-2xl text-center">
+                {/* tagline row — mirrors hero-search.tsx */}
+                <div className="mb-5 flex items-center justify-center gap-3">
+                  <Skeleton className="h-5 w-1 rounded-full" />
+                  <Skeleton className="h-5 w-48 rounded-full" />
+                </div>
+                {/* h1 — text-4xl (~h-10), sm:text-5xl (~h-14) */}
+                <Skeleton className="mx-auto h-10 w-3/4 rounded-lg sm:h-14" />
+                {/* subtitle — text-base (~h-6) mt-4, sm:text-lg (~h-7) */}
+                <Skeleton className="mx-auto mt-4 h-6 w-2/3 rounded-md sm:h-7" />
               </div>
-              {/* search form bar */}
-              <Skeleton className="mx-auto mt-8 h-[52px] max-w-3xl rounded-full" />
-              {/* CV CTA card */}
-              <Skeleton className="mx-auto mt-6 h-[76px] max-w-3xl rounded-2xl sm:h-[72px]" />
-              {/* trust badges row */}
-              <div className="mx-auto mt-6 flex max-w-3xl justify-center gap-6">
-                <Skeleton className="h-4 w-28 rounded-md" />
-                <Skeleton className="h-4 w-24 rounded-md" />
-                <Skeleton className="h-4 w-28 rounded-md" />
+              {/* search form — same layout/padding as hero-search form; h-11 elements match its inputs/select/button */}
+              <form className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border bg-card p-2 shadow-xl shadow-primary/5 lg:rounded-full lg:p-2" aria-hidden="true">
+                <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+                  <div className="relative flex-1"><Skeleton className="h-11 w-full rounded-xl" /></div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
+                    <Skeleton className="h-11 w-full sm:w-48 rounded-xl" />
+                    <Skeleton className="h-11 w-full sm:w-48 rounded-xl" />
+                  </div>
+                  <Skeleton className="h-11 w-24 rounded-full" />
+                </div>
+              </form>
+              {/* CV CTA banner — same card padding/content structure as hero-search */}
+              <div className="mx-auto mt-6 max-w-3xl">
+                <div className="group relative overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-r from-[#EAF5F0] via-[#F8F5E9] to-[#EAF5F0] p-3.5 shadow-sm sm:px-5 sm:py-4" aria-hidden="true">
+                  <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary shadow-sm shadow-primary/20">
+                        <Skeleton className="h-5 w-5 rounded-full" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <Skeleton className="h-5 w-12 rounded-full" /> {/* badge */}
+                        </div>
+                        <Skeleton className="mt-0.5 h-4 w-1/2 rounded-md" /> {/* title */}
+                        <Skeleton className="mt-0.5 h-4 w-3/4 rounded-md" /> {/* description */}
+                      </div>
+                    </div>
+                    <Skeleton className="self-start sm:self-center shrink-0 h-11 w-20 rounded-full" /> {/* button */}
+                  </div>
+                </div>
+              </div>
+              {/* trust badges — same row structure as hero-search */}
+              <div className="mx-auto mt-6 flex max-w-3xl flex-col items-center justify-center gap-3 text-sm text-muted-foreground sm:flex-row sm:gap-6">
+                <Skeleton className="h-5 w-28 rounded-md" />
+                <Skeleton className="h-5 w-24 rounded-md" />
+                <Skeleton className="h-5 w-28 rounded-md" />
               </div>
             </div>
           </section>
