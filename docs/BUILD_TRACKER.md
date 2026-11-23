@@ -1,6 +1,15 @@
 # BaliKerja Build Tracker
 
 
+- **Job poster loading indicator on /jobs/[slug] (2026-11-23)** - status: **DONE** (implementation commit `a8bb338`).
+  **Objective** - Show a clear loading state while the employer-uploaded job poster loads on job detail pages, so the poster area does not look empty or shift while the image fetches.
+  **Implementation**
+  1. `web/components/jobs/job-detail-view.tsx`: Added a `posterLoaded` state. While the poster image loads, a centered `Loader2` spinner (`animate-spin`) is shown inside the poster button; the `next/image` renders on `onLoad`. Removed an unused `eslint-disable` directive inside the conditional (next/image never triggers `no-img-element`).
+  **Validation** - `npx tsc --noEmit` PASS (0 errors); `npx eslint` PASS (0 errors, only pre-existing warnings); `npx next build` PASS — `/jobs/[slug]` prerendered statically.
+
+  **Note** - The homepage hero skeleton layout shift (sections below the hero shifting up while the hero loads, then snapping down) is already fixed upstream in commit `a2b9c44` ("match hero Suspense fallback height"), present on `origin/main` and included in this branch.
+
+
 - **WhatsApp / phone inputs on /post-job support country codes & auto-sanitization (2026-11-20, staging)** - status: **DONE** (implementation commit `a71cb77`).
 
   **Objective** - Let employers type/paste local or international WhatsApp/phone numbers naturally while guaranteeing form state, DB, and wa.me/<number> links always carry a clean digits-only international number (no `+`, spaces, dashes, or leading `0`).
