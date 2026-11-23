@@ -1,10 +1,10 @@
 # BaliKerja Build Tracker
 
 
-- **Job poster loading indicator on /jobs/[slug] + hero skeleton height fix (2026-11-23)** - status: **DONE** (implementation commit `563b21c`).
-  **Objective** - Show a clear loading state while the employer-uploaded job poster loads on job detail pages (no forever-spin), and prevent the sections below the homepage hero (e.g. "Lowongan Unggulan") from shifting up while the hero skeleton loads, then back when content arrives.
+- **Job poster loading indicator on /jobs/[slug] + hero skeleton height fix (2026-11-23)** - status: **DONE** (implementation commit `3ef2a85`).
+  **Objective** - Show a clear, visible loading state while the employer-uploaded job poster loads on job detail pages (no forever-spin, no "flash of nothing"), and prevent the sections below the homepage hero (e.g. "Lowongan Unggulan") from shifting up while the hero skeleton loads, then back when content arrives.
   **Implementation**
-  1. `web/components/jobs/job-detail-view.tsx`: Fixed the poster spinner spinning forever. The previous code only rendered `next/image` (with its `onLoad`) once `posterLoaded` was already `true`, so `onLoad` was never attached and the `Loader2` spun indefinitely. The `Image` is now always rendered with `onLoad`/`onError`; while loading it's `opacity: 0` with a centered `Loader2` on top, then fades in on load (`loading="eager"`).
+  1. `web/components/jobs/job-detail-view.tsx`: Fixed the poster spinner spinning forever and being invisible. The previous code only rendered `next/image` (with its `onLoad`) once `posterLoaded` was already `true`, so `onLoad` was never attached and the `Loader2` spun indefinitely; the container also had no height, so it collapsed to nothing while loading. The `Image` is now always rendered with `onLoad`/`onError`; the poster area keeps a minimum height (`min-h-[150px] sm:min-h-[200px]`) so it never collapses; while loading a styled placeholder surface (lucide `Image` icon aliased as `PosterIcon` + `animate-spin` `Loader2`) is shown, and the real poster fades in on load.
   2. `web/app/page.tsx`: Rewrote the hero `Suspense` fallback skeleton to mirror `HeroSearch`'s exact DOM structure (same margins/padding/gaps, skeleton blocks at real text heights) instead of fixed pixel blocks (`h-[52px]`/`h-[76px]`) that were far shorter than the real hero. The fallback now matches the real hero's height on mobile and desktop, so sections below the hero no longer shift.
   **Validation** - `npx tsc --noEmit` PASS (0 errors); `npx eslint` PASS (0 errors, only pre-existing warnings); `npx next build` PASS — all routes including `/` and `/jobs/[slug]` prerendered statically.
 
