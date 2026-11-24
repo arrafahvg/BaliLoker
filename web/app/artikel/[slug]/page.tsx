@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronRight, Calendar, Clock, User, ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import ShareButton from "@/components/articles/share-button";
+import ArticleShareButton from "@/components/articles/article-share-button";
 import {
   getArticleBySlug,
   getRelatedArticles,
@@ -214,7 +214,7 @@ export default async function ArticleDetailPage({ params }: ArticleDetailPagePro
 
           {/* Share action: WhatsApp / social link preview uses the OG metadata below */} 
           <div className="mt-4 flex justify-end">
-            <ShareButton url={articleUrl} title={article.title} description={article.excerpt || undefined} />
+            <ArticleShareButton url={articleUrl} title={article.title} description={article.excerpt || undefined} />
           </div>
         </header>
 
