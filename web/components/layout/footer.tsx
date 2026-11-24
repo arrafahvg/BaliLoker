@@ -82,6 +82,7 @@ export default function Footer({ settings }: { settings?: SiteSettings }) {
               <li><Link className="hover:text-primary" href="/jobs">{t("nav_jobs")}</Link></li>
               <li><Link className="hover:text-primary" href="/categories">{t("nav_categories")}</Link></li>
               <li><Link className="hover:text-primary" href="/events">{t("nav_events")}</Link></li>
+              <li><Link className="hover:text-primary" href="/artikel">{t("nav_articles")}</Link></li>
               <li><Link className="hover:text-primary" href="/cv">{t("nav_cv")}</Link></li>
               <li><Link className="hover:text-primary" href="/post-job">{t("nav_post")}</Link></li>
               <li><Link className="hover:text-primary" href="/pricing">{t("nav_pricing")}</Link></li>

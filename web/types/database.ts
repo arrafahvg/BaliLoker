@@ -51,6 +51,9 @@ export type AuditAction =
   | "CREATE_TESTIMONIAL"
   | "EDIT_TESTIMONIAL"
   | "DELETE_TESTIMONIAL"
+  | "CREATE_ARTICLE"
+  | "EDIT_ARTICLE"
+  | "DELETE_ARTICLE"
   | "CREATE_ADMIN"
   | "REMOVE_ADMIN";
 
@@ -393,6 +396,30 @@ export interface PublicTestimonial {
   contentEn: string;
   displayOrder: number;
 }
+
+export type ArticleStatus = "draft" | "published";
+
+export interface Article {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content_html: string;
+  content_json: Record<string, unknown> | null;
+  cover_image_url: string | null;
+  cover_image_alt: string | null;
+  category: string;
+  author_name: string;
+  reading_time_minutes: number;
+  status: ArticleStatus;
+  seo_title: string | null;
+  seo_description: string | null;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ArticleSummary = Omit<Article, "content_html" | "content_json">;
 
 
 

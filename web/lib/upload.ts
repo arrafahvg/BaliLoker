@@ -6,10 +6,10 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
  * Files live in Supabase Storage buckets `logos`, `banners` and `posters`.
  */
 
-const BUCKET_NAMES = ["logos", "banners", "posters"] as const;
+const BUCKET_NAMES = ["logos", "banners", "posters", "article-images"] as const;
 export type Bucket = (typeof BUCKET_NAMES)[number];
 
-/** Icons/logos may be SVG/ICO; photos (posters) may not. */
+/** Icons/logos may be SVG/ICO; photos (posters/article-images) may not. */
 const BRAND_MIME = new Set([
   "image/jpeg",
   "image/png",
@@ -25,6 +25,8 @@ const BUCKET_CONFIG: Record<Bucket, { mime: Set<string>; maxBytes: number; maxMb
   banners: { mime: BRAND_MIME, maxBytes: 3 * 1024 * 1024, maxMb: 3 },
   // Job posters: one optional photo per posting (migration 022).
   posters: { mime: PHOTO_MIME, maxBytes: 5 * 1024 * 1024, maxMb: 5 },
+  // Article cover & inline images
+  "article-images": { mime: PHOTO_MIME, maxBytes: 5 * 1024 * 1024, maxMb: 5 },
 };
 
 /** Maximum upload size per bucket, in bytes — used by the client-side pre-check too. */
@@ -32,6 +34,7 @@ export const MAX_UPLOAD_BYTES: Record<Bucket, number> = {
   logos: BUCKET_CONFIG.logos.maxBytes,
   banners: BUCKET_CONFIG.banners.maxBytes,
   posters: BUCKET_CONFIG.posters.maxBytes,
+  "article-images": BUCKET_CONFIG["article-images"].maxBytes,
 };
 
 export class UploadError extends Error {}

@@ -97,6 +97,7 @@ const sections: NavSectionDef[] = [
         name: "CMS",
         icon: Megaphone,
         children: [
+          { name: "Articles", href: "/admin/articles" },
           { name: "Legal Pages", href: "/admin/cms/legal" },
           { name: "Email Templates", href: "/admin/cms/email-templates" },
           { name: "Pages", href: "/admin/cms/pages" },

@@ -1,9 +1,10 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
 import r2IncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/r2-incremental-cache";
+import { withRegionalCache } from "@opennextjs/cloudflare/overrides/incremental-cache/regional-cache";
 import supabaseTagCache from "./lib/cache/supabase-tag-cache";
 
 /**
- * OpenNext Cloudflare adapter — R2 incremental cache + Supabase tag cache.
+ * OpenNext Cloudflare adapter — R2 incremental cache wrapped with regional cache + Supabase tag cache.
  *
  * History of the ISR/data-cache store (free-plan constraints drove each step):
  *   1. Workers KV (`kvIncrementalCache`) — hit the free-tier cap of 1,000
@@ -18,6 +19,8 @@ import supabaseTagCache from "./lib/cache/supabase-tag-cache";
  *      I/O wait is off the CPU budget and reads cost KV-era CPU (≈ zero), with
  *      the same `incremental-cache/<buildId>/<sha256>.<type>` key format,
  *      strong consistency (no 60s KV lag) and a generous free tier.
+ *   4. Wrapped with `withRegionalCache(..., { mode: "long-lived" })` so repeat
+ *      edge requests within a data center avoid extra R2 round-trip reads.
  *
  * The tag cache stays on Supabase (`next_cache_tags`): rows are tiny, reads
  * are batched and request-memoized in `lib/cache/supabase-tag-cache.ts`, and
@@ -29,7 +32,7 @@ import supabaseTagCache from "./lib/cache/supabase-tag-cache";
  * the shared Supabase project.
  */
 export default defineCloudflareConfig({
-  incrementalCache: r2IncrementalCache,
+  incrementalCache: withRegionalCache(r2IncrementalCache, { mode: "long-lived" }),
   tagCache: supabaseTagCache,
 });
 

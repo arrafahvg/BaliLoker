@@ -74,6 +74,7 @@ export default function Header({ siteLogoUrl = "" }: { siteLogoUrl?: string }) {
     { to: "/jobs", label: t("nav_jobs") },
     { to: "/categories", label: t("nav_categories") },
     { to: "/events", label: t("nav_events") },
+    { to: "/artikel", label: t("nav_articles") },
     { to: "/cv", label: t("nav_cv") },
   ];
   // About is a dropdown that also groups Pricing and Contact (§nav).

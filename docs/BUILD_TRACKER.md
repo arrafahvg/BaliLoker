@@ -1,6 +1,32 @@
 # BaliKerja Build Tracker
 
 
+- **Article & Career Tips Platform with Rich Text Editor & R2 Incremental Cache (2026-11-24, staging)** - status: **IN PROGRESS** (code implementation complete; database migration execution and remote deployment pending).
+
+  **Objective** - Deliver an editorial career advice & article platform (`/artikel` and `/artikel/[slug]`) and an admin management CMS (`/admin/articles`) that strictly respects Cloudflare Workers Free Tier limits (10 ms CPU per request) using R2 Incremental Cache (ISR), fast server-side sanitization, client-only Tiptap bundle isolation, and direct-to-storage image uploads.
+
+  **Implementation**
+  1. **Cache Architecture & Tailwind**: Wrapped `r2IncrementalCache` in `web/open-next.config.ts` with `withRegionalCache(r2IncrementalCache, { mode: "long-lived" })` to eliminate duplicate R2 reads within edge regions; added `@tailwindcss/typography` in `web/app/globals.css`.
+  2. **Database Schema & Storage (`web/supabase/migrations/042_articles.sql`)**: Created `articles` table with `id`, `title`, `slug`, `excerpt`, `content_html`, `content_json`, `cover_image_url`, `cover_image_alt`, `category`, `author_name`, `reading_time_minutes`, `status`, `seo_title`, `seo_description`, `published_at`, `created_at`, `updated_at`, indexes, and an automatic `updated_at` trigger. Configured RLS (public read published rows, admin full access) and provisioned `article-images` public storage bucket with admin write policies. Added 3 high-quality Bali career seed articles.
+  3. **Zero-DOM Fast Sanitizer & Utils (`web/lib/articles/sanitize.ts` & `slug.ts`)**: Built a zero-dependency regex sanitizer (<0.2 ms CPU) stripping `<script>`, `<iframe>`, `<object>`, `<embed>`, `<style>`, `on*` event handlers, and `javascript:` URLs; added `slugify` and `calculateReadingTime`.
+  4. **Lean Payload Repository (`web/lib/repositories/articles.ts`)**: Structured queries that strictly select summary columns (`ARTICLE_SUMMARY_COLUMNS`) on lists, related articles, and sitemaps, avoiding heavy `content_html`/`content_json` payload transfer and deserialization overhead.
+  5. **Admin Rich Text Editor & Management (`web/components/admin/articles/` & `web/app/admin/(dashboard)/articles/`)**:
+     - Built client-only Tiptap editor with `immediatelyRender: false`, DOMPurify pre-sanitization, and sticky toolbar (Headings, Bold, Italic, Underline, Strike, Lists, Blockquote, Alignment, Links, inline direct image upload, Clear format).
+     - Direct client browser upload for cover & inline images to `article-images` bucket (zero Worker CPU buffering).
+     - Full article form with auto-slug generation, cover image uploader, metadata panel, character counters (60 & 160), live modal preview, and Save Draft / Publish actions.
+     - Articles list with cover thumbnail, category, status badge, date, search, filter, and delete modal. Added "Articles" navigation in `admin-sidebar.tsx`.
+     - Server actions in `actions.ts` calling `requireAdmin("cms")`, fast server-side sanitization, and cache revalidation (`/artikel`, `/artikel/[slug]`, `/sitemap.xml`, `/admin/articles`).
+  6. **Public Pages & Navigation (`/artikel` & `/artikel/[slug]`)**:
+     - Added `Artikel` navigation link to Header and Footer.
+     - `/artikel`: Editorial hero banner matching Balinese aesthetic, category filter tabs, latest article hero card, responsive article grid, pagination, and empty state. Configured with `export const revalidate = 3600`.
+     - `/artikel/[slug]`: Single-column reading layout (`max-w-3xl`) with `@tailwindcss/typography` (`prose prose-lg`), breadcrumbs, author, date, reading time, cover image with alt, pre-sanitized direct HTML render, bottom CTA banner to jobs and CV maker, and related articles. Configured with `export const revalidate = 3600` and `generateStaticParams`.
+  7. **Technical SEO & Sitemap**: Added dynamic `generateMetadata` for `/artikel` and `/artikel/[slug]`, JSON-LD `Article` structured data, and updated `web/app/sitemap.ts` (`revalidate = 3600`) to include all published articles with `lastModified: updated_at`.
+
+  **Validation** - `npx tsc --noEmit` PASS (0 errors); `npm run build` PASS (all 56 static and dynamic routes compiled, bundle isolation verified: public `/artikel` and `/artikel/[slug]` First Load JS is only 112 kB with `@tiptap/*` isolated to `/admin/articles`); `npm run build:cf` (`opennextjs-cloudflare build`) PASS (Worker bundle and `.open-next/worker.js` built successfully).
+
+
+
+
 - **Job poster loading indicator on /jobs/[slug] + hero skeleton height fix (2026-11-23)** - status: **DONE** (implementation commit `3ef2a85`).
   **Objective** - Show a clear, visible loading state while the employer-uploaded job poster loads on job detail pages (no forever-spin, no "flash of nothing"), and prevent the sections below the homepage hero (e.g. "Lowongan Unggulan") from shifting up while the hero skeleton loads, then back when content arrives.
   **Implementation**

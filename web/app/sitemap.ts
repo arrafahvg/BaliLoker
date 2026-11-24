@@ -28,7 +28,27 @@ function loc(base: string, path: string): string {
 }
 
 export const dynamic = "force-static";
-export const revalidate = 300; // regenerate every 5 minutes via ISR
+export const revalidate = 3600; // regenerate every 1 hour via ISR (R2 cache)
+
+/**
+ * Cached article slug fetcher — uses the public (anon) read client so it is
+ * safe inside unstable_cache (no cookies() dynamic API call).
+ */
+const getCachedArticleSlugs = unstable_cache(
+  async (): Promise<{ slug: string; updated_at: string | null }[]> => {
+    const supabase = createPublicReadClient();
+    const { data } = await supabase
+      .from("articles")
+      .select("slug, updated_at")
+      .eq("status", "published");
+    return (data ?? []).filter((a) => typeof a.slug === "string") as {
+      slug: string;
+      updated_at: string | null;
+    }[];
+  },
+  ["sitemap-articles-v1"],
+  { revalidate: 3600 }
+);
 
 /**
  * Cached event slug fetcher — uses the public (anon) read client so it is
@@ -71,7 +91,9 @@ const getCachedCmsPageSlugs = unstable_cache(
 
 /** Slugs that have a dedicated static route and must not re-appear from CMS pages. */
 const RESERVED_CMS_SLUGS = new Set([
+  "about",
   "admin",
+  "artikel",
   "categories",
   "companies",
   "contact",
@@ -102,6 +124,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: loc(base, "/"), changeFrequency: "daily", priority: 1 },
     { url: loc(base, "/jobs"), changeFrequency: "daily", priority: 0.9 },
     { url: loc(base, "/events"), changeFrequency: "daily", priority: 0.85 },
+    { url: loc(base, "/artikel"), changeFrequency: "daily", priority: 0.85 },
     { url: loc(base, "/categories"), changeFrequency: "weekly", priority: 0.6 },
     { url: loc(base, "/post-job"), changeFrequency: "monthly", priority: 0.7 },
     { url: loc(base, "/pricing"), changeFrequency: "monthly", priority: 0.6 },
@@ -159,6 +182,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Graceful fallback
   }
 
+  // Public article pages (/artikel/[slug])
+  let articleRoutes: MetadataRoute.Sitemap = [];
+  try {
+    const articles = await getCachedArticleSlugs();
+    articleRoutes = articles.map((a) => ({
+      url: loc(base, `/artikel/${a.slug}`),
+      changeFrequency: "weekly" as const,
+      priority: 0.75,
+      ...(a.updated_at ? { lastModified: new Date(a.updated_at) } : {}),
+    }));
+  } catch {
+    // Graceful fallback
+  }
+
   // Admin-published CMS landing pages (custom slugs), excluding static routes.
   let cmsRoutes: MetadataRoute.Sitemap = [];
   try {
@@ -179,6 +216,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...staticRoutes,
     ...jobRoutes,
     ...eventRoutes,
+    ...articleRoutes,
     ...categoryRoutes,
     ...locationRoutes,
     ...companyRoutes,
