@@ -25,9 +25,9 @@
      - Built `HomeArticlesSection` using the same responsive horizontal scroll-snap track design as Events & Testimonials (`CARD_BASIS = w-[86%] sm:w-[60%] md:w-[44%] lg:w-[31%] xl:w-[27%]`, desktop arrow controls, active dots, and a trailing 'Lihat Semua Artikel' card).
      - Adjusted homepage section order per owner request: `HomeArticlesSection` ("Career Tips & Bali Job Insights") is now rendered directly below `TestimonialsSection`, above `HowItWorksSection`.
      - Widened the homepage SEO/FAQ section content column on desktop (`max-w-5xl` → `max-w-6xl` in `web/components/home/seo-content-section.tsx`) so it matches the width of neighboring sections.
-     - Added a bilingual `ShareButton` (`web/components/articles/share-button.tsx`) to article cards on `/artikel` and to the `/artikel/[slug]` header. Uses the Web Share API (WhatsApp/social share sheet with Open Graph link preview) with a clipboard fallback. Each article page carries full `og:title`/`og:description`/`og:image` + `twitter:card: summary_large_image` metadata.
+     - Added a bilingual `ShareButton` (`web/components/articles/share-button.tsx`) to article cards on `/artikel` (client component). Temporarily removed from `/artikel/[slug]` server page to isolate a production 500 on article detail pages; keep in `article-card.tsx` only. Each article page carries full `og:title`/`og:description`/`og:image` + `twitter:card: summary_large_image` metadata.
 
-  **Validation** - `npx tsc --noEmit` PASS (0 errors); `npm run build` PASS (all routes compiled, including `/`, `/artikel`, `/artikel/[slug]`, `/sitemap.xml`, `/robots.txt` prerendered; `npm run build:cf` not re-run for this change set). Share button + section reorder + SEO width fix verified via typecheck and build.
+  **Validation** - `npx tsc --noEmit` PASS (0 errors); `npm run build` PASS (all routes compiled). ShareButton isolated to client article card; removed from server `/artikel/[slug]` page pending production 500 investigation.
 
 
 
