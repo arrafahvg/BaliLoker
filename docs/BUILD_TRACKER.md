@@ -1,7 +1,7 @@
 # BaliKerja Build Tracker
 
 
-- **Article & Career Tips Platform with Rich Text Editor & R2 Incremental Cache (2026-11-24, staging)** - status: **IN PROGRESS** (code implementation complete; database migration execution and remote deployment pending).
+- **Article & Career Tips Platform with Rich Text Editor & R2 Incremental Cache (2026-11-24, staging)** - status: **IN PROGRESS** (implementation commit `9b25bbe`; staging database migration execution and remote deployment pending).
 
   **Objective** - Deliver an editorial career advice & article platform (`/artikel` and `/artikel/[slug]`) and an admin management CMS (`/admin/articles`) that strictly respects Cloudflare Workers Free Tier limits (10 ms CPU per request) using R2 Incremental Cache (ISR), fast server-side sanitization, client-only Tiptap bundle isolation, and direct-to-storage image uploads.
 
