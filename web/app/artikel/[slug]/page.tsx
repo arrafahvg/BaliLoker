@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronRight, Calendar, Clock, User, ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import ShareButton from "@/components/articles/share-button";
 import {
   getArticleBySlug,
   getRelatedArticles,
@@ -107,6 +108,8 @@ export default async function ArticleDetailPage({ params }: ArticleDetailPagePro
       }).format(new Date(article.published_at))
     : null;
 
+  const articleUrl = absoluteUrl(`/artikel/${article.slug}`);
+
   // Article JSON-LD Structured Data (schema.org/Article)
   const articleJsonLd = {
     "@context": "https://schema.org",
@@ -207,6 +210,11 @@ export default async function ArticleDetailPage({ params }: ArticleDetailPagePro
               <Clock className="h-4 w-4 text-primary" />
               {article.reading_time_minutes} menit baca
             </span>
+          </div>
+
+          {/* Share action: WhatsApp / social link preview uses the OG metadata below */} 
+          <div className="mt-4 flex justify-end">
+            <ShareButton url={articleUrl} title={article.title} description={article.excerpt || undefined} />
           </div>
         </header>
 

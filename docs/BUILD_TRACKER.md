@@ -23,9 +23,11 @@
   7. **Technical SEO & Sitemap**: Added dynamic `generateMetadata` for `/artikel` and `/artikel/[slug]`, JSON-LD `Article` structured data, and updated `web/app/sitemap.ts` (`revalidate = 3600`) to include all published articles with `lastModified: updated_at`.
   8. **Homepage Integration & Section Reordering (`web/components/home/latest-articles.tsx` & `web/app/page.tsx`)**:
      - Built `HomeArticlesSection` using the same responsive horizontal scroll-snap track design as Events & Testimonials (`CARD_BASIS = w-[86%] sm:w-[60%] md:w-[44%] lg:w-[31%] xl:w-[27%]`, desktop arrow controls, active dots, and a trailing 'Lihat Semua Artikel' card).
-     - Adjusted homepage section order per owner request: `TestimonialsSection` positioned above `HowItWorksSection`, and `HomeArticlesSection` positioned directly above `SeoContentSection`.
+     - Adjusted homepage section order per owner request: `HomeArticlesSection` ("Career Tips & Bali Job Insights") is now rendered directly below `TestimonialsSection`, above `HowItWorksSection`.
+     - Widened the homepage SEO/FAQ section content column on desktop (`max-w-5xl` → `max-w-6xl` in `web/components/home/seo-content-section.tsx`) so it matches the width of neighboring sections.
+     - Added a bilingual `ShareButton` (`web/components/articles/share-button.tsx`) to article cards on `/artikel` and to the `/artikel/[slug]` header. Uses the Web Share API (WhatsApp/social share sheet with Open Graph link preview) with a clipboard fallback. Each article page carries full `og:title`/`og:description`/`og:image` + `twitter:card: summary_large_image` metadata.
 
-  **Validation** - `npx tsc --noEmit` PASS (0 errors); `npm run build` PASS (all 56 static and dynamic routes compiled, bundle isolation verified: public `/artikel` and `/artikel/[slug]` First Load JS is only 112 kB with `@tiptap/*` isolated to `/admin/articles`); `npm run build:cf` (`opennextjs-cloudflare build`) PASS (Worker bundle and `.open-next/worker.js` built successfully).
+  **Validation** - `npx tsc --noEmit` PASS (0 errors); `npm run build` PASS (all routes compiled, including `/`, `/artikel`, `/artikel/[slug]`, `/sitemap.xml`, `/robots.txt` prerendered; `npm run build:cf` not re-run for this change set). Share button + section reorder + SEO width fix verified via typecheck and build.
 
 
 

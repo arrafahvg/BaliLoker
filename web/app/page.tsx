@@ -241,12 +241,12 @@ async function HomeContent() {
           when 0 events exist. */}
       <HomeEventsSection events={events} />
       <TestimonialsSection testimonials={testimonials} />
+      {/* Editorial articles & career tips */}
+      <HomeArticlesSection articles={articles} />
       <HowItWorksSection />
       <EmployerCTA />
       <TrustSection />
       <BannerSlot placement="home_bottom" banners={banners} />
-      {/* Editorial articles & career tips */}
-      <HomeArticlesSection articles={articles} />
       {/* §16 preserves the main order — the crawlable SEO text sits just before the footer. */}
       <SeoContentSection />
       <JsonLd data={[webSiteJsonLd, organizationJsonLd, itemListJsonLd, faqJsonLd]} />

@@ -1,7 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
 import { Calendar, Clock, ArrowRight, BookOpen } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import ShareButton from "@/components/articles/share-button";
+import { absoluteUrl } from "@/lib/seo";
 import type { ArticleSummary } from "@/types/database";
 
 interface ArticleCardProps {
@@ -18,6 +22,8 @@ export default function ArticleCard({ article, isHero = false, className = "" }:
         year: "numeric",
       }).format(new Date(article.published_at))
     : null;
+
+  const articleUrl = absoluteUrl(`/artikel/${article.slug}`);
 
   if (isHero) {
     return (
@@ -79,13 +85,16 @@ export default function ArticleCard({ article, isHero = false, className = "" }:
               <span className="font-medium text-foreground/80">
                 Oleh {article.author_name}
               </span>
-              <Link
-                href={`/artikel/${article.slug}`}
-                className="inline-flex items-center gap-1 font-semibold text-primary group-hover:gap-1.5 transition-all"
-              >
-                Baca Selengkapnya
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              <div className="flex items-center gap-2">
+                <ShareButton url={articleUrl} title={article.title} size="sm" />
+                <Link
+                  href={`/artikel/${article.slug}`}
+                  className="inline-flex items-center gap-1 font-semibold text-primary group-hover:gap-1.5 transition-all"
+                >
+                  Baca Selengkapnya
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -150,13 +159,16 @@ export default function ArticleCard({ article, isHero = false, className = "" }:
           <span className="text-muted-foreground font-medium">
             {article.author_name}
           </span>
-          <Link
-            href={`/artikel/${article.slug}`}
-            className="inline-flex items-center gap-1 font-semibold text-primary group-hover:gap-1.5 transition-all"
-          >
-            Baca
-            <ArrowRight className="h-3 w-3" />
-          </Link>
+          <div className="flex items-center gap-2">
+            <ShareButton url={articleUrl} title={article.title} size="sm" />
+            <Link
+              href={`/artikel/${article.slug}`}
+              className="inline-flex items-center gap-1 font-semibold text-primary group-hover:gap-1.5 transition-all"
+            >
+              Baca
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
         </div>
       </div>
     </article>
