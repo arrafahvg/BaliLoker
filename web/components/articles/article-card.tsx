@@ -7,9 +7,10 @@ import type { ArticleSummary } from "@/types/database";
 interface ArticleCardProps {
   article: ArticleSummary;
   isHero?: boolean;
+  className?: string;
 }
 
-export default function ArticleCard({ article, isHero = false }: ArticleCardProps) {
+export default function ArticleCard({ article, isHero = false, className = "" }: ArticleCardProps) {
   const formattedDate = article.published_at
     ? new Intl.DateTimeFormat("id-ID", {
         day: "numeric",
@@ -20,7 +21,7 @@ export default function ArticleCard({ article, isHero = false }: ArticleCardProp
 
   if (isHero) {
     return (
-      <article className="group relative overflow-hidden rounded-2xl border border-border/80 bg-card/90 shadow-sm transition-all duration-300 hover:border-primary/40 hover:shadow-md">
+      <article className={`group relative overflow-hidden rounded-2xl border border-border/80 bg-card/90 shadow-sm transition-all duration-300 hover:border-primary/40 hover:shadow-md ${className}`}>
         <div className="grid gap-6 md:grid-cols-12 md:items-center">
           {/* Cover Image Container */}
           <div className="relative aspect-[16/9] w-full overflow-hidden bg-muted/40 md:col-span-7 md:h-full md:min-h-[340px]">
@@ -93,7 +94,7 @@ export default function ArticleCard({ article, isHero = false }: ArticleCardProp
   }
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card/90 shadow-sm transition-all duration-300 hover:border-primary/40 hover:shadow-md">
+    <article className={`group flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card/90 shadow-sm transition-all duration-300 hover:border-primary/40 hover:shadow-md ${className}`}>
       {/* Cover Image */}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted/40">
         {article.cover_image_url ? (

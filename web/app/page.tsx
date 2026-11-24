@@ -10,12 +10,14 @@ import BannerSlot from "@/components/home/banner-slot";
 import SeoContentSection from "@/components/home/seo-content-section";
 import HomeEventsSection from "@/components/home/upcoming-events";
 import TestimonialsSection from "@/components/home/testimonials-section";
+import HomeArticlesSection from "@/components/home/latest-articles";
 import { CandiBentarVector, RiceTerraceVector } from "@/components/home/balinese-section-vectors";
 import JsonLd from "@/components/seo/jsonld";
 import { getFeaturedJobs, getLatestJobs, getPublicCategories, getPublicLocations } from "@/lib/repositories/public-jobs";
 import { getPublicBanners, getPublicSettings, settingString } from "@/lib/repositories/public-content";
 import { getEventsForDisplay } from "@/lib/repositories/events";
 import { getPublicTestimonials } from "@/lib/repositories/testimonials";
+import { getPublishedArticles } from "@/lib/repositories/articles";
 import { Skeleton } from "@/components/ui/label";
 import { DEFAULT_KEYWORDS, SITE_NAME, absoluteUrl, siteDescriptionId, siteUrl } from "@/lib/seo";
 
@@ -47,7 +49,7 @@ export const revalidate = 120;
  * and edge CDN caching gives < 100ms TTFB without worker CPU overhead.
  */
 async function HomeContent() {
-  const [featured, latest, locations, categories, banners, settings, events, testimonials] = await Promise.all([
+  const [featured, latest, locations, categories, banners, settings, events, testimonials, articlesResult] = await Promise.all([
     // The homepage shows 6 featured + 9 latest cards. Fetching exactly those
     // rows from the database instead of downloading every published job (and
     // filtering in the browser) is what keeps a cold home render inside the
@@ -62,7 +64,11 @@ async function HomeContent() {
     // "Lihat Semua Acara" card as the last slide of the row.
     getEventsForDisplay(5),
     getPublicTestimonials(),
+    // Editorial career guides & articles (capped at 6)
+    getPublishedArticles({ limit: 6 }),
   ]);
+
+  const articles = articlesResult.articles;
 
   const logo = settingString(settings, "site_logo_url", "");
 
@@ -234,11 +240,13 @@ async function HomeContent() {
       {/* Community Events: one horizontal swipeable row, automatically hidden
           when 0 events exist. */}
       <HomeEventsSection events={events} />
-      <HowItWorksSection />
       <TestimonialsSection testimonials={testimonials} />
+      <HowItWorksSection />
       <EmployerCTA />
       <TrustSection />
       <BannerSlot placement="home_bottom" banners={banners} />
+      {/* Editorial articles & career tips */}
+      <HomeArticlesSection articles={articles} />
       {/* §16 preserves the main order — the crawlable SEO text sits just before the footer. */}
       <SeoContentSection />
       <JsonLd data={[webSiteJsonLd, organizationJsonLd, itemListJsonLd, faqJsonLd]} />

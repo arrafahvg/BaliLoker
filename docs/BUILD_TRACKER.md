@@ -21,6 +21,9 @@
      - `/artikel`: Editorial hero banner matching Balinese aesthetic, category filter tabs, latest article hero card, responsive article grid, pagination, and empty state. Configured with `export const revalidate = 3600`.
      - `/artikel/[slug]`: Single-column reading layout (`max-w-3xl`) with `@tailwindcss/typography` (`prose prose-lg`), breadcrumbs, author, date, reading time, cover image with alt, pre-sanitized direct HTML render, bottom CTA banner to jobs and CV maker, and related articles. Configured with `export const revalidate = 3600` and `generateStaticParams`.
   7. **Technical SEO & Sitemap**: Added dynamic `generateMetadata` for `/artikel` and `/artikel/[slug]`, JSON-LD `Article` structured data, and updated `web/app/sitemap.ts` (`revalidate = 3600`) to include all published articles with `lastModified: updated_at`.
+  8. **Homepage Integration & Section Reordering (`web/components/home/latest-articles.tsx` & `web/app/page.tsx`)**:
+     - Built `HomeArticlesSection` using the same responsive horizontal scroll-snap track design as Events & Testimonials (`CARD_BASIS = w-[86%] sm:w-[60%] md:w-[44%] lg:w-[31%] xl:w-[27%]`, desktop arrow controls, active dots, and a trailing 'Lihat Semua Artikel' card).
+     - Adjusted homepage section order per owner request: `TestimonialsSection` positioned above `HowItWorksSection`, and `HomeArticlesSection` positioned directly above `SeoContentSection`.
 
   **Validation** - `npx tsc --noEmit` PASS (0 errors); `npm run build` PASS (all 56 static and dynamic routes compiled, bundle isolation verified: public `/artikel` and `/artikel/[slug]` First Load JS is only 112 kB with `@tiptap/*` isolated to `/admin/articles`); `npm run build:cf` (`opennextjs-cloudflare build`) PASS (Worker bundle and `.open-next/worker.js` built successfully).
 
