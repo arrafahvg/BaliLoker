@@ -25,9 +25,10 @@
      - Built `HomeArticlesSection` using the same responsive horizontal scroll-snap track design as Events & Testimonials (`CARD_BASIS = w-[86%] sm:w-[60%] md:w-[44%] lg:w-[31%] xl:w-[27%]`, desktop arrow controls, active dots, and a trailing 'Lihat Semua Artikel' card).
      - Adjusted homepage section order per owner request: `HomeArticlesSection` ("Career Tips & Bali Job Insights") is now rendered directly below `TestimonialsSection`, above `HowItWorksSection`.
      - Widened the homepage SEO/FAQ section content column on desktop (`max-w-5xl` → `max-w-6xl` in `web/components/home/seo-content-section.tsx`) so it matches the width of neighboring sections.
-     - Added a bilingual `ShareButton` (`web/components/articles/share-button.tsx`) to article cards on `/artikel` (client component). Temporarily removed from `/artikel/[slug]` server page to isolate a production 500 on article detail pages; keep in `article-card.tsx` only. Each article page carries full `og:title`/`og:description`/`og:image` + `twitter:card: summary_large_image` metadata.
+     - Added a bilingual `ShareButton` (`web/components/articles/share-button.tsx`) to article cards on `/artikel` and to `/artikel/[slug]` via a dedicated client wrapper (`web/components/articles/article-share-button.tsx`). Uses the Web Share API (WhatsApp/social share sheet with Open Graph link preview) with a clipboard fallback. Each article page carries full `og:title`/`og:description`/`og:image` + `twitter:card: summary_large_image` metadata.
+     - Added `global-error.tsx` root error boundary to gracefully handle client-side chunk-load failures (e.g. stale Vercel edge assets returning 404 on `_next/static/chunks/app/layout-[hash].js`) with a "Try again" reset button.
 
-  **Validation** - `npx tsc --noEmit` PASS (0 errors); `npm run build` PASS (all routes compiled). ShareButton isolated to client article card; removed from server `/artikel/[slug]` page pending production 500 investigation.
+  **Validation** - `npx tsc --noEmit` PASS (0 errors); `npm run build` PASS (all routes compiled, including `/artikel/[slug]` prerendered).
 
 
 
@@ -2530,3 +2531,7 @@ pm run build succeeds |
 - **Fix: detail page label/colon alignment (2026-10-30, main+staging)**: Location/Job Type rows rendered `": "` as a floating text node, causing misalignment. Refactored to `flex flex-col gap-1` with label+colon in one span, values below — colon stays glued to label, multi-value names wrap cleanly with `•` separators. **Validation** — tsc PASS, eslint PASS, build PASS.
 
 - **Fix: back button from /jobs/[slug] restores scroll position on /jobs (2026-10-31, staging)**: clicking the back arrow/Jobs button on the job detail page now saves the current scroll position to `sessionStorage` before navigating to `/jobs`; `JobsView` restores it on mount. Same scroll save also happens on job card click so the browser back button preserves position. Removed Apply Now and Save buttons from job detail header (share kept); removed Quick Apply button from job cards on /jobs. **Validation** — `npx tsc --noEmit` PASS (exit code 0).
+
+
+
+
