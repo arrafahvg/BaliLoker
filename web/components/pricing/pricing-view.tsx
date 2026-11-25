@@ -40,7 +40,7 @@ export default function PricingView({ packages }: { packages: Package[] }) {
                   )}
                 >
                   <div className="flex items-center justify-between">
-                    <h2 className="font-heading text-lg font-bold text-foreground">{t(p.key)}</h2>
+                    <h2 className="font-heading text-lg font-bold text-foreground">{t(p.key) === p.key ? p.id.toUpperCase() : t(p.key)}</h2>
                     {style.badgeText && (
                       <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground", style.badge)}>
                         {style.badgeText}

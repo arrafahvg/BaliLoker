@@ -38,9 +38,9 @@ export default function PackageStep({
               type="button"
               onClick={() => onSelect(p.id)}
               className={cn(
-                "w-full rounded-2xl border bg-card p-5 text-left transition-all",
+                "w-full rounded-2xl border bg-card p-6 text-left transition-all hover:-translate-y-0.5 hover:shadow-lg",
                 style.ring,
-                active ? "ring-2 ring-primary" : "hover:border-primary/40"
+                active ? "ring-2 ring-primary shadow-lg shadow-primary/10" : ""
               )}
             >
               <div className="flex items-start justify-between gap-3">
@@ -56,7 +56,7 @@ export default function PackageStep({
                         {tierStyle[p.tier].label}
                       </span>
                     )}
-                    <h3 className="font-heading text-lg font-bold text-foreground">{t(p.key)}</h3>
+                    <h3 className="font-heading text-lg font-bold text-foreground">{t(p.key) === p.key ? p.id.toUpperCase() : t(p.key)}</h3>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{p.tagline}</p>
                 </div>

@@ -22,7 +22,7 @@ const FALLBACK_FEATURES: Record<string, string[]> = {
 export function toUiPackage(row: JobPackage): Package {
   return {
     id: row.code,
-    key: `pkg_${row.code.toLowerCase()}`,
+    key: `pkg_${row.code.toLowerCase().replace(/\s+/g, "_")}`,
     price: row.price_idr,
     durationDays: row.duration_days,
     featuredDays: row.featured_days,

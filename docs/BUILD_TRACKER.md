@@ -28,6 +28,9 @@
      - Added a bilingual `ShareButton` (`web/components/articles/share-button.tsx`) to article cards on `/artikel` and to `/artikel/[slug]` via a dedicated client wrapper (`web/components/articles/article-share-button.tsx`). Uses the Web Share API (WhatsApp/social share sheet with Open Graph link preview) with a clipboard fallback. Each article page carries full `og:title`/`og:description`/`og:image` + `twitter:card: summary_large_image` metadata.
 
      - Added `global-error.tsx` root error boundary to gracefully handle client-side chunk-load failures (e.g. stale Vercel edge assets returning 404 on `_next/static/chunks/app/layout-[hash].js`) with a "Try again" reset button.
+  - Fixed package code translation key generation (`web/lib/repositories/posting.ts`): spaces → underscores (`WEB ONLY` → `pkg_web_only`) so custom package codes render correctly instead of showing raw key strings like "pkg_web only".
+  - Added translation fallback on `/pricing` (`web/components/pricing/pricing-view.tsx`) and `/post-job` (`web/components/postjob/package-step.tsx`): if `t(p.key)` returns the key itself (no translation), fall back to `p.id.toUpperCase()` (e.g. "WEB ONLY").
+  - Aligned package card styling between `/pricing` and `/post-job`: matching `p-6` padding, `hover:-translate-y-0.5 hover:shadow-lg`, and `ring-2 ring-primary shadow-lg shadow-primary/10` active state so cards look consistent across both pages.
 
 
   **Validation** - `npx tsc --noEmit` PASS (0 errors); `npm run build` PASS (all routes compiled, including `/artikel/[slug]` prerendered).
