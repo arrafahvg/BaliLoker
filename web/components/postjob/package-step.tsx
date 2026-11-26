@@ -8,6 +8,7 @@ import type { Package, Tier } from "@/types";
 import { cn } from "@/lib/utils";
 
 const tierStyle: Record<Tier, { ring: string; label: string }> = {
+  web_only: { ring: "border-border", label: "" },
   normal: { ring: "border-border", label: "" },
   featured: { ring: "border-primary/40", label: "FEATURED" },
   premium: { ring: "border-amber-300/60 bg-amber-50/30", label: "PREMIUM" },

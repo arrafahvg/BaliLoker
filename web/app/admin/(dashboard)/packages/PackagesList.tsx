@@ -32,12 +32,13 @@ interface PackageRow {
 
 type ModalMode = { type: "create" } | { type: "edit"; pkg: PackageRow } | null;
 
-const TIERS = ["normal", "featured", "premium"];
+const TIERS = ["web_only", "normal", "featured", "premium"];
 
 const TIER_COLORS: Record<string, string> = {
   premium: "bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950 dark:text-purple-300",
   featured: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300",
   normal: "bg-secondary text-secondary-foreground border-border",
+  web_only: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-300",
 };
 
 function formatIdr(amount: number): string {

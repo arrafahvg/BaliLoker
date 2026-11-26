@@ -1,4 +1,4 @@
-export type Tier = "normal" | "featured" | "premium";
+export type Tier = "web_only" | "normal" | "featured" | "premium";
 export type WorkMode = "onsite" | "remote" | "hybrid";
 export type Lang = "id" | "en";
 

@@ -11,6 +11,7 @@ import type { Package, Tier } from "@/types";
 import { cn } from "@/lib/utils";
 
 const tierStyle: Record<Tier, { ring: string; badge: string; badgeText: string }> = {
+  web_only: { ring: "border-border", badge: "bg-slate-500", badgeText: "" },
   normal: { ring: "border-border", badge: "bg-primary", badgeText: "" },
   featured: { ring: "border-primary/40", badge: "bg-primary", badgeText: "FEATURED" },
   premium: { ring: "border-amber-300/60 bg-amber-50/30", badge: "bg-gradient-to-r from-amber-400 to-orange-500", badgeText: "PREMIUM" },
@@ -25,7 +26,7 @@ export default function PricingView({ packages }: { packages: Package[] }) {
       <div className="container-page py-10">
         <div className="mx-auto max-w-4xl">
           {/* Packages grid */}
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {packages.map((p) => {
               const style = tierStyle[p.tier] ?? tierStyle.normal;
               const pricing = resolvePackagePricing(p.price, p.promoPrice, p.promoPercent);

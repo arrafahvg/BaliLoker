@@ -1,6 +1,22 @@
 # BaliKerja Build Tracker
 
 
+- **WEB ONLY package added to pricing (2026-11-26, main)**: Added a 4th "WEB ONLY" posting package positioned before BASIC on `/pricing`, `/post-job`, and `/admin/packages`.
+
+  **Pricing**: Rp14.999 → Rp5.000 (promo), tier `web_only`, sort_order 0 (first in list), 90 days live, no social media boost.
+
+  **Implementation**:
+  1. **Migration `043_web_only_package.sql`**: Inserts the `WEB_ONLY` package row with `promo_price_idr = 5000`; shifts BASIC/FEATURED/PREMIUM sort_order +1; drops any stale tier CHECK constraint.
+  2. **`types/index.ts`**: Added `"web_only"` to the `Tier` union.
+  3. **`components/pricing/pricing-view.tsx`**: Added `web_only` tier style; changed grid from `sm:grid-cols-3` → `sm:grid-cols-2 lg:grid-cols-4` so all 4 cards fit in one row on large screens.
+  4. **`components/postjob/package-step.tsx`**: Added `web_only` tier style.
+  5. **`app/admin/(dashboard)/packages/PackagesList.tsx`**: Added `web_only` to TIERS select and TIER_COLORS map.
+  6. **`lib/i18n/translations.ts`**: Added `pkg_web_only: "WEB ONLY"` in both ID and EN locale blocks.
+  7. **`lib/repositories/posting.ts`**: Added `WEB_ONLY` fallback features.
+
+  **Validation**: `npx tsc --noEmit` PASS (exit 0). Supabase migration `043_web_only_package.sql` required — see migration note below.
+
+
 - **Article & Career Tips Platform with Rich Text Editor & R2 Incremental Cache (2026-11-24, staging)** - status: **IN PROGRESS** (implementation commit `9b25bbe`; staging database migration execution and remote deployment pending).
 
   **Objective** - Deliver an editorial career advice & article platform (`/artikel` and `/artikel/[slug]`) and an admin management CMS (`/admin/articles`) that strictly respects Cloudflare Workers Free Tier limits (10 ms CPU per request) using R2 Incremental Cache (ISR), fast server-side sanitization, client-only Tiptap bundle isolation, and direct-to-storage image uploads.
