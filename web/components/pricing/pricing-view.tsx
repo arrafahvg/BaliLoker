@@ -24,9 +24,9 @@ export default function PricingView({ packages }: { packages: Package[] }) {
     <>
       <PageHeader title={t("pricing_title")} subtitle={t("pricing_sub")} />
       <div className="container-page py-10">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-6xl">
           {/* Packages grid */}
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {packages.map((p) => {
               const style = tierStyle[p.tier] ?? tierStyle.normal;
               const pricing = resolvePackagePricing(p.price, p.promoPrice, p.promoPercent);
@@ -35,7 +35,7 @@ export default function PricingView({ packages }: { packages: Package[] }) {
                 <div
                   key={p.id}
                   className={cn(
-                    "flex flex-col rounded-2xl border bg-card p-6 transition-all hover:-translate-y-0.5 hover:shadow-lg",
+                    "flex flex-col rounded-2xl border bg-card p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg",
                     style.ring,
                     highlighted ? "ring-2 ring-primary shadow-lg shadow-primary/10" : ""
                   )}
@@ -56,7 +56,7 @@ export default function PricingView({ packages }: { packages: Package[] }) {
                         {formatIDR(pricing.basePrice)}
                       </span>
                     )}
-                    <span className={cn("font-heading text-3xl font-extrabold", pricing.hasPromo ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
+                    <span className={cn("font-heading text-2xl font-extrabold", pricing.hasPromo ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
                       {formatIDR(pricing.finalPrice)}
                     </span>
                   </div>
@@ -67,16 +67,16 @@ export default function PricingView({ packages }: { packages: Package[] }) {
                     </span>
                   )}
 
-                  <ul className="mt-4 space-y-2">
+                  <ul className="mt-4 space-y-1.5">
                     {p.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2 text-sm text-muted-foreground">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <li key={f} className="flex items-start gap-2 text-xs text-muted-foreground">
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                         {f}
                       </li>
                     ))}
                   </ul>
 
-                  <Button asChild className="mt-5 w-full rounded-full">
+                  <Button asChild className="mt-5 w-full rounded-full text-xs sm:text-sm whitespace-normal leading-tight py-2.5 h-auto">
                     <Link href="/post-job">{t("employer_cta_btn")}</Link>
                   </Button>
                 </div>
