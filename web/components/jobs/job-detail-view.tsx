@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  Wallet, Clock, Calendar, GraduationCap, Users, Globe,
+  Briefcase, Wallet, Clock, Calendar, GraduationCap, Users, Globe,
   Mail, MessageCircle, ExternalLink, Building2, Share2, ArrowLeft, FileText,
   ChevronDown, Image as PosterIcon, Loader2, Maximize2, Heart,
 } from "lucide-react";
@@ -297,13 +297,16 @@ export default function JobDetailView({
                       The h1 carries the primary title for SEO/slug; all roles are
                       otherwise equal and each one is searchable. */}
                   {jobTitles(job).length > 1 && (
-                    <div className="mt-2">
-                      <p className="text-xs text-muted-foreground">{t("roles_also_open")}</p>
-                      <ul className="mt-1 flex flex-wrap gap-1.5">
+                    <div className="mt-3 rounded-xl border border-primary/15 bg-primary/[0.035] p-3 sm:p-4">
+                      <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                        <Briefcase className="h-4 w-4 shrink-0 text-primary" />
+                        {t("roles_also_open")}
+                      </p>
+                      <ul aria-label={t("roles_also_open")} className="mt-2 flex flex-wrap gap-2">
                         {jobTitles(job).slice(1).map((role) => (
                           <li
                             key={role}
-                            className="rounded-full border border-border bg-secondary/60 px-2.5 py-1 text-xs font-medium text-foreground"
+                            className="rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-sm font-semibold leading-snug text-foreground"
                           >
                             {role}
                           </li>

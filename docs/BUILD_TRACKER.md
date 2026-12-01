@@ -1,5 +1,6 @@
 # BaliKerja Build Tracker
 
+- **Multi-category job card labels and clearer secondary roles (2026-12-01)** — status: **DONE**. Homepage and job-list cards now show the primary category with a `+N` count matching the existing job-type/location summaries. Job detail pages present secondary roles in a more prominent, higher-contrast grouped chip section. **Validation**: web `npx tsc --noEmit` PASS; production `npm run build` PASS; ESLint on changed components PASS (existing unrelated warnings only).
 
 - **WEB ONLY package added to pricing (2026-11-26, main)**: Added a 4th "WEB ONLY" posting package positioned before BASIC on `/pricing`, `/post-job`, and `/admin/packages`.
 

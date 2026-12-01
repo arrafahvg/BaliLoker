@@ -102,6 +102,8 @@ export default function JobCard({ job, className, featured = false }: { job: Job
       : titles[0];
   const locationCount = job.locationCount ?? job.branches?.length ?? job.locationNames?.length ?? job.locationIds?.length ?? (job.regency ? 1 : 0);
   const extraLocations = Math.max(0, locationCount - 1);
+  const categoryCount = Math.max(job.categorySlugs?.length ?? 0, job.category ? 1 : 0);
+  const extraCategories = Math.max(0, categoryCount - 1);
   const primaryLocation =
     job.area && job.regency
       ? `${job.area}, ${job.regency}`
@@ -183,7 +185,9 @@ export default function JobCard({ job, className, featured = false }: { job: Job
           </span>
         )}
         <span className="inline-flex items-center gap-1">
-          <LayoutGrid className="h-3.5 w-3.5" /> {job.category}
+          <LayoutGrid className="h-3.5 w-3.5" />
+          {job.category}
+          {extraCategories > 0 ? ` +${extraCategories}` : ""}
         </span>
         <span className="inline-flex items-center gap-1">
           <Wallet className="h-3.5 w-3.5" /> {salary}
